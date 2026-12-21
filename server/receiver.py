@@ -122,6 +122,35 @@ def save_extra(x):
     json.dump(doc, open(EXTRA + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(EXTRA + '.tmp', EXTRA)
     return {'tz': {k: len(v) for k, v in doc['tz'].items()}, 'tips': {k: len(v) for k, v in doc['tips'].items()}, 'st': len(st)}
 
+AGM = '/var/www/smartbet/data/agmatch.json'
+
+def save_agm(x):
+    """Agones: σελίδα κάθε αγώνα (κουπόνι + εκτός κουπονιού): βαθμολογία, τελευταίοι αγώνες των δύο ομάδων, προϊστορία."""
+    import cplmerge
+    try: prev = json.load(open(AGM, encoding='utf-8'))
+    except Exception: prev = {}
+    days = dict(prev.get('days') or {})
+    S = lambda v, n=80: str(v or '')[:n]
+    rowok = lambda r: isinstance(r, list) and len(r) == 5 and re.fullmatch(r'\d{1,2}/\d{1,2}/\d{4}', S(r[0]))
+    for D, o in (x or {}).items():
+        if not re.fullmatch(r'\d{4}-\d\d-\d\d', D): continue
+        out = {}
+        for k, g in list((o or {}).items())[:200]:
+            if re.fullmatch(r'\d{1,4}', k): key = k
+            elif re.fullmatch(r'o\d{1,15}', k): key = str(cplmerge.pseudo(k[1:]))
+            else: continue
+            st = {}
+            for sk in ('total', 'home', 'away'):
+                st[sk] = [[int(r[0]), S(r[1], 60)] + [int(v) for v in r[2:9]] for r in (g.get('st') or {}).get(sk) or [] if isinstance(r, list) and len(r) == 9][:40]
+            tb = {t: [[S(c, 100) for c in r] for r in (g.get(t) or [])[:30] if rowok(r)] for t in ('hl', 'al', 'h2')}
+            if not tb['hl'] or not tb['al']: continue
+            out[key] = {'u': S(g.get('u'), 200), 'lg': S(g.get('lg'), 100), 'h': S(g.get('h'), 60), 'a': S(g.get('a'), 60), 'st': st, **tb}
+        days[D] = out
+    keep = (ath_now().date() - timedelta(days=1)).isoformat()
+    doc = {'updated': ath_now().strftime('%Y-%m-%dT%H:%M:%S+02:00'), 'days': {k: v for k, v in days.items() if k >= keep}}
+    json.dump(doc, open(AGM + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(AGM + '.tmp', AGM)
+    return {k: len(v) for k, v in doc['days'].items()}
+
 SUBS = '/var/lib/smartbet/subs.json'
 PUSH_HOSTS = ('fcm.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com', '.notify.windows.com', 'push.services.mozilla.com')
 
@@ -173,6 +202,8 @@ class H(BaseHTTPRequestHandler):
             if hashlib.sha256(str(body.get('token', '')).encode()).hexdigest() != SHA: return self._send(403, {'err': 'κλειδί'})
             if body.get('stats'):
                 return self._send(200, {'ok': save_stats(body['stats'])})
+            if body.get('agm'):
+                return self._send(200, {'ok': save_agm(body['agm'])})
             if body.get('extra'):
                 return self._send(200, {'ok': save_extra(body['extra'])})
             if body.get('opap'):

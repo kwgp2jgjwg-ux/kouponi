@@ -242,7 +242,7 @@ function openMatch(d, c, keep){
     const h2 = a.h2h || [];
     H.push(`<div class="sec"><h4>Προϊστορία</h4>${h2.length ? `<div class="why" style="margin:0 0 6px">${h2.length} αγώνες: <b>${a.h2hr[0]}</b> νίκες ${esc(m.h)} · <b>${a.h2hr[1]}</b> ισοπαλίες · <b>${a.h2hr[2]}</b> νίκες ${esc(m.a)}</div>${(a.h2hl && a.h2hl.length ? a.h2hl.map(x => `<div class="hl"><small style="color:var(--mut)">${esc(x.d)}</small> ${esc(x.h)} <b>${esc(x.s)}</b> ${esc(x.a)}</div>`) : h2.map(x => `<div class="hl">${esc(typeof x === 'string' ? x : x.join(' '))}</div>`)).join('')}` : '<div class="why">Δεν υπάρχουν αγώνες πρωταθλήματος μεταξύ τους τα τελευταία 6 χρόνια.</div>'}</div>`);
     const oh = (a.out||{}).home||[], oa = (a.out||{}).away||[], dh = (a.doubt||{}).home||[], da = (a.doubt||{}).away||[];
-    H.push(`<div class="sec"><h4>Απουσίες</h4><div class="fr"><span>${esc(m.h)}</span><span>${oh.length ? esc(oh.join(', ')) : 'καμία'}${dh.length ? ' · αμφίβολοι: '+esc(dh.join(', ')) : ''}</span></div><div class="fr"><span>${esc(m.a)}</span><span>${oa.length ? esc(oa.join(', ')) : 'καμία'}${da.length ? ' · αμφίβολοι: '+esc(da.join(', ')) : ''}</span></div></div>`);
+    if (a.out) H.push(`<div class="sec"><h4>Απουσίες</h4><div class="fr"><span>${esc(m.h)}</span><span>${oh.length ? esc(oh.join(', ')) : 'καμία'}${dh.length ? ' · αμφίβολοι: '+esc(dh.join(', ')) : ''}</span></div><div class="fr"><span>${esc(m.a)}</span><span>${oa.length ? esc(oa.join(', ')) : 'καμία'}${da.length ? ' · αμφίβολοι: '+esc(da.join(', ')) : ''}</span></div></div>`);
   }
   // 7. βαθμολογία
   const XS = D.ex && D.ex.st && D.ex.st[m.l];

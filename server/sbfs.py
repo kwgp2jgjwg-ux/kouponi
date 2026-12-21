@@ -17,6 +17,7 @@ TIER_UP, TIER_DOWN = 1.25, 0.70  # μεγάλη / μικρή κατηγορία 
 # ---------- δεύτερη πηγή: βαθμολογίες και στατιστικά Agones ----------
 AG = {'st': {}, 'facts': {}}
 CUR = {'d': ''}
+AGM = {}
 def _nz(x):
     import unicodedata
     x = unicodedata.normalize('NFD', str(x or '')).lower()
@@ -39,17 +40,44 @@ def _find(rows, name):
     c = [r for r in rows if n and (_nz(r[1]).startswith(n) or n.startswith(_nz(r[1])))]
     return c[0] if len(c) == 1 else None
 
-def ag_rec(m):
-    """Πλήρης βαθμολογία του πρωταθλήματος από το Agones (όλες οι ομάδες) σε μορφή rec του μοντέλου."""
-    L = AG['st'].get(_nz(m.get('l')))
+def ag_rec(m, g=None):
+    """Πλήρης βαθμολογία του πρωταθλήματος από το Agones (όλες οι ομάδες) σε μορφή rec του μοντέλου.
+    g: τα στοιχεία της σελίδας του αγώνα (βαθμολογία και ονόματα ομάδων όπως τα γράφει το Agones)."""
+    L = (g or {}).get('st') if g and (g.get('st') or {}).get('total') else AG['st'].get(_nz(m.get('l')))
     if not L or not L.get('total'): return None
-    th, ta = _find(L['total'], m['h']), _find(L['total'], m['a'])
+    th = _find(L['total'], (g or {}).get('h') or m['h']) or _find(L['total'], m['h'])
+    ta = _find(L['total'], (g or {}).get('a') or m['a']) or _find(L['total'], m['a'])
     if not th or not ta: return None
     ren = lambda nm: m['h'] if nm == th[1] else m['a'] if nm == ta[1] else nm
     rec = {'total': [{'name': ren(r[1]), 'p': r[2], 'gf': r[7], 'ga': r[8]} for r in L['total']],
            'home': {ren(r[1]): [r[4], r[5], r[6], r[7], r[8]] for r in L.get('home') or []},
            'away': {ren(r[1]): [r[4], r[5], r[6], r[7], r[8]] for r in L.get('away') or []}}
     return rec if rec['home'] and rec['away'] else None
+
+def _comp(t):
+    """«ΚΥΠΡΟΣ: 1η Κατηγορία: PHASE 1» → ('ΚΥΠΡΟΣ', '1η Κατηγορία')"""
+    p = [x.strip() for x in str(t or '').split(':')]
+    return (p[0], p[1]) if len(p) >= 2 else ('', p[0] if p else '')
+
+def fd_from_ag(g, d):
+    """Η σελίδα του αγώνα στο Agones (τελευταίοι αγώνες των δύο ομάδων, προϊστορία) στη μορφή που διαβάζει η ανάλυση."""
+    today = datetime.fromisoformat(d)
+    def conv(rows):
+        out = []
+        for r in rows or []:
+            try: dd, mm, yy = [int(x) for x in r[0].split('/')]; day = datetime(yy, mm, dd)
+            except Exception: continue
+            sc = re.match(r'\s*(\d+)\s*-\s*(\d+)', r[4] or '')
+            if not sc or day >= today: continue
+            cc, comp = _comp(r[1])
+            out.append({'ts': day.replace(tzinfo=timezone.utc).timestamp(), 'comp': comp, 'cc': cc, 'hid': _nz(r[2]), 'aid': _nz(r[3]),
+                        'hg': int(sc[1]), 'ag': int(sc[2]), 'h': r[2], 'a': r[3]})
+        return out
+    cc, comp = _comp(g.get('lg'))
+    for r in (g.get('hl') or [])[:1]:  # η πρώτη γραμμή είναι ο ίδιος ο αγώνας, με την πλήρη ονομασία της διοργάνωσης
+        if r[1]: cc, comp = _comp(r[1])
+    return {'bc': f'Soccer > {cc} > {comp}', 'src': 'ag',
+            'hh': {'Overall': {'Last matches: H': conv(g.get('hl')), 'Last matches: A': conv(g.get('al')), 'Head-to-head matches': conv(g.get('h2'))}}}
 
 def repick(res, lh, la):
     P = C.sb_probs(lh, la)
@@ -103,7 +131,7 @@ def season(rows):
 
 def form_str(rows): return ''.join('Ν' if r['gf'] > r['ga'] else 'Ι' if r['gf'] == r['ga'] else 'Η' for r in rows)
 
-def analyse(m, fd, now_ts, mk=None):
+def analyse(m, fd, now_ts, mk=None, g=None):
     hh = fd.get('hh') or {}
     ov = hh.get('Overall') or {}
     blocks = [k for k in ov if k.startswith('Last matches')]
@@ -156,7 +184,7 @@ def analyse(m, fd, now_ts, mk=None):
           'hhl': [(r['gf'], r['ga']) for r in hl], 'ahl': [(r['gf'], r['ga']) for r in al], 'h2hs': h2hs}
     res = C.sb_predict(m, st, rec, None)
     # δεύτερη πηγή: η πλήρης βαθμολογία του πρωταθλήματος (όλες οι ομάδες → σωστοί μέσοι όροι γκολ εντός/εκτός)
-    agr = ag_rec(m) if not basis else None
+    agr = ag_rec(m, g) if not basis else None
     if agr:
         r2 = C.sb_predict(m, st, agr, None)
         if 'lh' in res and 'lh' in r2:
@@ -267,6 +295,7 @@ def run(now=None):
     CP = coupons_merged(B)
     MKS = markets_merged()
     ag_load()
+    global AGM; AGM = load(f'{WWW}/data/agmatch.json', {}) or {}
     yd = (ath.date() - timedelta(days=1)).isoformat()
     if CP.get(yd):  # χθεσινοί αγώνες που τελείωσαν μετά τα μεσάνυχτα
         try: archive(yd, CP[yd], (load(f'{WWW}/data/sb_{yd}.json', {}) or {}).get('m') or {}, M, now)
@@ -281,7 +310,14 @@ def run(now=None):
             mid = M.get(f"{d}|{m['c']}")
             fd = load(f'{WWW}/fsd/{mid}.json') if mid else None
             ko = datetime.fromisoformat(f"{d}T{m['t']}:00+02:00").timestamp()
-            R[str(m['c'])] = analyse(m, fd, ko, MK.get(str(m['c']))) if fd else {'verdict': 'pending', 'why': 'δεν υπάρχει στο Flashscore' if not mid else ('άρχισε πριν μαζευτούν στοιχεία' if ko <= now.timestamp() else 'τα στοιχεία Flashscore μαζεύονται τώρα')}
+            g = ((AGM.get('days') or {}).get(d) or {}).get(str(m['c']))
+            if fd:
+                R[str(m['c'])] = analyse(m, fd, ko, MK.get(str(m['c'])), g)
+            elif g:  # δεν υπάρχει στο Flashscore: ανάλυση από τη σελίδα του αγώνα στο Agones (+ βαθμολογία του)
+                r = analyse(m, fd_from_ag(g, d), ko, MK.get(str(m['c'])), g)
+                r['src'] = 'ag'; r.pop('out', None); r.pop('doubt', None); R[str(m['c'])] = r
+            else:
+                R[str(m['c'])] = {'verdict': 'pending', 'why': 'δεν υπάρχει στο Flashscore' if not mid else ('άρχισε πριν μαζευτούν στοιχεία' if ko <= now.timestamp() else 'τα στοιχεία Flashscore μαζεύονται τώρα')}
         archive(d, c, R, M, now)
         doc = {'date': d, 'updated': ath.strftime('%Y-%m-%dT%H:%M'), 'm': R}
         p = f'{WWW}/data/sb_{d}.json'
