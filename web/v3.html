@@ -451,12 +451,14 @@ function ladTick(){const L = S.lad; if (!L || L.done) return; const st = L.steps
   if (st.res){ls.set('lad', L); if (L.done) ladArchive()}}
 function ladArchive(){const H = ls.get('ladH', []); H.unshift({start: S.lad.start, target: S.lad.target, bank: S.lad.bank, done: S.lad.done, steps: S.lad.steps.length, at: S.lad.at, end: Date.now()}); ls.set('ladH', H.slice(0, 50))}
 function renderLad(){ladTick(); const L = S.lad, H = [];
-  H.push(`<div class="note">Παίζεις όλο το ποσό σε δελτία με απόδοση τουλάχιστον 1.25, από διπλές ευκαιρίες (1Χ ή Χ2) μεγάλων φαβορί, ή τη νίκη του φαβορί όταν το κουπόνι δεν έχει διπλή ευκαιρία, μέχρι να φτάσεις τον στόχο. Αν χαθεί ένα δελτίο, η σκάλα τελειώνει.</div>`);
+  if (ls.get('ladM', 1.20) === 1.25) ls.set('ladM', 1.20);   // νέο ελάχιστο: 1.20
+  if (L && !L.done && L.minO > 1.20 && !L.minFix){L.minO = 1.20; L.minFix = 1; ls.set('lad', L)}
+  H.push(`<div class="note">Παίζεις όλο το ποσό σε δελτία με απόδοση τουλάχιστον ${f2(L && !L.done ? L.minO : ls.get('ladM', 1.20))}, από διπλές ευκαιρίες (1Χ ή Χ2) μεγάλων φαβορί, ή τη νίκη του φαβορί όταν το κουπόνι δεν έχει διπλή ευκαιρία, μέχρι να φτάσεις τον στόχο. Αν χαθεί ένα δελτίο, η σκάλα τελειώνει.</div>`);
   if (!L || L.done){
     if (L && L.done) H.push(`<div class="sec" style="margin:0 0 10px"><div class="big"><div class="c ${L.done === 'won' ? '' : 'lo'}">${L.done === 'won' ? '🏆' : L.done === 'stop' ? '✋' : '✖'}</div><div><b>${L.done === 'won' ? 'Στόχος πιάστηκε: ' + f2(L.bank) + ' €' : L.done === 'stop' ? 'Σταμάτησες με ' + f2(L.bank) + ' €' : 'Η σκάλα χάθηκε'}</b><span>από ${f2(L.start)} € σε ${L.steps.length} ${L.steps.length === 1 ? 'βήμα' : 'βήματα'}</span></div></div></div>`);
     H.push(`<h2>Νέα σκάλα</h2><div class="sec" style="margin:0"><div class="kv"><span>Ξεκινάω με</span><span><input class="num" id="ladS" type="number" min="1" step="1" value="${ls.get('ladS', 100)}"> €</span></div>
       <div class="kv"><span>Στόχος</span><span><input class="num" id="ladT" type="number" min="2" step="1" value="${ls.get('ladT', 300)}"> €</span></div>
-      <div class="kv"><span>Ελάχιστη απόδοση δελτίου</span><span><input class="num" id="ladM" type="number" min="1.1" step="0.05" value="${ls.get('ladM', 1.25)}"></span></div>
+      <div class="kv"><span>Ελάχιστη απόδοση δελτίου</span><span><input class="num" id="ladM" type="number" min="1.1" step="0.05" value="${ls.get('ladM', 1.20)}"></span></div>
       <label class="kv" style="align-items:center"><span>Μόνο οι ομάδες μου</span><input type="checkbox" id="ladF" ${ls.get('ladF', true) ? 'checked' : ''}></label>
       <button class="btn" id="ladGo" style="margin-top:8px">Ξεκίνα σκάλα</button></div>`);
   } else {
@@ -492,7 +494,7 @@ function renderLad(){ladTick(); const L = S.lad, H = [];
     H.push(`<h2>Προηγούμενες σκάλες: ${w} από ${n} έφτασαν τον στόχο</h2><div class="list">${HS.map(x => `<div class="row"><div class="cd"><small>${new Date(x.at).toLocaleDateString('el-GR', {day:'2-digit', month:'2-digit'})}</small></div><div><div class="tm">${f2(x.start)} € → ${f2(x.target)} €</div><div class="lg">${x.steps} ${x.steps === 1 ? 'βήμα' : 'βήματα'}</div></div><div class="pk">${x.done === 'won' ? `<b class="won">${f2(x.bank)} € ✔</b>` : x.done === 'stop' ? `<b>${f2(x.bank)} € ✋</b>` : x.done === 'cancel' ? '<span>ακυρώθηκε</span>' : '<b class="lost">0 € ✖</b>'}</div></div>`).join('')}</div>`)}
   $('main').innerHTML = H.join('')}
 function ladAct(id){const L = S.lad;
-  if (id === 'ladGo'){const st = +$('ladS').value, tg = +$('ladT').value, mo = +$('ladM').value || 1.25, fv = $('ladF').checked;
+  if (id === 'ladGo'){const st = +$('ladS').value, tg = +$('ladT').value, mo = +$('ladM').value || 1.20, fv = $('ladF').checked;
     if (!(st > 0) || !(tg > st) || !(mo > 1)) return toast('Έλεγξε ποσό, στόχο και απόδοση');
     ls.set('ladS', st); ls.set('ladT', tg); ls.set('ladM', mo); ls.set('ladF', fv);
     S.lad = {start: st, target: tg, bank: st, minO: mo, fav: fv, steps: [], done: null, at: Date.now()}; ls.set('lad', S.lad); return renderLad()}
