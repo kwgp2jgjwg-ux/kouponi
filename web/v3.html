@@ -399,7 +399,9 @@ function renderSlip(){
       <div class="kv"><span>${f2(sl.stake)}€ × ${f2(T)}</span><b>${f2(sl.stake*T)} €</b></div><button class="btn g" data-del="${i}" style="margin-top:6px">Διαγραφή</button></div>`);
   }
   H.push(pushBox());
+  H.push(aiBox());
   $('main').innerHTML = H.join('');
+  if (S.ai === undefined){S.ai = null; fetch('in/aikey', {method:'POST', headers:{'Content-Type':'text/plain'}, body:'{"status":1}'}).then(r => r.json()).then(j => {S.ai = j; if (S.tab === 'slip') renderSlip()}).catch(() => {})}
 }
 
 /* ===== Απολογισμός: η πρόταση όπως ήταν στην έναρξη κάθε αγώνα και το τελικό σκορ (αρχείο server, 60 μέρες) ===== */
@@ -440,6 +442,16 @@ function pushBox(){
     S.push ? `${[['goals','⚽ Γκολ στους αγώνες των δελτίων μου'],['slips','🎉 Δελτίο που κερδίζει live / κέρδισε / χάθηκε'],['favs','⭐ Γκολ, έναρξη και τελικό των ομάδων μου']].map(([k,l]) => `<label class="kv" style="align-items:center"><span>${l}</span><input type="checkbox" data-pp="${k}" ${P[k]!==false?'checked':''} style="width:22px;height:22px;accent-color:var(--acc2)"></label>`).join('')}<button class="btn g" id="poff" style="margin-top:8px">Απενεργοποίηση</button>`
     : `<div class="why" style="margin-top:0">Γκολ στα δελτία σου, δελτίο που κερδίζει live, και οι ομάδες που ακολουθείς — εσύ διαλέγεις τι θέλεις.</div><button class="btn" id="pon" style="margin-top:8px">Ενεργοποίηση ειδοποιήσεων</button>`}</div>`}
 
+/* ===== Κλειδί για ανάγνωση δελτίων από φωτογραφία (μένει μόνο στον server) ===== */
+function aiBox(){const a = S.ai;
+  return `<h2>Ανάγνωση δελτίων από φωτογραφία</h2><div class="sec" style="margin:0">${a && a.set
+    ? `<div class="why" style="margin-top:0">✅ Το κλειδί είναι αποθηκευμένο στον server (τελειώνει σε …${esc(a.last4)}).</div><details><summary style="cursor:pointer;font-size:14px">Αλλαγή κλειδιού</summary><input id="aiOld" type="password" autocomplete="off" placeholder="Το παλιό κλειδί" style="width:100%;margin-top:8px"><input id="aiNew" type="password" autocomplete="off" placeholder="Το νέο κλειδί (sk-ant-…)" style="width:100%;margin-top:6px"><button class="btn" id="aiSave" style="margin-top:8px">Αποθήκευση</button></details>`
+    : `<div class="why" style="margin-top:0">Επικόλλησε εδώ το κλειδί της Anthropic (ξεκινά με sk-ant-). Πηγαίνει μόνο στον server σου και δεν εμφανίζεται ξανά.</div><input id="aiNew" type="password" autocomplete="off" placeholder="sk-ant-…" style="width:100%"><button class="btn" id="aiSave" style="margin-top:8px">Αποθήκευση</button>`}<div id="aiMsg" class="why"></div></div>`}
+async function aiSave(){const n = ($('aiNew')?.value || '').trim(), o = ($('aiOld')?.value || '').trim(); const m = $('aiMsg'); m.textContent = 'Έλεγχος κλειδιού…';
+  try{const r = await fetch('in/aikey', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({key:n, old:o})}); const j = await r.json();
+    if (!r.ok){m.textContent = j.err || 'Δεν αποθηκεύτηκε.'; return} S.ai = j; renderSlip(); toast('Το κλειδί αποθηκεύτηκε')}
+  catch(e){m.textContent = 'Δεν υπάρχει σύνδεση με τον server. Δοκίμασε ξανά.'}}
+
 /* ===== γενικά ===== */
 function render(){
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === S.tab));
@@ -457,6 +469,7 @@ document.addEventListener('click', e => {
   if (b.dataset.tab){S.tab = b.dataset.tab; ls.set('tab', S.tab); scrollTo(0,0); return render()}
   if (b.dataset.day){S.day = b.dataset.day; return render()}
   if (b.dataset.flt){S.flt = b.dataset.flt; return renderGames()}
+  if (b.id === 'aiSave') return aiSave();
   if (b.dataset.xv){S.xView = b.dataset.xv; return renderGames()}
   if (b.dataset.xday){const all = days().filter(d => d >= ymd(0)); let sel = S.xDays || all; sel = sel.includes(b.dataset.xday) ? sel.filter(d => d !== b.dataset.xday) : [...sel, b.dataset.xday]; S.xDays = sel.length ? sel : all; return renderGames()}
   if (b.dataset.favv){S.favView = b.dataset.favv; return renderGames()}

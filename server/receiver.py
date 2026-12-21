@@ -179,6 +179,37 @@ def save_sub(b):
     json.dump(S, open(SUBS + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(SUBS + '.tmp', SUBS)
     return {'id': sid, 'watch': len((S.get(sid) or {}).get('watch') or [])}
 
+AIKEY = '/var/lib/smartbet/anthropic.key'
+
+def aikey():
+    try: return open(AIKEY, encoding='utf-8').read().strip()
+    except Exception: return ''
+
+def save_aikey(b):
+    """Το κλειδί μένει μόνο σε αυτό το αρχείο (0600). Μπαίνει μία φορά· για αλλαγή χρειάζεται το προηγούμενο κλειδί.
+    Δεν επιστρέφεται ποτέ πίσω, μόνο τα 4 τελευταία του ψηφία."""
+    if b.get('status'):
+        k = aikey(); return 200, {'set': bool(k), 'last4': k[-4:] if k else ''}
+    new = str(b.get('key', '')).strip()
+    if not re.fullmatch(r'sk-ant-[A-Za-z0-9_\-]{20,200}', new): return 400, {'err': 'Δεν μοιάζει με κλειδί της Anthropic (ξεκινά με sk-ant-).'}
+    cur = aikey()
+    if cur and str(b.get('old', '')).strip() != cur: return 403, {'err': 'Υπάρχει ήδη κλειδί. Για αλλαγή βάλε και το παλιό.'}
+    import urllib.request, urllib.error
+    req = urllib.request.Request('https://api.anthropic.com/v1/messages/count_tokens', method='POST',
+        data=json.dumps({'model': 'claude-haiku-5-5', 'messages': [{'role': 'user', 'content': 'ok'}]}).encode(),
+        headers={'x-api-key': new, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'})
+    try:
+        urllib.request.urlopen(req, timeout=20).read()
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403): return 400, {'err': 'Η Anthropic δεν δέχτηκε το κλειδί. Έλεγξε ότι το αντέγραψες ολόκληρο.'}
+    except Exception:
+        pass  # δεν φτάσαμε την Anthropic τώρα: το κλειδί αποθηκεύεται και ελέγχεται στην πρώτη φωτογραφία
+    os.makedirs(os.path.dirname(AIKEY), exist_ok=True)
+    fd = os.open(AIKEY + '.tmp', os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, 'w') as f: f.write(new)
+    os.replace(AIKEY + '.tmp', AIKEY)
+    return 200, {'set': True, 'last4': new[-4:]}
+
 def save_favs(b):
     dev = str(b.get('dev', ''))
     if not re.fullmatch(r'[a-z0-9]{8,32}', dev): raise ValueError('άκυρη συσκευή')
@@ -207,6 +238,10 @@ class H(BaseHTTPRequestHandler):
             n = int(self.headers.get('Content-Length') or 0)
             if n <= 0 or n > 3_000_000: return self._send(413, {'err': 'μέγεθος'})
             body = json.loads(self.rfile.read(n).decode('utf-8'))
+            if self.path.startswith('/in/aikey'):  # το κλειδί της Anthropic για την ανάγνωση δελτίων από φωτογραφία
+                if n > 4000: return self._send(413, {'err': 'μέγεθος'})
+                code, msg = save_aikey(body)
+                return self._send(code, msg)
             if self.path.startswith('/in/favs'):  # οι ομάδες που ακολουθεί ένα κινητό, για να βρίσκει ο server το πρόγραμμά τους
                 if n > 40_000: return self._send(413, {'err': 'μέγεθος'})
                 return self._send(200, {'ok': save_favs(body)})
