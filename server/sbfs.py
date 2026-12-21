@@ -15,7 +15,7 @@ DAY = 86400
 TIER_UP, TIER_DOWN = 1.25, 0.70  # μεγάλη / μικρή κατηγορία σε μπαράζ
 
 # ---------- δεύτερη πηγή: βαθμολογίες και στατιστικά Agones ----------
-AG = {'st': {}, 'facts': {}}
+AG = {'st': {}, 'facts': {}, 'tx': {}, 'lx': {}}
 CUR = {'d': ''}
 AGM = {}
 def _nz(x):
@@ -32,6 +32,13 @@ def ag_load():
         for r in rows or []:
             if r[1]: F.setdefault((d, int(r[1])), []).append(str(r[6] or ''))
     AG['facts'] = F
+    # λίστες του Agones με τις ομάδες/πρωταθλήματα με τις περισσότερες ισοπαλίες (ποσοστό, θέση στη λίστα)
+    TX = {}
+    for k in ('ties', 'home_ties', 'away_ties'):
+        for i, r in enumerate((S.get('x12') or {}).get(k) or []):
+            TX.setdefault(_nz(r[0]), {})[k] = (r[2], i + 1)
+    AG['tx'] = TX
+    AG['lx'] = {_nz(r[0]): (r[2], i + 1) for i, r in enumerate((S.get('lg') or {}).get('x12_X') or [])}
 
 def _find(rows, name):
     n = _nz(name)
@@ -53,6 +60,62 @@ def ag_rec(m, g=None):
            'home': {ren(r[1]): [r[4], r[5], r[6], r[7], r[8]] for r in L.get('home') or []},
            'away': {ren(r[1]): [r[4], r[5], r[6], r[7], r[8]] for r in L.get('away') or []}}
     return rec if rec['home'] and rec['away'] else None
+
+def xprofile(m, g, res, shH, saA, h2hs):
+    """Πόσο «μυρίζει» ισοπαλία ο αγώνας: το μοντέλο μαζί με τα στατιστικά Χ του Agones και την προϊστορία.
+    Κάθε ποσοστό με λίγους αγώνες «τραβιέται» προς το ποσοστό Χ του πρωταθλήματος, για να μη μετράνε τυχαία νούμερα."""
+    px = (res.get('p') or {}).get('Χ')
+    if px is None: return None
+    L = (g or {}).get('st') if g and (g.get('st') or {}).get('total') else AG['st'].get(_nz(m.get('l')))
+    ld = None; th = ta = hh = aa = None
+    if L and L.get('total'):
+        P = sum(r[2] for r in L['total']); D = sum(r[5] for r in L['total'])
+        ld = D / P if P >= 20 else None
+        th = _find(L['total'], (g or {}).get('h') or m['h']) or _find(L['total'], m['h'])
+        ta = _find(L['total'], (g or {}).get('a') or m['a']) or _find(L['total'], m['a'])
+        hh = th and _find(L.get('home') or [], th[1]); aa = ta and _find(L.get('away') or [], ta[1])
+    base = ld if ld is not None else 0.26
+    sh = lambda d, n, k=6: ((d + base * k) / (n + k), n)
+    parts = {}
+    if hh and hh[2]: parts['hd'] = sh(hh[5], hh[2])
+    elif shH:
+        hs = [r for r in shH if r['v'] == 'H']
+        if hs: parts['hd'] = sh(sum(r['gf'] == r['ga'] for r in hs), len(hs))
+    if aa and aa[2]: parts['ad'] = sh(aa[5], aa[2])
+    elif saA:
+        as_ = [r for r in saA if r['v'] == 'A']
+        if as_: parts['ad'] = sh(sum(r['gf'] == r['ga'] for r in as_), len(as_))
+    if th and th[2]: parts['htd'] = sh(th[5], th[2])
+    if ta and ta[2]: parts['atd'] = sh(ta[5], ta[2])
+    h2 = list(h2hs or [])
+    if not h2 and g:
+        for r in g.get('h2') or []:
+            mm = re.match(r'\s*(\d+)\s*-\s*(\d+)', str(r[4] or ''))
+            if mm: h2.append((int(mm.group(1)), int(mm.group(2))))
+        h2 = h2[:10]  # η γραμμή του τωρινού αγώνα δεν έχει σκορ, οπότε δεν μετράει
+    if h2: parts['h2'] = sh(sum(a == b for a, b in h2), len(h2), 4)
+    # λίστες του Agones: μπόνους αν οι ομάδες/το πρωτάθλημα είναι ψηλά στις λίστες με τα πολλά Χ
+    tx_h = AG['tx'].get(_nz((g or {}).get('h') or m['h'])) or AG['tx'].get(_nz(m['h'])) or {}
+    tx_a = AG['tx'].get(_nz((g or {}).get('a') or m['a'])) or AG['tx'].get(_nz(m['a'])) or {}
+    lx = AG['lx'].get(_nz(m.get('l')))
+    tags = [k for k, v in (('Χ εντός', tx_h.get('home_ties')), ('Χ', tx_h.get('ties')), ('Χ εκτός', tx_a.get('away_ties')), ('Χ', tx_a.get('ties'))) if v and v[1] <= 20]
+    bonus = 0.01 * min(3, len(tags)) + (0.01 if lx and lx[1] <= 10 else 0)
+    # σύνθεση: μοντέλο 40%, Χ εντός/εκτός των δύο ομάδων 25%, Χ της σεζόν τους 10%, πρωτάθλημα 10%, προϊστορία 15%
+    W = [(px, .40)]
+    if 'hd' in parts and 'ad' in parts: W.append(((parts['hd'][0] + parts['ad'][0]) / 2, .25))
+    if 'htd' in parts and 'atd' in parts: W.append(((parts['htd'][0] + parts['atd'][0]) / 2, .10))
+    if ld is not None: W.append((ld, .10))
+    if 'h2' in parts: W.append((parts['h2'][0], .15))
+    sx = sum(v * w for v, w in W) / sum(w for _, w in W) + bonus
+    out = {'x': round(min(sx, .6), 3), 'px': round(px, 3)}
+    if ld is not None: out['ld'] = round(ld, 3)
+    for k in ('hd', 'ad', 'htd', 'atd', 'h2'):
+        if k in parts: out[k] = [round(parts[k][0], 3), parts[k][1]]
+    if hh and hh[2]: out['hdr'] = [hh[5], hh[2]]
+    if aa and aa[2]: out['adr'] = [aa[5], aa[2]]
+    if h2: out['h2r'] = [sum(a == b for a, b in h2), len(h2)]
+    if tags or (lx and lx[1] <= 10): out['ag'] = tags + (['πρωτάθλημα με πολλά Χ'] if lx and lx[1] <= 10 else [])
+    return out
 
 def _comp(t):
     """«ΚΥΠΡΟΣ: 1η Κατηγορία: PHASE 1» → ('ΚΥΠΡΟΣ', '1η Κατηγορία')"""
@@ -247,6 +310,11 @@ def analyse(m, fd, now_ts, mk=None, g=None):
                    tier=m['h'] if top == 'h' else m['a'], odd=None, pick=k, pp=round(P[k], 3) if k else None,
                    verdict='avoid' if not k else 'play',
                    tops=[f'{i}-{j}' for _, i, j in sorted(((M[i][j], i, j) for i in range(n) for j in range(n) if C.sb_grade(k, i, j)), reverse=True)[:3]] if k else None)
+    try:
+        xs = xprofile(m, g, res, sH, sA, h2hs)
+        if xs: res['xs'] = xs
+    except Exception as e:
+        print('xprofile', m.get('c'), e)
     facts_check(CUR['d'], m, res)
     # αποδόσεις: ΜΟΝΟ για να κρυφτεί ό,τι είναι κάτω από 1.30 (ο άσσος/διπλός από το κουπόνι)
     if res.get('pick'):
@@ -303,7 +371,7 @@ def run(now=None):
     if CP.get(yd):  # χθεσινοί αγώνες που τελείωσαν μετά τα μεσάνυχτα
         try: archive(yd, CP[yd], (load(f'{WWW}/data/sb_{yd}.json', {}) or {}).get('m') or {}, M, now)
         except Exception as e: print('arch', e)
-    for i in (0, 1):
+    for i in range(4):  # σήμερα και οι 3 επόμενες μέρες (π.χ. Παρασκευή έως Δευτέρα για τα συστήματα Χ)
         d = (ath.date() + timedelta(days=i)).isoformat()
         c = CP.get(d)
         if not c: continue

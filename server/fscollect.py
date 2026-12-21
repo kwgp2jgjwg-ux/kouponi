@@ -128,7 +128,7 @@ def loop():
         try:
             now = ath_now().replace(tzinfo=None)
             B = (load(f'{WWW}/data/bundle.json', {}) or {}).get('docs') or {}
-            days = [(now.date() + timedelta(days=i)).isoformat() for i in (0, 1)]
+            days = [(now.date() + timedelta(days=i)).isoformat() for i in range(4)]
             import sbfs
             CP = sbfs.coupons_merged(B)
             coupons = {d: CP[d] for d in days if CP.get(d)}
@@ -144,7 +144,7 @@ def loop():
                     pr = due(d, m, mid, now)
                     if pr is None: continue
                     euro = 0 if E.is_euro(m['l']) else 1
-                    todo.append((pr, euro, d, m['t'], m['c'], mid))
+                    todo.append((pr, d, euro, m['t'], m['c'], mid))  # πρώτα οι πιο κοντινές μέρες
             todo.sort()
             done, errs = 0, []
             if todo:
@@ -153,7 +153,7 @@ def loop():
                     ctx = b.new_context(locale='en-GB', timezone_id='Europe/Athens', viewport={'width': 1280, 'height': 1600})
                     ctx.route(re.compile(r'.*\.(png|jpg|jpeg|gif|webp|woff2?|mp4)(\?.*)?$'), lambda r: r.abort())
                     pg = ctx.new_page()
-                    for pr, eu, d, t, c, mid in todo[:PER_LOOP]:
+                    for pr, d, eu, t, c, mid in todo[:PER_LOOP]:
                         try:
                             v = scrape(pg, mid); v['date'] = d; v['code'] = c
                             save(f'{OUT}/{mid}.json', v); done += 1

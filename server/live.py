@@ -88,7 +88,8 @@ def run_once(prev):
     global TICK
     if time.time() - TICK > 900:  # αύριο: κάθε ~15 λεπτά (για να βρίσκει ο server τη σελίδα κάθε αγώνα από πριν)
         TICK = time.time()
-        jobs.append(((now + timedelta(days=1)).date().isoformat(), 'https://www.flashscore.mobi/?d=1'))
+        for k in (1, 2, 3):  # και οι επόμενες 3 μέρες (συστήματα Χ Παρασκευή–Δευτέρα)
+            jobs.append(((now + timedelta(days=k)).date().isoformat(), f'https://www.flashscore.mobi/?d={k}'))
     if now.hour < 8:  # μετά τα μεσάνυχτα: και οι χθεσινοί (αγώνες που τελείωσαν αργά)
         jobs.append(((now - timedelta(days=1)).date().isoformat(), 'https://www.flashscore.mobi/?d=-1'))
     err = None
