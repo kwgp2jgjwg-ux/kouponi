@@ -57,8 +57,9 @@ def search(pg, q):
     try: return json.loads(pg.inner_text('body'))
     except Exception: return []
 
-def pick(res, country=None, tid=None):
+def pick(res, country=None, tid=None, exact=None):
     for r in res or []:
+        if exact and r.get('name') != exact: continue
         if (r.get('type') or {}).get('id') != 2 or (r.get('sport') or {}).get('id') != 1: continue
         if tid:
             if r.get('id') == tid: return r
@@ -135,7 +136,8 @@ def step(budget_s=150, browser_factory=None):
     db = load(OUT, {}) or {}
     T = db.get('teams') or {}
     want = wanted()
-    todo_res = [n for n in want if n not in T or (not T[n].get('id') and time.time() - T[n].get('tried', 0) > 6 * 3600)]
+    bad = lambda n: n in SEED and len(SEED[n]) > 2 and T[n].get('en') != SEED[n][2]  # η λίστα ζητά συγκεκριμένη ομάδα
+    todo_res = [n for n in want if n not in T or bad(n) or (not T[n].get('id') and time.time() - T[n].get('tried', 0) > 6 * 3600)]
     todo_fx = sorted([n for n in want if T.get(n, {}).get('id') and (T[n].get('v') != FXV or time.time() - T[n].get('at', 0) > REFRESH_H * 3600)], key=lambda n: T[n].get('at', 0))
     if not todo_res and not todo_fx: return {'teams': len(want), 'done': 0, 'check': {n: [v.get('en', ''), v.get('n', ''), len(v.get('fx') or [])] for n, v in T.items() if n in set(want)}}
     from playwright.sync_api import sync_playwright
@@ -150,10 +152,12 @@ def step(budget_s=150, browser_factory=None):
             e = T.setdefault(n, {}); e['tried'] = int(time.time())
             try:
                 if n in SEED:
-                    q, country = SEED[n]; r = pick(search(pg, q), country)
+                    q, country, *ex = SEED[n]; r = pick(search(pg, q), country, exact=ex[0] if ex else None)
                 else:
                     tid, en = from_coupon(n); r = pick(search(pg, en), tid=tid) if tid else None
-                if r: e.update({'id': r['id'], 'url': r['url'], 'en': r['name']})
+                if r:
+                    if r['id'] != e.get('id'): e.pop('at', None); e.pop('fx', None); e.pop('n', None)
+                    e.update({'id': r['id'], 'url': r['url'], 'en': r['name']})
                 else: errs.append(f'δεν βρέθηκε: {n}')
             except Exception as ex:
                 errs.append(f'{n}: {str(ex)[:100]}')

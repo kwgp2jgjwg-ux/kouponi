@@ -1,81 +1,319 @@
 {
- "αρσεναλ": ["Arsenal", "England"],
- "λιβερπουλ": ["Liverpool", "England"],
- "μαντσεστερ σιτι": ["Manchester City", "England"],
- "μπιρσχοτ": ["Beerschot", "Belgium"],
- "ντεντερ": ["Dender", "Belgium"],
- "γανδη": ["Gent", "Belgium"],
- "κλαμπ μπριζ": ["Club Brugge", "Belgium"],
- "ουνιον σεν ζιλουαζ": ["Union SG", "Belgium"],
- "borac banja luka": ["Borac Banja Luka", "Bosnia"],
- "zrinjski": ["Zrinjski", "Bosnia"],
- "μαγδεμβουργο": ["Magdeburg", "Germany"],
- "χερτα βερολινου": ["Hertha Berlin", "Germany"],
- "msv ντουισμπουργκ": ["Duisburg", "Germany"],
- "βικτορια κολωνιασ": ["Viktoria Koln", "Germany"],
- "ροτ βαισ εσεν": ["Essen", "Germany"],
- "μπαγερ λεβερκουζεν": ["Leverkusen", "Germany"],
- "μπαγερν μοναχου": ["Bayern Munich", "Germany"],
- "ντορτμουντ": ["Dortmund", "Germany"],
- "γιουνγκ μποισ": ["Young Boys", "Switzerland"],
- "λουγκανο": ["Lugano", "Switzerland"],
- "βιντερτουρ": ["Winterthur", "Switzerland"],
- "λοζαν ουσι": ["Lausanne Ouchy", "Switzerland"],
- "αεκ": ["AEK Athens", "Greece"],
- "ολυμπιακοσ": ["Olympiacos", "Greece"],
- "παναθηναικοσ": ["Panathinaikos", "Greece"],
- "παοκ": ["PAOK", "Greece"],
- "ατλετικο μαδριτησ": ["Atletico Madrid", "Spain"],
- "μπαρτσελονα": ["Barcelona", "Spain"],
- "ρεαλ μαδριτησ": ["Real Madrid", "Spain"],
- "γιουβεντουσ": ["Juventus", "Italy"],
- "ιντερ": ["Inter", "Italy"],
- "λατσιο": ["Lazio", "Italy"],
- "μιλαν": ["AC Milan", "Italy"],
- "ρομα": ["AS Roma", "Italy"],
- "μαντοβα": ["Mantova", "Italy"],
- "μοντενα": ["Modena", "Italy"],
- "παλερμο": ["Palermo", "Italy"],
- "ντιναμο ζαγκρεμπ": ["Dinamo Zagreb", "Croatia"],
- "χαιντουκ σπλιτ": ["Hajduk Split", "Croatia"],
- "αεκ λαρνακασ": ["AEK Larnaca", "Cyprus"],
- "αποελ": ["APOEL", "Cyprus"],
- "αρησ λεμεσου": ["Aris Limassol", "Cyprus"],
- "ομονοια": ["Omonia Nicosia", "Cyprus"],
- "αγιαξ": ["Ajax", "Netherlands"],
- "αιντχοφεν": ["PSV", "Netherlands"],
- "χερενφεν": ["Heerenveen", "Netherlands"],
- "γκιορι ετο": ["Gyor", "Hungary"],
- "ντεμπρετσενι": ["Debrecen", "Hungary"],
- "πακσι": ["Paks", "Hungary"],
- "φερεντσβαροσ": ["Ferencvaros", "Hungary"],
- "gornik zabrze": ["Gornik Zabrze", "Poland"],
- "lech poznan": ["Lech Poznan", "Poland"],
- "μπενφικα": ["Benfica", "Portugal"],
- "πορτο": ["FC Porto", "Portugal"],
- "σπορτινγκ λισαβονασ": ["Sporting CP", "Portugal"],
- "ντιναμο βουκουρεστιου": ["Dinamo Bucuresti", "Romania"],
- "ουνιβερσιτατεα κραιοβα": ["Universitatea Craiova", "Romania"],
- "ραπιντ βουκουρεστιου": ["Rapid Bucuresti", "Romania"],
- "κλαιντ": ["Clyde", "Scotland"],
- "στρανραερ": ["Stranraer", "Scotland"],
- "ρειντζερσ": ["Rangers", "Scotland"],
- "σελτικ": ["Celtic", "Scotland"],
- "χαρτσ": ["Hearts", "Scotland"],
- "λιβινγκστον": ["Livingston", "Scotland"],
- "ντανφερμλιν": ["Dunfermline", "Scotland"],
- "παρτικ θιστλ": ["Partick Thistle", "Scotland"],
- "dun streda": ["Dunajska Streda", "Slovakia"],
- "slovan bratislava": ["Slovan Bratislava", "Slovakia"],
- "zilina": ["Zilina", "Slovakia"],
- "celje": ["Celje", "Slovenia"],
- "koper": ["Koper", "Slovenia"],
- "maribor": ["Maribor", "Slovenia"],
- "γαλατασαραι": ["Galatasaray", "Turkey"],
- "μπεσικτασ": ["Besiktas", "Turkey"],
- "τραμπζονσπορ": ["Trabzonspor", "Turkey"],
- "φενερμπαχτσε": ["Fenerbahce", "Turkey"],
- "liberec": ["Liberec", "Czech"],
- "slavia prague": ["Slavia Prague", "Czech"],
- "sparta prague": ["Sparta Prague", "Czech"]
+ "αρσεναλ": [
+  "Arsenal",
+  "England"
+ ],
+ "λιβερπουλ": [
+  "Liverpool",
+  "England"
+ ],
+ "μαντσεστερ σιτι": [
+  "Manchester City",
+  "England"
+ ],
+ "μπιρσχοτ": [
+  "Beerschot",
+  "Belgium"
+ ],
+ "ντεντερ": [
+  "Dender",
+  "Belgium"
+ ],
+ "γανδη": [
+  "Gent",
+  "Belgium"
+ ],
+ "κλαμπ μπριζ": [
+  "Club Brugge",
+  "Belgium"
+ ],
+ "ουνιον σεν ζιλουαζ": [
+  "Union SG",
+  "Belgium"
+ ],
+ "borac banja luka": [
+  "Borac Banja Luka",
+  "Bosnia"
+ ],
+ "zrinjski": [
+  "Zrinjski",
+  "Bosnia"
+ ],
+ "μαγδεμβουργο": [
+  "Magdeburg",
+  "Germany"
+ ],
+ "χερτα βερολινου": [
+  "Hertha Berlin",
+  "Germany"
+ ],
+ "msv ντουισμπουργκ": [
+  "Duisburg",
+  "Germany"
+ ],
+ "βικτορια κολωνιασ": [
+  "Viktoria Koln",
+  "Germany"
+ ],
+ "ροτ βαισ εσεν": [
+  "Essen",
+  "Germany"
+ ],
+ "μπαγερ λεβερκουζεν": [
+  "Leverkusen",
+  "Germany"
+ ],
+ "μπαγερν μοναχου": [
+  "Bayern Munich",
+  "Germany"
+ ],
+ "ντορτμουντ": [
+  "Dortmund",
+  "Germany"
+ ],
+ "γιουνγκ μποισ": [
+  "Young Boys",
+  "Switzerland"
+ ],
+ "λουγκανο": [
+  "Lugano",
+  "Switzerland"
+ ],
+ "βιντερτουρ": [
+  "Winterthur",
+  "Switzerland"
+ ],
+ "λοζαν ουσι": [
+  "Lausanne Ouchy",
+  "Switzerland"
+ ],
+ "αεκ": [
+  "AEK Athens",
+  "Greece"
+ ],
+ "ολυμπιακοσ": [
+  "Olympiacos",
+  "Greece"
+ ],
+ "παναθηναικοσ": [
+  "Panathinaikos",
+  "Greece"
+ ],
+ "παοκ": [
+  "PAOK",
+  "Greece"
+ ],
+ "ατλετικο μαδριτησ": [
+  "Atletico Madrid",
+  "Spain"
+ ],
+ "μπαρτσελονα": [
+  "Barcelona",
+  "Spain"
+ ],
+ "ρεαλ μαδριτησ": [
+  "Real Madrid",
+  "Spain"
+ ],
+ "γιουβεντουσ": [
+  "Juventus",
+  "Italy"
+ ],
+ "ιντερ": [
+  "Inter",
+  "Italy"
+ ],
+ "λατσιο": [
+  "Lazio",
+  "Italy"
+ ],
+ "μιλαν": [
+  "AC Milan",
+  "Italy"
+ ],
+ "ρομα": [
+  "AS Roma",
+  "Italy"
+ ],
+ "μαντοβα": [
+  "Mantova",
+  "Italy"
+ ],
+ "μοντενα": [
+  "Modena",
+  "Italy"
+ ],
+ "παλερμο": [
+  "Palermo",
+  "Italy"
+ ],
+ "ντιναμο ζαγκρεμπ": [
+  "Dinamo Zagreb",
+  "Croatia"
+ ],
+ "χαιντουκ σπλιτ": [
+  "Hajduk Split",
+  "Croatia"
+ ],
+ "αεκ λαρνακασ": [
+  "AEK Larnaca",
+  "Cyprus"
+ ],
+ "αποελ": [
+  "APOEL",
+  "Cyprus"
+ ],
+ "αρησ λεμεσου": [
+  "Aris Limassol",
+  "Cyprus"
+ ],
+ "ομονοια": [
+  "Omonia Nicosia",
+  "Cyprus"
+ ],
+ "αγιαξ": [
+  "Ajax",
+  "Netherlands"
+ ],
+ "αιντχοφεν": [
+  "PSV",
+  "Netherlands"
+ ],
+ "χερενφεν": [
+  "Heerenveen",
+  "Netherlands"
+ ],
+ "γκιορι ετο": [
+  "Gyor",
+  "Hungary"
+ ],
+ "ντεμπρετσενι": [
+  "Debrecen",
+  "Hungary"
+ ],
+ "πακσι": [
+  "Paks",
+  "Hungary"
+ ],
+ "φερεντσβαροσ": [
+  "Ferencvaros",
+  "Hungary"
+ ],
+ "gornik zabrze": [
+  "Gornik Zabrze",
+  "Poland"
+ ],
+ "lech poznan": [
+  "Lech Poznan",
+  "Poland"
+ ],
+ "μπενφικα": [
+  "Benfica",
+  "Portugal"
+ ],
+ "πορτο": [
+  "FC Porto",
+  "Portugal"
+ ],
+ "σπορτινγκ λισαβονασ": [
+  "Sporting CP",
+  "Portugal"
+ ],
+ "ντιναμο βουκουρεστιου": [
+  "Dinamo Bucuresti",
+  "Romania"
+ ],
+ "ουνιβερσιτατεα κραιοβα": [
+  "Craiova",
+  "Romania",
+  "Univ. Craiova"
+ ],
+ "ραπιντ βουκουρεστιου": [
+  "Rapid Bucuresti",
+  "Romania"
+ ],
+ "κλαιντ": [
+  "Clyde",
+  "Scotland"
+ ],
+ "στρανραερ": [
+  "Stranraer",
+  "Scotland"
+ ],
+ "ρειντζερσ": [
+  "Rangers",
+  "Scotland"
+ ],
+ "σελτικ": [
+  "Celtic",
+  "Scotland"
+ ],
+ "χαρτσ": [
+  "Hearts",
+  "Scotland"
+ ],
+ "λιβινγκστον": [
+  "Livingston",
+  "Scotland"
+ ],
+ "ντανφερμλιν": [
+  "Dunfermline",
+  "Scotland"
+ ],
+ "παρτικ θιστλ": [
+  "Partick Thistle",
+  "Scotland"
+ ],
+ "dun streda": [
+  "Dunajska Streda",
+  "Slovakia"
+ ],
+ "slovan bratislava": [
+  "Slovan Bratislava",
+  "Slovakia"
+ ],
+ "zilina": [
+  "Zilina",
+  "Slovakia"
+ ],
+ "celje": [
+  "Celje",
+  "Slovenia"
+ ],
+ "koper": [
+  "Koper",
+  "Slovenia"
+ ],
+ "maribor": [
+  "Maribor",
+  "Slovenia"
+ ],
+ "γαλατασαραι": [
+  "Galatasaray",
+  "Turkey"
+ ],
+ "μπεσικτασ": [
+  "Besiktas",
+  "Turkey"
+ ],
+ "τραμπζονσπορ": [
+  "Trabzonspor",
+  "Turkey"
+ ],
+ "φενερμπαχτσε": [
+  "Fenerbahce",
+  "Turkey"
+ ],
+ "liberec": [
+  "Liberec",
+  "Czech"
+ ],
+ "slavia prague": [
+  "Slavia Prague",
+  "Czech"
+ ],
+ "sparta prague": [
+  "Sparta Prague",
+  "Czech"
+ ]
 }
