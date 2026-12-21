@@ -304,22 +304,39 @@ const upcoming = t => (t?.fx || []).filter(x => !x.d || x.d >= ymd(0));
 const CCGR = {Germany:'ΓΕΡΜΑΝΙΑ', Italy:'ΙΤΑΛΙΑ', Scotland:'ΣΚΩΤΙΑ', Belgium:'ΒΕΛΓΙΟ', Switzerland:'ΕΛΒΕΤΙΑ', Greece:'ΕΛΛΑΔΑ', Cyprus:'ΚΥΠΡΟΣ', Hungary:'ΟΥΓΓΑΡΙΑ', Turkey:'ΤΟΥΡΚΙΑ', England:'ΑΓΓΛΙΑ', Spain:'ΙΣΠΑΝΙΑ', Netherlands:'ΟΛΛΑΝΔΙΑ', Portugal:'ΠΟΡΤΟΓΑΛΙΑ', Romania:'ΡΟΥΜΑΝΙΑ', Slovakia:'ΣΛΟΒΑΚΙΑ', Slovenia:'ΣΛΟΒΕΝΙΑ', Czech:'ΤΣΕΧΙΑ', Bosnia:'ΒΟΣΝΙΑ', Croatia:'ΚΡΟΑΤΙΑ', Poland:'ΠΟΛΩΝΙΑ', France:'ΓΑΛΛΙΑ', Austria:'ΑΥΣΤΡΙΑ', Denmark:'ΔΑΝΙΑ', Norway:'ΝΟΡΒΗΓΙΑ', Sweden:'ΣΟΥΗΔΙΑ', Serbia:'ΣΕΡΒΙΑ', Bulgaria:'ΒΟΥΛΓΑΡΙΑ'};
 const isCup = c => /κύπελ|κυπελ|καπ$|cup|τσάμπιονς λ|γιουρόπα|κόνφερενς|champions|europa|conference|φιλικ|friendl|τρόφι|trophy|σούπερ καπ|πλέι οφ|μπαράζ/i.test(c || '');
 function favLeague(f, t){
-  const tb0 = tableFor(f); if (tb0) return tb0.lg;   // ίδια ονομασία με τις βαθμολογίες, ώστε να μη χωρίζεται το ίδιο πρωτάθλημα σε δύο
+  const tb0 = tableFor(f, t); if (tb0) return tb0.lg;   // ίδια ονομασία με τις βαθμολογίες, ώστε να μη χωρίζεται το ίδιο πρωτάθλημα σε δύο
   const cnt = {}; for (const m of (t && t.fx) || []) if (m.c && !isCup(m.c)) cnt[m.c] = (cnt[m.c] || 0) + 1;
   const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
   if (best){const cc = t.cc && CCGR[t.cc]; return cc ? `${cc}: ${best[0]}` : best[0]}
   const k = nrm(f);
   for (const d of Object.keys(D.cp).sort().reverse()) for (const m of D.cp[d].matches || []) if ((nrm(m.h) === k || nrm(m.a) === k) && m.l && !isCup(m.l)) return m.l;
-  const tb = tableFor(f); if (tb) return tb.lg;
+  const tb = tableFor(f, t); if (tb) return tb.lg;
   return 'Άλλες ομάδες'}
 /* ===== Βαθμολογίες (για τις ομάδες μου και για να βρίσκεις νέες ομάδες) ===== */
 function allTables(){const T = {};
   for (const [k, v] of Object.entries((D.ex && D.ex.st) || {})) if (v && v.total && v.total.length) T[k] = {lg: k, rows: v.total.map(r => ({pos: r[0], name: r[1], p: r[2], pts: r[3], w: r[4], d: r[5], l: r[6], gf: r[7], ga: r[8]}))};
   for (const [k, v] of Object.entries(D.st || {})){const lg = v.l || k; if (!T[lg] && v.total && v.total.length) T[lg] = {lg, rows: v.total.map(r => ({pos: r.pos, name: r.name, p: r.p, pts: r.pts, w: r.w, d: r.d, l: r.l, gf: r.gf, ga: r.ga}))}}
   return T}
-function tableFor(f){const ks = new Set([nrm(f), ...(((D.of?.groups || []).find(g => g.map(nrm).includes(nrm(f)))) || []).map(nrm)]);
-  let best = null;
-  for (const t of Object.values(allTables())) for (const r of t.rows){const n = nrm(r.name); if (ks.has(n) || [...ks].some(k => k.length > 4 && (n.startsWith(k) || k.startsWith(n)))){if (!best || t.rows.length > best.rows.length) best = t; break}}
+const RESV = /(^(jong|γιονγκ) )|( (β|b|ii|ιι|νεοι|k|κ)$)|( [uυ] ?\d\d)/;
+function tableFor(f, tm){
+  const ks = [...new Set([nrm(f), ...(((D.of?.groups || []).find(g => g.map(nrm).includes(nrm(f)))) || []).map(nrm)])].filter(Boolean);
+  const resv = ks.some(k => RESV.test(k)), tmx = tm || teamFx(f);
+  let cc = tmx?.cc && CCGR[tmx.cc];
+  if (!cc) for (const d of Object.keys(D.cp || {}).sort().reverse()){for (const m of D.cp[d].matches || []) if ((ks.includes(nrm(m.h)) || ks.includes(nrm(m.a))) && /^[Α-ΩΆ-Ώ -]+:/.test(m.l || '') && !isCup(m.l)){cc = m.l.split(':')[0]; break} if (cc) break}
+  const comps = new Set(((tmx && tmx.fx) || []).filter(m => m.c && !isCup(m.c)).map(m => nrm(m.c)));
+  let best = null, bs = -1e9;
+  for (const t of Object.values(allTables())){
+    let sc = null;
+    for (const r of t.rows){const n = nrm(r.name);
+      let s = ks.includes(n) ? 10 : ks.some(k => Math.min(k.length, n.length) > 4 && (n.startsWith(k + ' ') || k.startsWith(n + ' '))) ? 3 : null;
+      if (s === null) continue;
+      if (RESV.test(n) && !resv) s -= 8;   // μην μπερδεύεις την ομάδα με τη Β' / νέων της
+      if (sc === null || s > sc) sc = s}
+    if (sc === null || sc <= 0) continue;
+    if (cc) sc += t.lg.startsWith(cc + ':') ? 20 : -20;
+    const lgn = nrm(t.lg.split(': ').slice(1).join(' '));
+    if (lgn && [...comps].some(c => c === lgn || c.includes(lgn) || lgn.includes(c))) sc += 5;
+    if (sc > bs || (sc === bs && t.rows.length > best.rows.length)){best = t; bs = sc}}
   return best}
 function tableHtml(t, hl){const H = new Set([...(hl || [])].map(nrm));
   return `<div class="sec" style="margin:6px 0 10px"><h4>Βαθμολογία · ${esc(t.lg)}</h4><table class="st"><tr><th>#</th><th></th><th>Ομάδα</th><th>Αγ</th><th>Ν-Ι-Η</th><th>Γκολ</th><th>Β</th></tr>${t.rows.map(r => `<tr class="${H.has(nrm(r.name)) ? 'me' : ''}"><td>${r.pos}</td><td><button class="fav" data-favt="${esc(r.name)}" style="font-size:17px;padding:0 2px">${fav(r.name) ? '⭐' : '☆'}</button></td><td>${esc(r.name)}</td><td>${r.p}</td><td>${r.w}-${r.d}-${r.l}</td><td>${r.gf}-${r.ga}</td><td><b>${r.pts}</b></td></tr>`).join('')}</table><div class="lg">Πάτα ☆ για να ακολουθείς μια ομάδα.</div></div>`}
@@ -337,7 +354,7 @@ function favAllHtml(){
   const row = x => {
     const n = x.up[0], k = nrm(x.f), open = S.fxOpen === k;
     const nx = n ? `${n.d ? fxDay(n.d) : 'χωρίς ημερομηνία'}${n.t ? ' ' + n.t : ''} · ${esc(n.h)} – ${esc(n.a)}${n.c ? ' · ' + esc(n.c) : ''}` : x.t?.at ? 'Δεν έχει προγραμματισμένους αγώνες' : 'Το πρόγραμμα έρχεται σύντομα';
-    return `<div class="frow" data-fxo="${esc(k)}"><div><div class="tm">⭐ ${esc(x.nm)}</div><div class="lg">${nx}</div></div><button class="fx-x" data-unfav="${esc(x.f)}" aria-label="Να μην την ακολουθώ">✕</button></div>${open ? `<div class="fxl">${x.up.length ? x.up.map(m => `<div><b>${m.d ? fxDay(m.d) : '—'}${m.t ? ' ' + m.t : ''}</b>${esc(m.h)} – ${esc(m.a)}<small>${esc(m.c)}</small></div>`).join('') : '<div>Κανένας αγώνας ακόμη.</div>'}</div>${(() => {const t = tableFor(x.f); return t ? tableHtml(t, [x.f, x.nm]) : '<div class="lg" style="margin:4px 2px 10px">Δεν βρέθηκε βαθμολογία για αυτή την ομάδα.</div>'})()}` : ''}`};
+    return `<div class="frow" data-fxo="${esc(k)}"><div><div class="tm">⭐ ${esc(x.nm)}</div><div class="lg">${nx}</div></div><button class="fx-x" data-unfav="${esc(x.f)}" aria-label="Να μην την ακολουθώ">✕</button></div>${open ? `<div class="fxl">${x.up.length ? x.up.map(m => `<div><b>${m.d ? fxDay(m.d) : '—'}${m.t ? ' ' + m.t : ''}</b>${esc(m.h)} – ${esc(m.a)}<small>${esc(m.c)}</small></div>`).join('') : '<div>Κανένας αγώνας ακόμη.</div>'}</div>${(() => {const t = tableFor(x.f, x.t); return t ? tableHtml(t, [x.f, x.nm]) : '<div class="lg" style="margin:4px 2px 10px">Δεν βρέθηκε βαθμολογία για αυτή την ομάδα.</div>'})()}` : ''}`};
   return `<div class="note">Όλες οι ομάδες που ακολουθείς, ανά πρωτάθλημα, με τον επόμενο αγώνα τους. Πάτα μια ομάδα για όλο το πρόγραμμά της · ✕ για να μην την ακολουθείς.</div>`
     + order.map(lg => `<h2 style="margin:14px 2px 6px">${esc(lg)} <small style="font-weight:600;color:var(--mut)">(${G[lg].length})</small></h2><div class="list">${G[lg].map(row).join('')}</div>`).join('')
     + `<h2 style="margin:18px 2px 6px">➕ Βρες ομάδες σε άλλα πρωταθλήματα</h2><div class="tools"><input type="search" id="lgq" placeholder="Πρωτάθλημα ή ομάδα (π.χ. Ισπανία, Λιγκ 1, Βόλος)" value="${esc(S.lgq || '')}"></div><div id="lgList">${lgBrowseList()}</div>`}
