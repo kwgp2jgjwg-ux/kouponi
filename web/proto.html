@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SmartBet – πρόταση εμφάνισης</title>
+<style>
+:root{--bg:#f3f5f2;--card:#fff;--ink:#14211b;--mut:#5f6f66;--line:#e1e7e3;--acc:#0f6b45;--hi:#ffd447;--w:#1a8f4e;--d:#9a8a2a;--l:#c43c3c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:#0f3d2e;color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 12px}
+header h1{margin:0;font-size:24px}header p{margin:2px 0 0;font-size:13px;opacity:.8}
+.days{display:flex;gap:8px;margin-top:10px}
+.days button{border:0;border-radius:999px;padding:8px 14px;font:600 15px system-ui;background:rgba(255,255,255,.12);color:#fff;min-height:40px}
+.days button[aria-pressed=true]{background:var(--hi);color:#122019}
+main{max-width:760px;margin:0 auto;padding:8px 12px 40px}
+h2{font-size:15px;color:var(--mut);margin:18px 4px 8px;font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:8px 0;overflow:hidden}
+.top{display:grid;grid-template-columns:56px 1fr auto;gap:10px;align-items:center;padding:12px;cursor:pointer;width:100%;background:none;border:0;text-align:left;font:inherit;color:inherit}
+.pct{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font:800 17px system-ui;color:#fff;background:var(--acc)}
+.pct.m{background:#3f8a63}.pct.lo{background:#8aa596}
+.nm{font-weight:700;font-size:16px}.sub{font-size:13px;color:var(--mut)}
+.pick{text-align:right}.pick b{display:block;font-size:19px}.pick span{font-size:13px;color:var(--mut)}
+.det{display:none;border-top:1px solid var(--line);padding:10px 12px 14px;font-size:14px}
+.card.open .det{display:block}
+.row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line)}
+.row:last-child{border:0}.lab{color:var(--mut);flex:none}
+.f{display:inline-flex;gap:3px}.f i{font-style:normal;width:20px;height:20px;border-radius:5px;display:inline-grid;place-items:center;font-size:12px;font-weight:800;color:#fff}
+.f .N{background:var(--w)}.f .I{background:var(--d)}.f .H{background:var(--l)}
+.bars{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:6px 0 4px}
+.bars div{background:#eef3f0;border-radius:8px;padding:6px 4px;text-align:center;font-size:12px;color:var(--mut)}
+.bars div b{display:block;font-size:15px;color:var(--ink)}.bars div.sel{background:#d9f0e2;outline:2px solid var(--acc)}
+.why{background:#f6f8f6;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:13.5px}
+.absent{font-size:13px}.absent b{color:var(--l)}
+.note{font-size:12.5px;color:var(--mut);text-align:center;margin:18px 6px}
+.empty{color:var(--mut);padding:20px;text-align:center}
+.live{color:#d62828;font-weight:800}
+</style>
+</head>
+<body>
+<header>
+ <h1>SmartBet · Αξίζουν</h1>
+ <p id="st">Φόρτωση…</p>
+ <div class="days" id="days"></div>
+</header>
+<main id="list"><div class="empty">Φόρτωση…</div></main>
+<p class="note">Πρόταση εμφάνισης για έγκριση. Ανάλυση με στοιχεία Flashscore (φόρμα πρωταθλήματος, έδρα/εκτός, σεζόν, προϊστορία) χωρίς αποδόσεις· οι αποδόσεις κρύβουν μόνο ό,τι είναι κάτω από 1.30.</p>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const PK={'1':'Άσσος','Χ':'Ισοπαλία','2':'Διπλό','1Χ':'1Χ','Χ2':'Χ2','Over 2.5':'Over 2.5','GG':'Γκολ-Γκολ'};
+const fmt=d=>{const x=new Date(d+'T12:00:00');return x.toLocaleDateString('el-GR',{weekday:'short',day:'numeric',month:'numeric'})};
+let B={},SB={},LV={},day=null,open=new Set();
+const form=s=>`<span class="f">${[...(s||'')].slice(0,8).map(c=>`<i class="${c==='Ν'?'N':c==='Ι'?'I':'H'}">${c}</i>`).join('')}</span>`;
+function why(m,a){const o=[];const P=a.p||{};
+ if(a.pick==='1'||a.pick==='2'){const t=a.pick==='1'?m.h:m.a,f=a.pick==='1'?a.hf:a.af,v=a.pick==='1'?a.hhf:a.aaf;
+  o.push(`${esc(t)}: ${(f.match(/Ν/g)||[]).length} νίκες στους ${f.length} τελευταίους του πρωταθλήματος, ${(v.match(/Ν/g)||[]).length}/${v.length} ${a.pick==='1'?'εντός':'εκτός'} έδρας.`)}
+ o.push(`Αναμενόμενα γκολ: ${esc(m.h)} ${a.lh} – ${a.la} ${esc(m.a)} (πιθανότερο σκορ ${esc(a.top)}).`);
+ if(a.h2h&&a.h2h.length)o.push(`Προϊστορία (τελευταίες ${a.h2h.length}): ${a.h2hr[0]} νίκες ${esc(m.h)}, ${a.h2hr[1]} ισοπαλίες, ${a.h2hr[2]} νίκες ${esc(m.a)}.`);
+ return o.join(' ')}
+function card(m,a,d){const k=d+'|'+m.c,pp=Math.round((a.pp||0)*100),P=a.p||{};
+ const sc=(LV[m.c]);const st=sc?`<span class="live">${esc(sc)}</span> · `:'';
+ const keys=['1','Χ','2','Over 2.5','GG'];
+ return `<div class="card ${open.has(k)?'open':''}" data-k="${esc(k)}"><button class="top" aria-expanded="${open.has(k)}">
+  <div class="pct ${pp>=75?'':pp>=65?'m':'lo'}">${pp}%</div>
+  <div><div class="nm">${esc(m.h)} – ${esc(m.a)}</div><div class="sub">${st}${esc(m.t)} · κωδ. ${m.c} · ${esc(m.l)}</div></div>
+  <div class="pick"><b>${esc(PK[a.pick]||a.pick)}</b><span>${a.odd?'απόδ. '+a.odd.toFixed(2):'—'}</span></div></button>
+  <div class="det">
+   <div class="bars">${keys.map(x=>`<div class="${x===a.pick||(a.pick==='1Χ'&&x==='1')||(a.pick==='Χ2'&&x==='2')?'sel':''}">${x==='Over 2.5'?'Over':x}<b>${Math.round((P[x]||0)*100)}%</b></div>`).join('')}</div>
+   <div class="row"><span class="lab">Φόρμα ${esc(m.h)}</span>${form(a.hf)}</div>
+   <div class="row"><span class="lab">Φόρμα ${esc(m.a)}</span>${form(a.af)}</div>
+   <div class="row"><span class="lab">${esc(m.h)} εντός</span>${form(a.hhf)}</div>
+   <div class="row"><span class="lab">${esc(m.a)} εκτός</span>${form(a.aaf)}</div>
+   <div class="row"><span class="lab">Προϊστορία</span><span>${(a.h2h||[]).slice(0,8).map(esc).join(' · ')||'—'}</span></div>
+   <div class="row absent"><span class="lab">Απουσίες</span><span>${esc(m.h)}: <b>${(a.out?.home||[]).length}</b>${(a.out?.home||[]).length?' ('+esc(a.out.home.join(', '))+')':''}<br>${esc(m.a)}: <b>${(a.out?.away||[]).length}</b>${(a.out?.away||[]).length?' ('+esc(a.out.away.join(', '))+')':''}</span></div>
+   <div class="why">${why(m,a)}</div>
+  </div></div>`}
+function draw(){
+ const days=Object.keys(SB).sort();if(!day||!SB[day])day=days[0];
+ $('days').innerHTML=days.map(d=>`<button data-d="${d}" aria-pressed="${d===day}">${fmt(d)}</button>`).join('');
+ const c=B['coupons/'+day];const ms=(c&&c.matches)||[];const A=(SB[day]||{}).m||{};
+ const now=Date.now();const rows=[],low=[],no=[];
+ for(const m of ms){const a=A[m.c];if(!a)continue;const ko=new Date(day+'T'+m.t+':00').getTime();
+  if(a.verdict==='play')rows.push([m,a]);else if(a.verdict==='low')low.push([m,a]);else no.push([m,a])}
+ rows.sort((x,y)=>(y[1].pp||0)-(x[1].pp||0));
+ let h=`<h2>Προτάσεις (${rows.length}) — από την πιο σίγουρη</h2>`+(rows.map(([m,a])=>card(m,a,day)).join('')||'<div class="empty">Καμία πρόταση ακόμη</div>');
+ if(low.length)h+=`<h2>Κρυμμένες: απόδοση κάτω από 1.30 (${low.length})</h2><div class="card"><div style="padding:10px 12px;font-size:14px">${low.map(([m,a])=>`${esc(m.h)} – ${esc(m.a)}: <b>${esc(PK[a.pick])}</b> ${Math.round(a.pp*100)}% (απόδ. ${a.odd})`).join('<br>')}</div></div>`;
+ if(no.length)h+=`<h2>Χωρίς πρόταση (${no.length})</h2><div class="card"><div style="padding:10px 12px;font-size:14px;color:var(--mut)">${no.map(([m,a])=>`${esc(m.h)} – ${esc(m.a)}: ${a.verdict==='avoid'?'όχι αρκετά σίγουρο':esc(a.why||'αναμονή')}`).join('<br>')}</div></div>`;
+ $('list').innerHTML=h;
+ $('st').textContent='Ανάλυση: '+((SB[day]||{}).updated||'').slice(11,16)+' · κουπόνι Agones · στοιχεία Flashscore';
+}
+async function load(){
+ const td=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Athens'}).format(new Date()),tm=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Athens'}).format(new Date(Date.now()+864e5));
+ try{B=(await (await fetch('data/bundle.json',{cache:'no-cache'})).json()).docs||{}}catch(e){}
+ for(const d of [td,tm]){try{const r=await fetch('data/sb_'+d+'.json',{cache:'no-cache'});if(r.ok)SB[d]=await r.json()}catch(e){}}
+ try{const L=await (await fetch('live.json',{cache:'no-store'})).json();LV={}}catch(e){}
+ draw()}
+$('days').addEventListener('click',e=>{const b=e.target.closest('button');if(b){day=b.dataset.d;draw()}});
+$('list').addEventListener('click',e=>{const t=e.target.closest('.top');if(!t)return;const c=t.closest('.card'),k=c.dataset.k;open.has(k)?open.delete(k):open.add(k);c.classList.toggle('open');t.setAttribute('aria-expanded',c.classList.contains('open'))});
+load();setInterval(load,120000);
+}
+</script>
+</body>
+</html>

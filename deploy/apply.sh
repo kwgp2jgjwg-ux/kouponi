@@ -11,6 +11,7 @@ install -o sbapp -g sbapp -m 0644 "$DIR/web/index.html" /var/www/smartbet/live.h
 install -d -o sbapp -g sbapp /var/www/smartbet/data
 [ -f "$DIR/data/bundle.json" ] && install -o sbapp -g sbapp -m 0644 "$DIR/data/bundle.json" /var/www/smartbet/data/bundle.json
 install -o sbapp -g sbapp -m 0644 "$DIR/web/manifest.json" /var/www/smartbet/manifest.json
+install -o sbapp -g sbapp -m 0644 "$DIR/web/proto.html" /var/www/smartbet/proto.html
 
 # Η παλιά απλή σελίδα (http, python) σταματά: τη θύρα 80/443 την παίρνει ο Caddy (https αυτόματα, Let's Encrypt)
 if systemctl list-unit-files smartbet-status.service >/dev/null 2>&1; then
