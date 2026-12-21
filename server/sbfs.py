@@ -13,6 +13,33 @@ WWW = '/var/www/smartbet'
 DAY = 86400
 
 TIER_UP, TIER_DOWN = 1.25, 0.70  # μεγάλη / μικρή κατηγορία σε μπαράζ
+# επίπεδο κατηγορίας (1 = πρώτη) για αγώνες κυπέλλου ανάμεσα σε ομάδες διαφορετικών πρωταθλημάτων
+TIERS = {
+ 'ENGLAND': {'premier league': 1, 'championship': 2, 'league one': 3, 'league two': 4, 'national league': 5,
+             'national league north': 6, 'national league south': 6, 'premier league 2': 4, 'u21 premier league': 4,
+             'professional development league': 5, 'premier league cup': 4},
+ 'SCOTLAND': {'premiership': 1, 'championship': 2, 'league one': 3, 'league two': 4},
+ 'SPAIN': {'laliga': 1, 'laliga2': 2, 'laliga hypermotion': 2, 'primera rfef': 3, 'segunda rfef': 4, 'tercera rfef': 5},
+ 'ITALY': {'serie a': 1, 'serie b': 2, 'serie c': 3, 'serie d': 4, 'primavera 1': 4},
+ 'GERMANY': {'bundesliga': 1, '2. bundesliga': 2, '3. liga': 3, 'regionalliga': 4},
+ 'FRANCE': {'ligue 1': 1, 'ligue 2': 2, 'national': 3, 'national 2': 4},
+ 'PORTUGAL': {'liga portugal': 1, 'liga portugal 2': 2, 'liga 3': 3},
+ 'NETHERLANDS': {'eredivisie': 1, 'eerste divisie': 2},
+ 'BELGIUM': {'jupiler pro league': 1, 'challenger pro league': 2},
+ 'TURKEY': {'super lig': 1, '1. lig': 2, '2. lig': 3, '3. lig': 4},
+ 'GREECE': {'super league': 1, 'super league 2': 2},
+ 'CYPRUS': {'first division': 1, 'second division': 2},
+ 'AUSTRIA': {'bundesliga': 1, '2. liga': 2},
+ 'SWITZERLAND': {'super league': 1, 'challenge league': 2},
+ 'EGYPT': {'premier league': 1, 'division 2 a': 2},
+}
+def tier_of(cc, comp):
+    """Επίπεδο κατηγορίας από τη χώρα και το όνομα του πρωταθλήματος· None αν είναι άγνωστο."""
+    c = (comp or '').strip().lower()
+    t = (TIERS.get((cc or '').upper()) or {}).get(c)
+    if t: return t
+    if re.search(r'\b(u1[89]|u2[0-3]|youth|primavera|reserve|ii)\b', c): return 9  # ομάδες νέων/Β': πάντα κάτω από επαγγελματική
+    return None
 
 # ---------- δεύτερη πηγή: βαθμολογίες και στατιστικά Agones ----------
 AG = {'st': {}, 'facts': {}, 'tx': {}, 'lx': {}}
@@ -211,7 +238,7 @@ def analyse(m, fd, now_ts, mk=None, g=None):
     lg = lambda rows: [r for r in rows if r['comp'] == comp and r['cc'] == cc and r['ts'] < now_ts]
     TH, TA = team_rows(lh_all, hid), team_rows(la_all, aid)
     H, A = lg(TH), lg(TA)
-    basis = None
+    basis = None; bcc = [cc, cc]
     if len(H) < 4 or len(A) < 4:
         # κύπελλο, μπαράζ, ομάδες άλλης κατηγορίας ή αρχή σεζόν: κάθε ομάδα κρίνεται από το δικό της πρωτάθλημα·
         # αν δεν έχει ούτε εκεί αγώνες, από όλους τους επίσημους αγώνες της. Μετράει ό,τι υπάρχει.
@@ -226,7 +253,7 @@ def analyse(m, fd, now_ts, mk=None, g=None):
         if (kh and kh[1] == comp) and (ka and ka[1] == comp) and len(H) >= 1 and len(A) >= 1:
             pass  # ίδιο πρωτάθλημα, απλώς λίγοι αγώνες ακόμη: μετράνε όσοι υπάρχουν
         elif H2 and A2:
-            H, A = H2, A2; basis = [kh[1], ka[1]]
+            H, A = H2, A2; basis = [kh[1], ka[1]]; bcc = [kh[0], ka[0]]
         elif not H or not A:
             return {'verdict': 'pending', 'why': 'δεν υπάρχουν αγώνες των ομάδων', 'league': f'{cc}: {comp}'}
     sH, sA = season(H), season(A)
@@ -303,14 +330,23 @@ def analyse(m, fd, now_ts, mk=None, g=None):
     if basis and basis[0] != basis[1] and 'lh' in res:
         # ομάδες διαφορετικής κατηγορίας: η ομάδα της μεγάλης κατηγορίας είναι αυτή που το πρωτάθλημά της δίνει το όνομα στο μπαράζ
         top = 'h' if basis[0] == comp else 'a' if basis[1] == comp else None
+        gap = 1
         if not top:
-            res.update(pick=None, pp=None, odd=None, verdict='avoid', tops=None, fav=None,
-                       nopick='Οι ομάδες παίζουν σε διαφορετική κατηγορία, οπότε η φόρμα τους δεν συγκρίνεται σωστά. Δεν δίνεται πρόταση.')
-            return res
+            # κύπελλο / Trophy: ποια ομάδα είναι σε μεγαλύτερη κατηγορία, από τον πίνακα κατηγοριών
+            th, ta = tier_of(bcc[0], basis[0]), tier_of(bcc[1], basis[1])
+            if th and ta and th != ta:
+                top = 'h' if th < ta else 'a'; gap = min(abs(th - ta), 2)
+            elif th and ta and th == ta:
+                top, gap = None, 0   # ίδιο επίπεδο (π.χ. δύο τοπικά πρωταθλήματα): συγκρίνονται κανονικά
+            else:
+                res.update(pick=None, pp=None, odd=None, verdict='avoid', tops=None, fav=None,
+                           nopick=f'Κύπελλο ανάμεσα σε {basis[0]} και {basis[1]}: δεν ξέρουμε ποια κατηγορία είναι μεγαλύτερη, οπότε δεν δίνεται πρόταση.')
+                return res
         # διόρθωση κατηγορίας: τα γκολ της μικρής κατηγορίας μετράνε λιγότερο απέναντι σε ομάδα της μεγάλης
         lh, la = res['lh'], res['la']
-        if top == 'h': lh, la = lh * TIER_UP, la * TIER_DOWN
-        else: lh, la = lh * TIER_DOWN, la * TIER_UP
+        up, dn = TIER_UP ** gap, TIER_DOWN ** gap
+        if top == 'h': lh, la = lh * up, la * dn
+        elif top == 'a': lh, la = lh * dn, la * up
         P = C.sb_probs(lh, la); M = C.sb_matrix(lh, la); n = len(M)
         P['Over 1.5'] = sum(M[i][j] for i in range(n) for j in range(n) if i + j >= 2)
         cands = sorted([(0, -P[k], k) for k in ('1', '2') if P[k] >= C.SB_NEED['win']] +
@@ -319,9 +355,10 @@ def analyse(m, fd, now_ts, mk=None, g=None):
         k = cands[0][2] if cands else None
         res.update(lh=round(lh, 2), la=round(la, 2), top='%d-%d' % P['top'], fav=None,
                    p={x: round(P[x], 3) for x in ('1', 'Χ', '2', 'Over 2.5', 'GG', 'Over 1.5')},
-                   tier=m['h'] if top == 'h' else m['a'], odd=None, pick=k, pp=round(P[k], 3) if k else None,
+                   tier=(m['h'] if top == 'h' else m['a'] if top == 'a' else None), tgap=gap, odd=None, pick=k, pp=round(P[k], 3) if k else None,
                    verdict='avoid' if not k else 'play',
                    tops=[f'{i}-{j}' for _, i, j in sorted(((M[i][j], i, j) for i in range(n) for j in range(n) if C.sb_grade(k, i, j)), reverse=True)[:3]] if k else None)
+    if res.get('tier') and isinstance(res.get('_ai'), dict): res['_ai'].update(tier=res['tier'], tgap=res.get('tgap', 1))
     try:
         xs = xprofile(m, g, res, sH, sA, h2hs)
         if xs: res['xs'] = xs
