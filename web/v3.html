@@ -192,11 +192,11 @@ function rowsFor(d){
 }
 function scoreHtml(d, m){const l = live(d, m); if (!l || l.st === 'sched') return ''; const s = `${l.hg}-${l.ag}`;
   return l.st === 'fin' ? ` <span class="ft">${s} τελ.</span>` : ` <span class="live">${s} ${l.st==='ht'?'ημ.':esc(mn(l.min))}</span>`}
-function rowHtml(r){const m = r.m, d = r.d, ch = agChips(m).filter(e => e.who).slice(0, 2);
+function rowHtml(r){const m = r.m, d = r.d;
   const right = r.k ? `<div class="pk ${r.low?'low':''}"><b>${esc(r.lbl ? r.lbl + ' νίκη' : PK[r.k]||r.k)}</b><span class="pp ${pclass(r.p)}">${Math.round(r.p*100)}%</span> <span>${r.o ? f2(r.o) : '—'}</span>${r.low ? '<span style="display:block;font-size:11px">κάτω από 1.30</span>' : ''}</div>`
     : `<div class="pk"><span>${r.a ? (r.a.verdict==='avoid' ? 'χωρίς πρόταση' : 'αναμονή') : 'αναμονή'}</span></div>`;
   return `<div class="row" data-open="${d}|${m.c}"><div class="cd">${isX(m) ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${m.c}</b>`}<small>${esc(m.t)}</small></div>
-   <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}</div>${ch.length?`<div class="ag">${ch.map(e => `<span>${e.who?esc(e.who)+': ':''}${esc(e.l)} ${Math.round(e.pct)}%</span>`).join('')}</div>`:''}</div>${right}</div>`}
+   <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}</div></div>${right}</div>`}
 function renderGames(){
   const {R, note} = rowsFor(S.day);
   $('main').innerHTML = `<div class="chips">${FLT.map(([k,l]) => `<button data-flt="${k}" aria-pressed="${S.flt===k}">${l}</button>`).join('')}</div>
