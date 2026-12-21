@@ -41,7 +41,7 @@ def season(rows):
 
 def form_str(rows): return ''.join('Ν' if r['gf'] > r['ga'] else 'Ι' if r['gf'] == r['ga'] else 'Η' for r in rows)
 
-def analyse(m, fd, now_ts):
+def analyse(m, fd, now_ts, mk=None):
     hh = fd.get('hh') or {}
     ov = hh.get('Overall') or {}
     blocks = [k for k in ov if k.startswith('Last matches')]
@@ -84,11 +84,9 @@ def analyse(m, fd, now_ts):
                 'doubt': {s: [p['n'] for p in (ab.get('doubt') or {}).get(s, [])] for s in ('home', 'away')},
                 'season': [len(sH), len(sA)], 'mid': fd.get('mid'), 'at': fd.get('at')})
     # αποδόσεις: ΜΟΝΟ για να κρυφτεί ό,τι είναι κάτω από 1.30 (ο άσσος/διπλός από το κουπόνι)
-    if res.get('pick') in ('1', '2') and len(m.get('o') or []) == 3:
-        res['odd'] = m['o'][0 if res['pick'] == '1' else 2]
-        res['verdict'] = 'play' if res['odd'] >= 1.30 else 'low'
-    elif res.get('pick'):
-        res['odd'] = None; res['verdict'] = 'play'  # 1Χ/Χ2/Over/GG: η απόδοση έρχεται από τα markets στην εφαρμογή
+    if res.get('pick'):
+        res['odd'] = C.sb_odd_of(m, mk, res['pick'])  # 1/Χ/2 από το κουπόνι, 1Χ/Χ2/Over/GG από τις αγορές του Agones
+        res['verdict'] = 'low' if (res['odd'] and res['odd'] < 1.30) else 'play'
     return res
 
 def run(now=None):
@@ -101,12 +99,13 @@ def run(now=None):
         d = (ath.date() + timedelta(days=i)).isoformat()
         c = B.get(f'coupons/{d}')
         if not c: continue
+        MK = (B.get(f'markets/{d}') or {}).get('m') or {}
         R = {}
         for m in c.get('matches') or []:
             mid = M.get(f"{d}|{m['c']}")
             fd = load(f'{WWW}/fsd/{mid}.json') if mid else None
             ko = datetime.fromisoformat(f"{d}T{m['t']}:00+02:00").timestamp()
-            R[str(m['c'])] = analyse(m, fd, ko) if fd else {'verdict': 'pending', 'why': 'δεν βρέθηκε στο Flashscore' if not mid else 'αναμονή στοιχείων'}
+            R[str(m['c'])] = analyse(m, fd, ko, MK.get(str(m['c']))) if fd else {'verdict': 'pending', 'why': 'δεν βρέθηκε στο Flashscore' if not mid else 'αναμονή στοιχείων'}
         doc = {'date': d, 'updated': ath.strftime('%Y-%m-%dT%H:%M'), 'm': R}
         p = f'{WWW}/data/sb_{d}.json'
         json.dump(doc, open(p + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(p + '.tmp', p)
