@@ -39,7 +39,7 @@ input,select{min-height:44px;border:1.5px solid var(--line);border-radius:10px;b
 .nbbars div b{display:block;font-size:15px;color:#14211b}.nbbars div.sel{background:#d9f0e2;outline:2px solid #0f6b45}
 .nbrow{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line)}.nbrow>span:first-child{color:#5f6f66;flex:none}
 .nbf{display:inline-flex;gap:3px}.nbf i{font-style:normal;width:20px;height:20px;border-radius:5px;display:inline-grid;place-items:center;font-size:12px;font-weight:800;color:#fff}.nbf .w{background:#1a8f4e}.nbf .d{background:#9a8a2a}.nbf .l{background:#c43c3c}
-.nbred{color:#c43c3c}.nbwhy{background:#f6f8f6;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13.5px}.nbsmall{padding:6px 4px;font-size:14px;border-bottom:1px solid var(--line)}
+.nblink{display:inline-block;margin-top:4px;color:#0f6b45;font-weight:700;cursor:pointer;padding:6px 0}.nbred{color:#c43c3c}.nbwhy{background:#f6f8f6;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13.5px}.nbsmall{padding:6px 4px;font-size:14px;border-bottom:1px solid var(--line)}
 </style></head>
 <body>
 <style>
@@ -1407,7 +1407,7 @@ function sbnCard(r,opts){const {day:d,m,a}=r,o=opts||{},pp=o.pp!=null?o.pp:sbnPP
  return `<div class="nbc ${open?'open':''}" data-nb="${esc(key)}"><div class="nbtop"><div class="nbpct ${pp>=75?'':pp>=65?'nbm':'nblo'}">${pp}%</div>
   <div class="nbmid"><div class="nbnm">${esc(m.h)} – ${esc(m.a)}</div><div class="nbsub"><span class="big2">${m.c}</span> · ${esc(dayName(d))} ${esc(m.t)}${sc} · ${esc(m.l)}</div></div>
   <div class="nbpick"><span class="muted" style="font-size:12px">${esc(o.lbl||PKN[k]||k||'')}</span>${btn}</div></div>
-  <div class="nbdet">${sbnDetail(d,m,a)}<button class="lnk" data-m="${m.c}" data-md="${esc(d)}">Βαθμολογία & λεπτομέρειες ›</button></div></div>`}
+  <div class="nbdet">${sbnDetail(d,m,a)}<div class="nblink" role="button" tabindex="0" data-m="${m.c}" data-md="${esc(d)}">Βαθμολογία, αποδόσεις & λεπτομέρειες ›</div></div></div>`}
 document.addEventListener('click',e=>{const t=e.target.closest('.nbtop');if(!t||e.target.closest('button'))return;const c=t.closest('.nbc'),k=c.dataset.nb;S.nbo=S.nbo||new Set();S.nbo.has(k)?S.nbo.delete(k):S.nbo.add(k);c.classList.toggle('open')},true);
 const sbnUp=r=>!started(r.day,r.m);
 function sbnTxt(d,m){const a=sbnA(d,m.c);if(!a)return '—';if(a.pick)return `${esc(PKN[a.pick]||a.pick)} ${sbnPP(a)}%${a.verdict==='low'?' (χαμηλή απόδ.)':''}`;return a.verdict==='avoid'?'χωρίς πρόταση':'—'}

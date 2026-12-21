@@ -35,7 +35,7 @@ function sbnCard(r,opts){const {day:d,m,a}=r,o=opts||{},pp=o.pp!=null?o.pp:sbnPP
  return `<div class="nbc ${open?'open':''}" data-nb="${esc(key)}"><div class="nbtop"><div class="nbpct ${pp>=75?'':pp>=65?'nbm':'nblo'}">${pp}%</div>
   <div class="nbmid"><div class="nbnm">${esc(m.h)} – ${esc(m.a)}</div><div class="nbsub"><span class="big2">${m.c}</span> · ${esc(dayName(d))} ${esc(m.t)}${sc} · ${esc(m.l)}</div></div>
   <div class="nbpick"><span class="muted" style="font-size:12px">${esc(o.lbl||PKN[k]||k||'')}</span>${btn}</div></div>
-  <div class="nbdet">${sbnDetail(d,m,a)}<button class="lnk" data-m="${m.c}" data-md="${esc(d)}">Βαθμολογία & λεπτομέρειες ›</button></div></div>`}
+  <div class="nbdet">${sbnDetail(d,m,a)}<div class="nblink" role="button" tabindex="0" data-m="${m.c}" data-md="${esc(d)}">Βαθμολογία, αποδόσεις & λεπτομέρειες ›</div></div></div>`}
 document.addEventListener('click',e=>{const t=e.target.closest('.nbtop');if(!t||e.target.closest('button'))return;const c=t.closest('.nbc'),k=c.dataset.nb;S.nbo=S.nbo||new Set();S.nbo.has(k)?S.nbo.delete(k):S.nbo.add(k);c.classList.toggle('open')},true);
 const sbnUp=r=>!started(r.day,r.m);
 function sbnTxt(d,m){const a=sbnA(d,m.c);if(!a)return '—';if(a.pick)return `${esc(PKN[a.pick]||a.pick)} ${sbnPP(a)}%${a.verdict==='low'?' (χαμηλή απόδ.)':''}`;return a.verdict==='avoid'?'χωρίς πρόταση':'—'}

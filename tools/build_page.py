@@ -93,7 +93,7 @@ CSS = """.nbc{background:var(--card,#fff);border:1px solid var(--line);border-ra
 .nbbars div b{display:block;font-size:15px;color:#14211b}.nbbars div.sel{background:#d9f0e2;outline:2px solid #0f6b45}
 .nbrow{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line)}.nbrow>span:first-child{color:#5f6f66;flex:none}
 .nbf{display:inline-flex;gap:3px}.nbf i{font-style:normal;width:20px;height:20px;border-radius:5px;display:inline-grid;place-items:center;font-size:12px;font-weight:800;color:#fff}.nbf .w{background:#1a8f4e}.nbf .d{background:#9a8a2a}.nbf .l{background:#c43c3c}
-.nbred{color:#c43c3c}.nbwhy{background:#f6f8f6;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13.5px}.nbsmall{padding:6px 4px;font-size:14px;border-bottom:1px solid var(--line)}
+.nblink{display:inline-block;margin-top:4px;color:#0f6b45;font-weight:700;cursor:pointer;padding:6px 0}.nbred{color:#c43c3c}.nbwhy{background:#f6f8f6;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13.5px}.nbsmall{padding:6px 4px;font-size:14px;border-bottom:1px solid var(--line)}
 """
 s = s.replace('</head>', '<style>' + CSS + '</style></head>', 1)
 open(out, 'w', encoding='utf-8').write(s)
