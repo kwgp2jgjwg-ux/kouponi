@@ -21,12 +21,12 @@ function sbnWhy(m,a){const o=[];
 function sbnDetail(d,m,a){if(!a||a.lh==null)return `<div class="nbwhy">${esc(a&&a.why||'Αναμονή στοιχείων')}</div>`;const P=a.p||{};
  const keys=['1','Χ','2','Over 2.5','GG'],sel=x=>x===a.pick||(a.pick==='1Χ'&&x==='1')||(a.pick==='Χ2'&&x==='2');
  return `<div class="nbbars">${keys.map(x=>`<div class="${sel(x)?'sel':''}">${x==='Over 2.5'?'Over':x}<b>${Math.round((P[x]||0)*100)}%</b></div>`).join('')}</div>
-  <div class="nbrow"><span>Φόρμα ${esc(m.h)} <small>(νεότερο αριστερά)</small></span>${sbnForm(a.hf)}</div>
+  <div style="font-size:12px;opacity:.65;margin-top:4px">Φόρμα 8 τελευταίων αγώνων πρωταθλήματος — ο πιο πρόσφατος αριστερά</div><div class="nbrow"><span>Φόρμα ${esc(m.h)}</span>${sbnForm(a.hf)}</div>
   <div class="nbrow"><span>Φόρμα ${esc(m.a)}</span>${sbnForm(a.af)}</div>
   <div class="nbrow"><span>${esc(m.h)} εντός</span>${sbnForm(a.hhf)}</div>
   <div class="nbrow"><span>${esc(m.a)} εκτός</span>${sbnForm(a.aaf)}</div>
   <div class="nbrow"><span>Προϊστορία</span><span>${(a.h2h||[]).slice(0,8).map(esc).join(' · ')||'—'}</span></div>
-  <div class="nbrow"><span>Απουσίες</span><span>${esc(m.h)}: <b class="nbred">${(a.out?.home||[]).length}</b>${(a.out?.home||[]).length?' ('+esc(a.out.home.join(', '))+')':''}<br>${esc(m.a)}: <b class="nbred">${(a.out?.away||[]).length}</b>${(a.out?.away||[]).length?' ('+esc(a.out.away.join(', '))+')':''}</span></div>
+  <div class="nbrow"><span>Απουσίες</span><span>${esc(m.h)}: <b class="${(a.out?.home||[]).length?'nbred':''}">${(a.out?.home||[]).length}</b>${(a.out?.home||[]).length?' ('+esc(a.out.home.join(', '))+')':''}<br>${esc(m.a)}: <b class="${(a.out?.away||[]).length?'nbred':''}">${(a.out?.away||[]).length}</b>${(a.out?.away||[]).length?' ('+esc(a.out.away.join(', '))+')':''}</span></div>
   <div class="nbwhy">${sbnWhy(m,a)}</div>`}
 function sbnCard(r,opts){const {day:d,m,a}=r,o=opts||{},pp=o.pp!=null?o.pp:sbnPP(a),key=d+'|'+m.c,open=(S.nbo||(S.nbo=new Set())).has(key);
  const v=(S.sc[d]||{})[m.c],sc=v?` · <b class="nblive">${v[0]}-${v[1]} ${v[2]==='FT'?'τελ.':esc(v[2])}</b>`:'';

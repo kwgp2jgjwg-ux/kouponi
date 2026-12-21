@@ -89,11 +89,11 @@ CSS = """.nbc{background:var(--card,#fff);border:1px solid var(--line);border-ra
 .nbnm{font-weight:800;font-size:16px}.nbsub{font-size:13px;color:var(--mut,#666)}.nblive{color:#d62828}
 .nbpick{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
 .nbdet{display:none;border-top:1px solid var(--line);padding:10px 12px 12px;font-size:14px}.nbc.open .nbdet{display:block}
-.nbbars{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:2px 0 6px}.nbbars div{background:#eef3f0;border-radius:8px;padding:6px 2px;text-align:center;font-size:12px;color:#5f6f66}
-.nbbars div b{display:block;font-size:15px;color:#14211b}.nbbars div.sel{background:#d9f0e2;outline:2px solid #0f6b45}
-.nbrow{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line)}.nbrow>span:first-child{color:#5f6f66;flex:none}
-.nbf{display:inline-flex;gap:3px}.nbf i{font-style:normal;width:20px;height:20px;border-radius:5px;display:inline-grid;place-items:center;font-size:12px;font-weight:800;color:#fff}.nbf .w{background:#1a8f4e}.nbf .d{background:#9a8a2a}.nbf .l{background:#c43c3c}
-.nblink{display:inline-block;margin-top:4px;color:#0f6b45;font-weight:700;cursor:pointer;padding:6px 0}.nbred{color:#c43c3c}.nbwhy{background:#f6f8f6;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13.5px}.nbsmall{padding:6px 4px;font-size:14px;border-bottom:1px solid var(--line)}
+.nbbars{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:2px 0 6px}.nbbars div{background:rgba(127,140,133,.14);border-radius:8px;padding:6px 2px;text-align:center;font-size:12px;color:inherit;opacity:.95}
+.nbbars div b{display:block;font-size:15px;color:inherit}.nbbars div.sel{background:rgba(26,143,78,.28);outline:2px solid #1a8f4e}
+.nbrow{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line)}.nbrow>span:first-child{opacity:.7;flex:1 1 auto;min-width:0}
+.nbf{display:inline-flex;gap:3px;flex:none}.nbf i{font-style:normal;width:20px;height:20px;border-radius:5px;display:inline-grid;place-items:center;font-size:12px;font-weight:800;color:#fff}.nbf .w{background:#1a8f4e}.nbf .d{background:#9a8a2a}.nbf .l{background:#c43c3c}
+.nblink{display:inline-block;margin-top:4px;color:#0f6b45;font-weight:700;cursor:pointer;padding:6px 0}.nbred{color:#c43c3c}.nbwhy{background:rgba(127,140,133,.12);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13.5px}.nbsmall{padding:6px 4px;font-size:14px;border-bottom:1px solid var(--line)}
 """
 s = s.replace('</head>', '<style>' + CSS + '</style></head>', 1)
 open(out, 'w', encoding='utf-8').write(s)

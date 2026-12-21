@@ -35,11 +35,11 @@ input,select{min-height:44px;border:1.5px solid var(--line);border-radius:10px;b
 .nbnm{font-weight:800;font-size:16px}.nbsub{font-size:13px;color:var(--mut,#666)}.nblive{color:#d62828}
 .nbpick{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
 .nbdet{display:none;border-top:1px solid var(--line);padding:10px 12px 12px;font-size:14px}.nbc.open .nbdet{display:block}
-.nbbars{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:2px 0 6px}.nbbars div{background:#eef3f0;border-radius:8px;padding:6px 2px;text-align:center;font-size:12px;color:#5f6f66}
-.nbbars div b{display:block;font-size:15px;color:#14211b}.nbbars div.sel{background:#d9f0e2;outline:2px solid #0f6b45}
-.nbrow{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line)}.nbrow>span:first-child{color:#5f6f66;flex:none}
-.nbf{display:inline-flex;gap:3px}.nbf i{font-style:normal;width:20px;height:20px;border-radius:5px;display:inline-grid;place-items:center;font-size:12px;font-weight:800;color:#fff}.nbf .w{background:#1a8f4e}.nbf .d{background:#9a8a2a}.nbf .l{background:#c43c3c}
-.nblink{display:inline-block;margin-top:4px;color:#0f6b45;font-weight:700;cursor:pointer;padding:6px 0}.nbred{color:#c43c3c}.nbwhy{background:#f6f8f6;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13.5px}.nbsmall{padding:6px 4px;font-size:14px;border-bottom:1px solid var(--line)}
+.nbbars{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:2px 0 6px}.nbbars div{background:rgba(127,140,133,.14);border-radius:8px;padding:6px 2px;text-align:center;font-size:12px;color:inherit;opacity:.95}
+.nbbars div b{display:block;font-size:15px;color:inherit}.nbbars div.sel{background:rgba(26,143,78,.28);outline:2px solid #1a8f4e}
+.nbrow{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line)}.nbrow>span:first-child{opacity:.7;flex:1 1 auto;min-width:0}
+.nbf{display:inline-flex;gap:3px;flex:none}.nbf i{font-style:normal;width:20px;height:20px;border-radius:5px;display:inline-grid;place-items:center;font-size:12px;font-weight:800;color:#fff}.nbf .w{background:#1a8f4e}.nbf .d{background:#9a8a2a}.nbf .l{background:#c43c3c}
+.nblink{display:inline-block;margin-top:4px;color:#0f6b45;font-weight:700;cursor:pointer;padding:6px 0}.nbred{color:#c43c3c}.nbwhy{background:rgba(127,140,133,.12);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13.5px}.nbsmall{padding:6px 4px;font-size:14px;border-bottom:1px solid var(--line)}
 </style></head>
 <body>
 <style>
@@ -1393,12 +1393,12 @@ function sbnWhy(m,a){const o=[];
 function sbnDetail(d,m,a){if(!a||a.lh==null)return `<div class="nbwhy">${esc(a&&a.why||'Αναμονή στοιχείων')}</div>`;const P=a.p||{};
  const keys=['1','Χ','2','Over 2.5','GG'],sel=x=>x===a.pick||(a.pick==='1Χ'&&x==='1')||(a.pick==='Χ2'&&x==='2');
  return `<div class="nbbars">${keys.map(x=>`<div class="${sel(x)?'sel':''}">${x==='Over 2.5'?'Over':x}<b>${Math.round((P[x]||0)*100)}%</b></div>`).join('')}</div>
-  <div class="nbrow"><span>Φόρμα ${esc(m.h)} <small>(νεότερο αριστερά)</small></span>${sbnForm(a.hf)}</div>
+  <div style="font-size:12px;opacity:.65;margin-top:4px">Φόρμα 8 τελευταίων αγώνων πρωταθλήματος — ο πιο πρόσφατος αριστερά</div><div class="nbrow"><span>Φόρμα ${esc(m.h)}</span>${sbnForm(a.hf)}</div>
   <div class="nbrow"><span>Φόρμα ${esc(m.a)}</span>${sbnForm(a.af)}</div>
   <div class="nbrow"><span>${esc(m.h)} εντός</span>${sbnForm(a.hhf)}</div>
   <div class="nbrow"><span>${esc(m.a)} εκτός</span>${sbnForm(a.aaf)}</div>
   <div class="nbrow"><span>Προϊστορία</span><span>${(a.h2h||[]).slice(0,8).map(esc).join(' · ')||'—'}</span></div>
-  <div class="nbrow"><span>Απουσίες</span><span>${esc(m.h)}: <b class="nbred">${(a.out?.home||[]).length}</b>${(a.out?.home||[]).length?' ('+esc(a.out.home.join(', '))+')':''}<br>${esc(m.a)}: <b class="nbred">${(a.out?.away||[]).length}</b>${(a.out?.away||[]).length?' ('+esc(a.out.away.join(', '))+')':''}</span></div>
+  <div class="nbrow"><span>Απουσίες</span><span>${esc(m.h)}: <b class="${(a.out?.home||[]).length?'nbred':''}">${(a.out?.home||[]).length}</b>${(a.out?.home||[]).length?' ('+esc(a.out.home.join(', '))+')':''}<br>${esc(m.a)}: <b class="${(a.out?.away||[]).length?'nbred':''}">${(a.out?.away||[]).length}</b>${(a.out?.away||[]).length?' ('+esc(a.out.away.join(', '))+')':''}</span></div>
   <div class="nbwhy">${sbnWhy(m,a)}</div>`}
 function sbnCard(r,opts){const {day:d,m,a}=r,o=opts||{},pp=o.pp!=null?o.pp:sbnPP(a),key=d+'|'+m.c,open=(S.nbo||(S.nbo=new Set())).has(key);
  const v=(S.sc[d]||{})[m.c],sc=v?` · <b class="nblive">${v[0]}-${v[1]} ${v[2]==='FT'?'τελ.':esc(v[2])}</b>`:'';
