@@ -1392,11 +1392,11 @@ function sbagIx(){if(!SBAG)return null;if(SBAG._ix)return SBAG._ix;const ix={t:{
  [['x12_X','Πρωτ. με πολλά Χ','X'],['overl_25','Πρωτ. με πολλά Over','O'],['underl_25','Πρωτ. με πολλά Under','U']].forEach(x=>addL(...x));
  SBAG._ix=ix;return ix}
 // σήματα για έναν αγώνα: μόνο όσα αφορούν τη σωστή πλευρά (εντός για γηπεδούχο, εκτός για φιλοξενούμενο)
-function sbagChips(m){const ix=sbagIx();if(!ix)return [];const out=[];
- for(const e of ix.t[m.h]||[])if(['Xh','1h','Lh','O','U','X'].includes(e.kind))out.push({...e,who:m.h});
- for(const e of ix.t[m.a]||[])if(['Xa','1a','La','O','U','X'].includes(e.kind))out.push({...e,who:m.a});
- const lgn=String(m.l||'').replace(/\s+/g,' ').trim();for(const [n,L] of Object.entries(ix.l))if(lgn&&(lgn===n||lgn.startsWith(n+':')||n.startsWith(lgn)))for(const e of L)out.push({...e,who:''});
- return out}
+function sbagChips(m){const ix=sbagIx();if(!ix)return [];const out=[];const okT=e=>e.rk<=30,okL=e=>e.rk<=10;
+ for(const e of ix.t[m.h]||[])if(okT(e)&&['Xh','1h','Lh','O','U','X'].includes(e.kind))out.push({...e,who:m.h});
+ for(const e of ix.t[m.a]||[])if(okT(e)&&['Xa','1a','La','O','U','X'].includes(e.kind))out.push({...e,who:m.a});
+ const lgn=String(m.l||'').replace(/\s+/g,' ').trim();for(const [n,L] of Object.entries(ix.l))if(lgn&&(lgn===n||lgn.startsWith(n+':')||n.startsWith(lgn)))for(const e of L)if(okL(e))out.push({...e,who:''});
+ return out.sort((x,y)=>x.rk-y.rk)}
 function sbagFacts(d,m){if(!SBAG||!SBAG.facts)return [];const u=String(m.u||'').replace('https://www.','https://'),o=[];
  for(const ty of ['1','2','3','4'])for(const f of SBAG.facts[d+'_'+ty]||[])if((u&&f[3]===u)||(f[1]&&f[1]===m.c))o.push({txt:f[4],pt:f[6]});return o}
 const sbagHtml=m=>{const C=sbagChips(m);return C.length?`<div class="nbag">${C.slice(0,3).map(e=>`<span>${e.who?esc(e.who)+': ':''}${esc(e.lbl)} ${Math.round(e.pct)}%</span>`).join('')}</div>`:''};
