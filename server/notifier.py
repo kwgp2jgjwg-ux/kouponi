@@ -66,7 +66,7 @@ def loop():
         for w in watch: mids.setdefault(MAP.get(f"{w['d']}|{w['c']}"), []).append(w)
         for mid, E in ev.items():
             d, r = rows[mid]; h, a = (team.get(mid) or (r['h'], r['a']))[:2]
-            sc = f"{h} {r.get('hg')}-{r.get('ag')} {a}"; mn = f" ({r.get('min')}′)" if r.get('st') == 'live' and r.get('min') else ''
+            sc = f"{h} {r.get('hg')}-{r.get('ag')} {a}"; mn = f" ({str(r.get('min')).rstrip(chr(39)+'′')}′)" if r.get('st') == 'live' and r.get('min') else ''
             inslip = mid in mids; isfav = h in favs or a in favs
             if 'goal' in E and ((inslip and pr.get('goals', True)) or (isfav and pr.get('favs', True))):
                 extra = ''

@@ -110,6 +110,9 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const ymd = off => new Intl.DateTimeFormat('en-CA', {timeZone:'Europe/Athens'}).format(new Date(Date.now() + off*864e5));
 const dayLbl = d => d === ymd(0) ? 'Σήμερα' : d === ymd(1) ? 'Αύριο' : d === ymd(-1) ? 'Χθες' : new Date(d+'T12:00').toLocaleDateString('el-GR', {weekday:'short', day:'numeric', month:'numeric'});
 const f2 = x => (+x).toFixed(2);
+const mn = x => {const t = String(x || '').replace(/['′]+$/, ''); return t ? t + '′' : ''};
+const TIPK = {'Goal':'Γκολ-Γκολ','No Goal':'Όχι γκολ','Over':'Over 2.5','Under':'Under 2.5','X':'Χ','1X':'1Χ','X2':'Χ2'};
+const tipk = k => TIPK[k] || String(k).replace('Goals','γκολ').replace(/X/g,'Χ');
 const ls = {get(k, d){try{const v = JSON.parse(localStorage.getItem('sb3-'+k)); return v ?? d}catch(e){return d}}, set(k, v){try{localStorage.setItem('sb3-'+k, JSON.stringify(v))}catch(e){}}};
 const D = {cp:{}, mk:{}, sb:{}, live:{}, map:{}, ag:null, st:null, ex:null, arch:{}};
 const S = {push: ls.get('push', false), pushP: ls.get('pushP', {goals:true, slips:true, favs:true}), tab: ls.get('tab', 'games'), day: null, flt: 'all', q: '', onlyCp: ls.get('onlyCp', false), favs: ls.get('favs', []), slip: ls.get('slip', []), slips: ls.get('slips', []), stake: ls.get('stake', 2)};
@@ -188,7 +191,7 @@ function rowsFor(d){
   }
 }
 function scoreHtml(d, m){const l = live(d, m); if (!l || l.st === 'sched') return ''; const s = `${l.hg}-${l.ag}`;
-  return l.st === 'fin' ? ` <span class="ft">${s} τελ.</span>` : ` <span class="live">${s} ${l.st==='ht'?'ημ.':esc(l.min||'')+'′'}</span>`}
+  return l.st === 'fin' ? ` <span class="ft">${s} τελ.</span>` : ` <span class="live">${s} ${l.st==='ht'?'ημ.':esc(mn(l.min))}</span>`}
 function rowHtml(r){const m = r.m, d = r.d, ch = agChips(m).filter(e => e.who).slice(0, 2);
   const right = r.k ? `<div class="pk ${r.low?'low':''}"><b>${esc(r.lbl ? r.lbl + ' νίκη' : PK[r.k]||r.k)}</b><span class="pp ${pclass(r.p)}">${Math.round(r.p*100)}%</span> <span>${r.o ? f2(r.o) : '—'}</span>${r.low ? '<span style="display:block;font-size:11px">κάτω από 1.30</span>' : ''}</div>`
     : `<div class="pk"><span>${r.a ? (r.a.verdict==='avoid' ? 'χωρίς πρόταση' : 'αναμονή') : 'αναμονή'}</span></div>`;
@@ -209,7 +212,7 @@ function openMatch(d, c, keep){
   S.open = {d, c}; const r = pick(d, m), a = r.a, P = probs(a), O = odds(d, m), l = live(d, m), inS = k => S.slip.some(x => x.d === d && x.c === m.c && x.k === k);
   const H = [];
   // 1. κεφαλίδα
-  H.push(`<div class="sh"><div class="top"><b>${isX(m) ? 'Εκτός κουπονιού' : 'Κωδ. ' + m.c}</b> · ${esc(dayLbl(d))} ${esc(m.t)}${l && l.st !== 'sched' ? (l.st==='fin' ? ` · <span class="ft">${l.hg}-${l.ag} τελικό</span>` : ` · <span class="live">${l.hg}-${l.ag} ${l.st==='ht'?'ημίχρονο':esc(l.min||'')+'′'}</span>`) : ''}<button class="x" data-close>✕</button></div>
+  H.push(`<div class="sh"><div class="top"><b>${isX(m) ? 'Εκτός κουπονιού' : 'Κωδ. ' + m.c}</b> · ${esc(dayLbl(d))} ${esc(m.t)}${l && l.st !== 'sched' ? (l.st==='fin' ? ` · <span class="ft">${l.hg}-${l.ag} τελικό</span>` : ` · <span class="live">${l.hg}-${l.ag} ${l.st==='ht'?'ημίχρονο':esc(mn(l.min))}</span>`) : ''}<button class="x" data-close>✕</button></div>
    <h3><button class="fav" data-fav="${esc(m.h)}">${fav(m.h)?'⭐':'☆'}</button>${esc(m.h)} – ${esc(m.a)}<button class="fav" data-fav="${esc(m.a)}">${fav(m.a)?'⭐':'☆'}</button></h3><div class="lg">${esc(m.l)}</div></div>`);
   // 2. πρόταση SmartBet
   if (a && a.lh != null){
@@ -247,8 +250,8 @@ function openMatch(d, c, keep){
   const tz = !isX(m) && D.ex && ((D.ex.tz||{})[d]||{})[m.c], tp = !isX(m) && D.ex && ((D.ex.tips||{})[d]||{})[m.c];
   if (tz && tz.some(x => x[0])){const tot = tz[0][0] + tz[1][0] + tz[2][0];
     H.push(`<div class="sec"><h4>Τζίροι (Agones)</h4><div class="bars" style="grid-template-columns:repeat(5,1fr);margin:0">${['1','Χ','2','Over','Under'].map((k,i) => `<div>${k}<b>${Math.round(tz[i][1])}%</b></div>`).join('')}</div><div class="note" style="margin:6px 0 0">Σύνολο 1-Χ-2: ${tot.toLocaleString('el-GR')} € — πού παίζει ο κόσμος, όχι πρόβλεψη.</div></div>`)}
-  if (tp && tp.length){const cnt = {}; tp.forEach(t => cnt[t[2]] = (cnt[t[2]]||0) + 1);
-    H.push(`<div class="sec"><h4>Tipsters (Agones)</h4><div class="why" style="margin:0 0 6px">${Object.entries(cnt).sort((a,b) => b[1]-a[1]).map(([k,n]) => `<b>${esc(k.replace('X','Χ'))}</b> ${n}`).join(' · ')}</div>${tp.map(t => `<div class="fr"><span>${esc(t[0])} <small style="color:var(--mut)">(${Math.round(t[1])})</small></span><span><b>${esc(t[2].replace('X','Χ'))}</b> ${t[3] ? f2(t[3]) : ''}</span></div>`).join('')}</div>`)}
+  if (tp && tp.length){const cnt = {}; tp.forEach(t => {const k = tipk(t[2]); cnt[k] = (cnt[k]||0) + 1});
+    H.push(`<div class="sec"><h4>Tipsters (Agones)</h4><div class="why" style="margin:0 0 6px">${Object.entries(cnt).sort((a,b) => b[1]-a[1]).map(([k,n]) => `<b>${esc(k)}</b> ${n}`).join(' · ')}</div>${tp.map(t => `<div class="fr"><span>${esc(t[0])} <small style="color:var(--mut)">(${Math.round(t[1])})</small></span><span><b>${esc(tipk(t[2]))}</b> ${t[3] ? f2(t[3]) : ''}</span></div>`).join('')}</div>`)}
   const ch = agChips(m), fc = agFacts(d, m);
   if (ch.length || fc.length) H.push(`<div class="sec"><h4>Στατιστικά Agones</h4>${ch.map(e => `<div class="fact">${e.who ? esc(e.who)+' — ' : ''}${esc(e.l)}: <b>${Math.round(e.pct)}%</b> (${e.c}/${e.n}) · ${e.rk}η θέση</div>`).join('')}${fc.map(f => `<div class="fact">${esc(f.t)} <b>[${esc(String(f.p).replace('X','Χ'))}]</b></div>`).join('')}</div>`);
   const pn = $('pn'), y = keep ? pn.scrollTop : 0; pn.innerHTML = H.join(''); pn.scrollTop = y; $('sheet').classList.add('on'); document.body.style.overflow = 'hidden';
@@ -274,7 +277,7 @@ function settle(k, h, a){const t = h + a, R = h > a ? '1' : h < a ? '2' : 'Χ';
     'Γκολ 0-1':t<=1,'Γκολ 2-3':t>=2&&t<=3,'Γκολ 4-6':t>=4&&t<=6,'Γκολ 7+':t>=7}; return k in M ? M[k] : null}
 function selState(s){const m = (D.cp[s.d]?.matches||[]).find(x => x.c === s.c); const l = m && live(s.d, m); if (!l || l.st === 'sched') return {st:'wait'};
   const ok = settle(s.k, l.hg, l.ag); if (l.st === 'fin') return {st: ok === null ? 'wait' : ok ? 'won' : 'lost', sc:`${l.hg}-${l.ag}`};
-  return {st:'live', sc:`${l.hg}-${l.ag} ${l.st==='ht'?'ημ.':(l.min||'')+'′'}`, ok}}
+  return {st:'live', sc:`${l.hg}-${l.ag} ${l.st==='ht'?'ημ.':mn(l.min)}`, ok}}
 // σύστημα: όλες οι στήλες k από n· κέρδος αν χαθούν 0, 1 ή 2
 function combos(a, k){const out = []; (function go(i, c){if (c.length === k){out.push(c.slice()); return} for (let j = i; j < a.length; j++){c.push(a[j]); go(j+1, c); c.pop()}})(0, []); return out}
 function sysTable(sel, stake){const n = sel.length; if (n < 3) return ''; const rows = [];
