@@ -23,4 +23,10 @@ $HOST {
 CADDY
 systemctl enable caddy
 systemctl reload caddy 2>/dev/null || systemctl restart caddy
+bash "$DIR/deploy/probe.sh" || true
 echo "apply: φάση 0 OK (https://$HOST/status.json)"
+# πράκτορας κάθε 1 λεπτό (γρηγορότερες ενημερώσεις κώδικα)
+if grep -q 'OnUnitActiveSec=5min' /etc/systemd/system/smartbet-agent.timer 2>/dev/null; then
+  sed -i 's/OnUnitActiveSec=5min/OnUnitActiveSec=1min/' /etc/systemd/system/smartbet-agent.timer
+  systemctl daemon-reload; systemctl restart smartbet-agent.timer
+fi

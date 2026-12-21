@@ -47,7 +47,7 @@ cat > /etc/systemd/system/smartbet-agent.timer <<'UNIT'
 Description=SmartBet – πράκτορας κάθε 5 λεπτά
 [Timer]
 OnBootSec=1min
-OnUnitActiveSec=5min
+OnUnitActiveSec=1min
 Persistent=true
 [Install]
 WantedBy=timers.target
