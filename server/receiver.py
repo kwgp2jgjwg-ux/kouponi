@@ -382,6 +382,8 @@ def derived_lines(D):
         out.append(txt)
     return out if len(out) > 1 else []
 
+AIV = 2   # έκδοση κρίσης AI: 2 = 7 κριτήρια + διαφορά κατηγορίας + μορφή κυπέλλου + κανόνες γλώσσας
+
 def ai_pick(b):
     d, c = str(b.get('d', '')), str(b.get('c', ''))
     if not re.fullmatch(r'\d{4}-\d\d-\d\d', d) or not c.isdigit(): return 400, {'err': 'άκυρος αγώνας'}
@@ -389,20 +391,16 @@ def ai_pick(b):
         try: ALL = json.load(open(AI_OUT, encoding='utf-8'))
         except Exception: ALL = {}
         if c in (ALL.get(d) or {}):
-            old = ALL[d][c]; stale = False
-            if 'tier' not in old and old.get('src') != 'fav':
-                # γνώμη που δόθηκε πριν το σύστημα ξέρει τη διαφορά κατηγορίας (κύπελλο): ξανακρίνεται μία φορά με τα πλήρη στοιχεία
-                try: D0, _ = ai_dossier(d, c)
-                except Exception: D0 = None
-                stale = bool(D0 and D0.get('tier'))
-            if not stale: return 200, {'ok': True, 'ai': old}
+            old = ALL[d][c]
+            # γνώμη από παλιότερη έκδοση (χωρίς τα κριτήρια/κατηγορία/μορφή): ξανακρίνεται μία φορά με τα πλήρη στοιχεία
+            if old.get('v', 0) >= AIV: return 200, {'ok': True, 'ai': old}
             if b.get('peek'): return 200, {'ok': True, 'ai': None, 'redo': 1}
         if b.get('peek'): return 200, {'ok': True, 'ai': None}
         try:   # αν το AI έχει ήδη κρίνει τον αγώνα στις «ομάδες μου», δίνει την ίδια γνώμη (όχι δεύτερη, διαφορετική)
             F = next((e for e in ((json.load(open(FAV_OUT, encoding='utf-8')) or {}).get(d) or {}).get('play') or [] if str(e['c']) == c), None)
         except Exception: F = None
-        if F:
-            e = {'k': F['k'], 'pc': F['pc'], 'why': F['why'], 'news': F.get('news', ''), 'crit': F.get('crit'), 'h': F['h'], 'a': F['a'], 't': F['t'], 'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'src': 'fav'}
+        if F and F.get('v', 0) >= AIV:
+            e = {'k': F['k'], 'pc': F['pc'], 'why': F['why'], 'news': F.get('news', ''), 'crit': F.get('crit'), 'h': F['h'], 'a': F['a'], 't': F['t'], 'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'src': 'fav', 'v': AIV}
             ALL.setdefault(d, {})[c] = e
             json.dump(ALL, open(AI_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(AI_OUT + '.tmp', AI_OUT)
             return 200, {'ok': True, 'ai': e}
@@ -428,12 +426,29 @@ def ai_pick(b):
         try: pc = max(0, min(100, int(round(float(j.get('pc') or 0)))))
         except Exception: pc = None
         e = {'k': k, 'pc': pc if k else None, 'why': str(j.get('why') or '')[:600], 'news': str(j.get('news') or '')[:400], 'crit': crit_clean(j.get('crit')) if k else None, 'h': D['h'], 'a': D['a'], 't': D['t'], 'l': D.get('league', ''),
-             'tier': D.get('tier'), 'at': now.strftime('%Y-%m-%dT%H:%M')}
+             'tier': D.get('tier'), 'v': AIV, 'at': now.strftime('%Y-%m-%dT%H:%M')}
         ALL.setdefault(d, {})[c] = e
         keep = (now.date() - timedelta(days=60)).isoformat()
         ALL = {k2: v for k2, v in ALL.items() if k2 >= keep}
         json.dump(ALL, open(AI_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(AI_OUT + '.tmp', AI_OUT)
+        try:   # ίδια γνώμη και στις «ομάδες μου»: η παλιά εκεί αντικαθίσταται
+            FA = json.load(open(FAV_OUT, encoding='utf-8')) or {}; FD = FA.get(d) or {}; ch = False
+            for x in list(FD.get('play') or []):
+                if str(x['c']) != c: continue
+                ch = True
+                if k: x.update(k=k, pc=e['pc'], why=e['why'], news=e['news'], crit=e['crit'], v=AIV)
+                else:
+                    FD['play'].remove(x); FD.setdefault('trap', []).append({**{kk: x[kk] for kk in ('c', 'h', 'a', 't', 'l') if kk in x}, 'why': e['why'], 'news': e['news']})
+                    FD['slip']['cs'] = [y for y in (FD.get('slip') or {}).get('cs') or [] if str(y) != c]
+            if ch: json.dump(FA, open(FAV_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(FAV_OUT + '.tmp', FAV_OUT)
+        except Exception as ex: print('aifav sync', ex)
         return 200, {'ok': True, 'ai': e}
+
+STYLE = '''
+Γλώσσα: γράψε σε σωστά, φυσικά ελληνικά, όπως ένας Έλληνας αναλυτής ποδοσφαίρου. Σύντομες, καθαρές προτάσεις. Όχι μεταφράσεις λέξη προς λέξη, όχι αργκό ή εκφράσεις όπως «γκολ-φεστιβάλ».
+- Κάθε ισχυρισμός στηρίζεται σε συγκεκριμένο νούμερο από τα στοιχεία (π.χ. «2.1 γκολ ανά αγώνα», «Over 2.5 σε 7 από τους 10»). Όχι γενικόλογα («βάζει πολλά γκολ»).
+- Η λογική πρέπει να στέκει: π.χ. απουσίες επιθετικών μειώνουν τα γκολ, απουσίες αμυντικών τα αυξάνουν· μην τις χρησιμοποιείς ανάποδα. Αν δεν ξέρεις τη θέση του παίκτη, μην βγάζεις συμπέρασμα από την απουσία του.
+- Σε αγώνα κυπέλλου ανέφερε στο σκεπτικό τη φάση και τη μορφή (ένας αγώνας/ρεβάνς, τι γίνεται σε ισοπαλία) αν τις ξέρεις.'''
 
 def claude_call(system, text, tool, max_tokens=1200, search=0):
     """Κλήση στην Anthropic με εργαλείο (απάντηση JSON)· με search>0 το AI ψάχνει πρώτα ειδήσεις στο internet (έως τόσες αναζητήσεις).
@@ -443,7 +458,7 @@ def claude_call(system, text, tool, max_tokens=1200, search=0):
     if not key: return None, 'Δεν έχει μπει το κλειδί της Anthropic.'
     def call(msgs, use_search):
         tools = [tool] + ([{'type': 'web_search_20250305', 'name': 'web_search', 'max_uses': search}] if use_search else [])
-        payload = {'model': 'claude-sonnet-5-5', 'max_tokens': max_tokens, 'system': system + (NEWS_RULES if use_search else '') + (lessons_text() if tool['name'] != 'mathimata' else ''),
+        payload = {'model': 'claude-sonnet-5-5', 'max_tokens': max_tokens, 'system': system + (STYLE + (NEWS_RULES if use_search else '') + lessons_text() if tool['name'] != 'mathimata' else ''),
                    'messages': msgs, 'tools': tools, 'tool_choice': {'type': 'auto'}}
         req = urllib.request.Request('https://api.anthropic.com/v1/messages', method='POST', data=json.dumps(payload).encode(),
                                      headers={'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'})
@@ -549,10 +564,10 @@ def prior_ai(d, c):
     """Η γνώμη που έχει ήδη δώσει το AI για τον αγώνα (μία ερώτηση ανά αγώνα ή από τις «ομάδες μου»)."""
     try: e = ((json.load(open(AI_OUT, encoding='utf-8')) or {}).get(d) or {}).get(str(c))
     except Exception: e = None
-    if not e:
+    if not e or e.get('v', 0) < AIV:
         try: e = next((x for x in ((json.load(open(FAV_OUT, encoding='utf-8')) or {}).get(d) or {}).get('play') or [] if str(x['c']) == str(c)), None)
         except Exception: e = None
-    return e
+    return e if e and e.get('v', 0) >= AIV else None   # παλιότερη έκδοση γνώμης δεν δεσμεύει τη νέα
 
 def ai_fav(b):
     """Το AI διαλέγει τι παίζεται από τους αγώνες των ομάδων που ακολουθεί ο χρήστης (μία ερώτηση για όλους)."""
@@ -572,7 +587,7 @@ def ai_fav(b):
             if now.replace(tzinfo=None) >= datetime.strptime(f"{d} {D['t']}", '%Y-%m-%d %H:%M'): continue
             keep.append((c, D)); pr = prior_ai(d, c)
             parts.append(f"=== Κωδικός {c}: {D['h']} – {D['a']} ===\n{txt}" + (f"\nΗ γνώμη που έχεις ήδη δώσει γι' αυτόν τον αγώνα: «{pr['k']}» {pr['pc']}% ({pr['why']})" + (f" Νέα που είχες βρει: {pr['news']}" if pr.get('news') else '') + ". Μείνε συνεπής: αν τον βάλεις στα «play» κράτα το ίδιο σημείο." if pr and pr.get('k') else ''))
-        fresh = old and set(old.get('cs') or []) >= {c for c, _ in keep} and (now.replace(tzinfo=None) - datetime.strptime(old['at'], '%Y-%m-%dT%H:%M')).total_seconds() < 3 * 3600
+        fresh = old and all(x.get('v', 0) >= AIV for x in old.get('play') or []) and set(old.get('cs') or []) >= {c for c, _ in keep} and (now.replace(tzinfo=None) - datetime.strptime(old['at'], '%Y-%m-%dT%H:%M')).total_seconds() < 3 * 3600
         if old and (b.get('peek') or fresh or not keep): return 200, {'ok': True, 'fav': old}
         if b.get('peek'): return 200, {'ok': True, 'fav': None}
         if not keep: return 400, {'err': 'Δεν υπάρχουν αγώνες των ομάδων σου που δεν έχουν αρχίσει και έχουν ανάλυση.'}
@@ -588,7 +603,7 @@ def ai_fav(b):
                 if x.get('k') not in AI_KEYS: return None
                 try: e['pc'] = max(0, min(100, int(x.get('pc') or 0)))
                 except Exception: e['pc'] = 0
-                e['k'] = x['k']; e['crit'] = crit_clean(x.get('crit'))
+                e['k'] = x['k']; e['crit'] = crit_clean(x.get('crit')); e['v'] = AIV
             return e
         play = [e for e in (row(x, True) for x in (j.get('play') or [])[:6]) if e]
         for e in play:   # ίδια γνώμη με πριν για τον ίδιο αγώνα (δεν αλλάζει γνώμη από ερώτηση σε ερώτηση)

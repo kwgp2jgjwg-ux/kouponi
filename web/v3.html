@@ -592,13 +592,13 @@ function ladAct(id){const L = S.lad;
 function aiMatchBox(d, m, a, l, O){
   let e = ((D.ai || {})[d] || {})[m.c]; const busy = S.aiBusy === d + '|' + m.c;
   // γνώμη που δόθηκε πριν μετρηθεί η διαφορά κατηγορίας (κύπελλο): ξαναρωτιέται μία φορά με τα πλήρη στοιχεία
-  const redo = e && !('tier' in e) && e.src !== 'fav' && a && a.tier && !started(d, m);
+  const redo = e && (e.v || 0) < 2 && a && !started(d, m);
   if (redo) e = null;
   if (e){const o = e.k ? O[e.k] : null, sc = aiScore(d, m), ok = sc && e.k ? settle(e.k, sc[0], sc[1]) : null;
     return `<div class="sec"><h4>🤖 Γνώμη AI</h4>${e.k ? `<div class="big"><div class="c ${pclass((e.pc || 0) / 100)}">${e.pc}%</div><div><b>${esc(PK[e.k] || e.k)}</b><span>${o ? 'απόδοση ΟΠΑΠ ' + f2(o) : 'χωρίς απόδοση ΟΠΑΠ'}${o && o < 1.30 ? ' · κάτω από 1.30, δεν προτείνεται' : ''}${ok === null ? '' : ok ? ' · ✔ βγήκε' : ' · ✖ δεν βγήκε'}</span></div></div>` : `<div class="why" style="margin-top:0"><b>Δεν παίζεται</b></div>`}<div class="why">${esc(e.why)}</div>${critHtml(e.crit)}${e.news ? `<div class="why">📰 <b>Νέα:</b> ${esc(e.news)}</div>` : ''}</div>`}
   if (!a || a.lh == null && !a.xs || isX(m) && !a) return '';
   if (l && l.st !== 'sched' || started(d, m)) return '';
-  return `<div class="sec"><h4>🤖 Γνώμη AI</h4>${S.aiErr && S.aiErr.id === d + '|' + m.c ? `<div class="why" style="margin-top:0">⚠️ ${esc(S.aiErr.t)}</div>` : ''}${busy ? '<div class="why" style="margin-top:0">⏳ Το AI ψάχνει τα νέα και αναλύει τον αγώνα… (20–40 δευτερόλεπτα)</div>' : `${redo ? '<div class="why" style="margin-top:0">Η προηγούμενη γνώμη δόθηκε χωρίς τη διαφορά κατηγορίας των δύο ομάδων. Ρώτα ξανά για γνώμη με τα πλήρη στοιχεία.</div>' : ''}<div class="why" style="margin-top:0">Μια δεύτερη, ανεξάρτητη γνώμη από το AI με 7 σταθερά κριτήρια (δυναμική, φόρμα, έδρα, προϊστορία, απουσίες, πλαίσιο, γκολ) και τα επιβεβαιωμένα νέα των ομάδων, χωρίς αποδόσεις.</div><button class="btn" data-aiask="${d}|${m.c}" style="margin-top:8px">Ρώτα το AI</button>`}</div>`}
+  return `<div class="sec"><h4>🤖 Γνώμη AI</h4>${S.aiErr && S.aiErr.id === d + '|' + m.c ? `<div class="why" style="margin-top:0">⚠️ ${esc(S.aiErr.t)}</div>` : ''}${busy ? '<div class="why" style="margin-top:0">⏳ Το AI ψάχνει τα νέα και αναλύει τον αγώνα… (20–40 δευτερόλεπτα)</div>' : `${redo ? '<div class="why" style="margin-top:0">Η προηγούμενη γνώμη δόθηκε με παλιότερη έκδοση του AI (χωρίς τα 7 κριτήρια, τη διαφορά κατηγορίας και τη μορφή του αγώνα). Ρώτα ξανά για νέα γνώμη με τα πλήρη στοιχεία.</div>' : ''}<div class="why" style="margin-top:0">Μια δεύτερη, ανεξάρτητη γνώμη από το AI με 7 σταθερά κριτήρια (δυναμική, φόρμα, έδρα, προϊστορία, απουσίες, πλαίσιο, γκολ) και τα επιβεβαιωμένα νέα των ομάδων, χωρίς αποδόσεις.</div><button class="btn" data-aiask="${d}|${m.c}" style="margin-top:8px">Ρώτα το AI</button>`}</div>`}
 function aiScore(d, m){const r = ((D.air || {})[d] || {})[m.c]; if (r) return r; const l = live(d, m); return l && l.st === 'fin' ? [l.hg, l.ag] : null}
 async function aiAsk(id){const [d, c] = id.split('|'); S.aiBusy = id; S.aiErr = null; if (S.open) openMatch(S.open.d, S.open.c, true);
   try{const r = await fetch('in/ai', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({d, c})}); const j = await r.json();
@@ -623,7 +623,8 @@ function favAiBox(d){
   const legs = favAiLegs(d);
   if (legs.length) H += `<h4 style="margin-top:12px">🎫 Έτοιμο δελτίο</h4><div class="why" style="margin-top:0">${legs.map(l => `${esc(l.h)} – ${esc(l.a)}: <b>${esc(PK[l.k] || l.k)}</b> ${f2(l.o)}`).join('<br>')}<br>Συνολική απόδοση <b>${f2(legs.reduce((x, l) => x * l.o, 1))}</b>${F.slip.note ? '<br>' + esc(F.slip.note) : ''}</div><button class="btn" data-favslip="${d}" style="margin-top:8px">Βάλ' το στα Δελτία</button>`;
   const miss = up.filter(m => !(F.cs || []).map(String).includes(String(m.c)));
-  H += `<div class="lg" style="margin-top:10px">Γνώμη AI στις ${esc(F.at.slice(11))}${miss.length ? ` · ${miss.length} νέοι αγώνες δεν έχουν κριθεί` : ''}</div>` + (miss.length ? btn('🤖 Ξανά, μαζί με τους νέους') : '');
+  const oldv = (F.play || []).some(e => (e.v || 0) < 2 && up.some(m => String(m.c) === String(e.c)));
+  H += `<div class="lg" style="margin-top:10px">Γνώμη AI στις ${esc(F.at.slice(11))}${miss.length ? ` · ${miss.length} νέοι αγώνες δεν έχουν κριθεί` : ''}${oldv ? ' · κάποιες γνώμες είναι από παλιότερη έκδοση του AI' : ''}</div>` + (miss.length || oldv ? btn(oldv ? '🤖 Ξανά, με τα νέα κριτήρια' : '🤖 Ξανά, μαζί με τους νέους') : '');
   return H + '</div>'}
 function favAiLegs(d){const F = (D.aifav || {})[d]; if (!F) return [];
   return (F.slip.cs || []).map(c => {const e = F.play.find(x => x.c === c), m = (D.cp[d]?.matches || []).find(x => String(x.c) === String(c)); if (!e || !m || started(d, m)) return null; const o = odds(d, m)[e.k]; return o && o >= 1.30 ? {c: m.c, k: e.k, o, h: m.h, a: m.a} : null}).filter(Boolean)}
