@@ -31,8 +31,8 @@ function sbnDetail(d,m,a){if(!a||a.lh==null)return `<div class="nbwhy">${esc(a&&
 function sbnCard(r,opts){const {day:d,m,a}=r,o=opts||{},pp=o.pp!=null?o.pp:sbnPP(a),key=d+'|'+m.c,open=(S.nbo||(S.nbo=new Set())).has(key);
  const v=(S.sc[d]||{})[m.c],sc=v?` · <b class="nblive">${v[0]}-${v[1]} ${v[2]==='FT'?'τελ.':esc(v[2])}</b>`:'';
  const k=o.k||a.pick,odd=o.o!==undefined?o.o:a.odd,R=(S.res[d]||{})[m.c];
- const btn=k&&odd?chipD(m,{k,o:odd},d):`<b>${esc(PKN[k]||k||'—')}</b>`;
- return `<div class="nbc ${open?'open':''}" data-nb="${esc(key)}"><div class="nbtop"><div class="nbpct ${pp>=75?'':pp>=65?'m':'lo'}">${pp}%</div>
+ const btn=k&&odd?`<button class="oddbig ${inB(m.c,k)?'sel':''}" data-c="${m.c}" data-k="${esc(k)}" data-day="${esc(d)}">${esc(k)} · ${f2(odd)}</button>`:`<b>${esc(PKN[k]||k||'—')}</b>`;
+ return `<div class="nbc ${open?'open':''}" data-nb="${esc(key)}"><div class="nbtop"><div class="nbpct ${pp>=75?'':pp>=65?'nbm':'nblo'}">${pp}%</div>
   <div class="nbmid"><div class="nbnm">${esc(m.h)} – ${esc(m.a)}</div><div class="nbsub"><span class="big2">${m.c}</span> · ${esc(dayName(d))} ${esc(m.t)}${sc} · ${esc(m.l)}</div></div>
   <div class="nbpick"><span class="muted" style="font-size:12px">${esc(o.lbl||PKN[k]||k||'')}</span>${btn}</div></div>
   <div class="nbdet">${sbnDetail(d,m,a)}<button class="lnk" data-m="${m.c}" data-md="${esc(d)}">Βαθμολογία & λεπτομέρειες ›</button></div></div>`}

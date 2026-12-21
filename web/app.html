@@ -31,7 +31,7 @@ input,select{min-height:44px;border:1.5px solid var(--line);border-radius:10px;b
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0f3d2e">
 <style>.nbc{background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;margin:8px 0;overflow:hidden}
 .nbtop{display:grid;grid-template-columns:54px 1fr auto;gap:10px;align-items:center;padding:11px;cursor:pointer}
-.nbpct{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font:800 16px system-ui;color:#fff;background:#0f6b45}.nbpct.m{background:#3f8a63}.nbpct.lo{background:#8aa596}
+.nbpct{width:54px;height:54px;border-radius:50%!important;padding:0!important;display:grid;place-items:center;font:800 16px system-ui;color:#fff;background:#0f6b45}.nbpct.nbm{background:#3f8a63}.nbpct.nblo{background:#8aa596}
 .nbnm{font-weight:800;font-size:16px}.nbsub{font-size:13px;color:var(--mut,#666)}.nblive{color:#d62828}
 .nbpick{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
 .nbdet{display:none;border-top:1px solid var(--line);padding:10px 12px 12px;font-size:14px}.nbc.open .nbdet{display:block}
@@ -1403,8 +1403,8 @@ function sbnDetail(d,m,a){if(!a||a.lh==null)return `<div class="nbwhy">${esc(a&&
 function sbnCard(r,opts){const {day:d,m,a}=r,o=opts||{},pp=o.pp!=null?o.pp:sbnPP(a),key=d+'|'+m.c,open=(S.nbo||(S.nbo=new Set())).has(key);
  const v=(S.sc[d]||{})[m.c],sc=v?` · <b class="nblive">${v[0]}-${v[1]} ${v[2]==='FT'?'τελ.':esc(v[2])}</b>`:'';
  const k=o.k||a.pick,odd=o.o!==undefined?o.o:a.odd,R=(S.res[d]||{})[m.c];
- const btn=k&&odd?chipD(m,{k,o:odd},d):`<b>${esc(PKN[k]||k||'—')}</b>`;
- return `<div class="nbc ${open?'open':''}" data-nb="${esc(key)}"><div class="nbtop"><div class="nbpct ${pp>=75?'':pp>=65?'m':'lo'}">${pp}%</div>
+ const btn=k&&odd?`<button class="oddbig ${inB(m.c,k)?'sel':''}" data-c="${m.c}" data-k="${esc(k)}" data-day="${esc(d)}">${esc(k)} · ${f2(odd)}</button>`:`<b>${esc(PKN[k]||k||'—')}</b>`;
+ return `<div class="nbc ${open?'open':''}" data-nb="${esc(key)}"><div class="nbtop"><div class="nbpct ${pp>=75?'':pp>=65?'nbm':'nblo'}">${pp}%</div>
   <div class="nbmid"><div class="nbnm">${esc(m.h)} – ${esc(m.a)}</div><div class="nbsub"><span class="big2">${m.c}</span> · ${esc(dayName(d))} ${esc(m.t)}${sc} · ${esc(m.l)}</div></div>
   <div class="nbpick"><span class="muted" style="font-size:12px">${esc(o.lbl||PKN[k]||k||'')}</span>${btn}</div></div>
   <div class="nbdet">${sbnDetail(d,m,a)}<button class="lnk" data-m="${m.c}" data-md="${esc(d)}">Βαθμολογία & λεπτομέρειες ›</button></div></div>`}

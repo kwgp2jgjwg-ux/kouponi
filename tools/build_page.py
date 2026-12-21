@@ -85,7 +85,7 @@ hero('v-sk', ' <div class="hero">\n  <h2>Αγώνες</h2>\n  <p class="muted">�
 rep('<a href="#sk" data-v="sk">Αγώνες ΣΚ</a>', '<a href="#sk" data-v="sk">Αγώνες</a>')
 CSS = """.nbc{background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;margin:8px 0;overflow:hidden}
 .nbtop{display:grid;grid-template-columns:54px 1fr auto;gap:10px;align-items:center;padding:11px;cursor:pointer}
-.nbpct{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font:800 16px system-ui;color:#fff;background:#0f6b45}.nbpct.m{background:#3f8a63}.nbpct.lo{background:#8aa596}
+.nbpct{width:54px;height:54px;border-radius:50%!important;padding:0!important;display:grid;place-items:center;font:800 16px system-ui;color:#fff;background:#0f6b45}.nbpct.nbm{background:#3f8a63}.nbpct.nblo{background:#8aa596}
 .nbnm{font-weight:800;font-size:16px}.nbsub{font-size:13px;color:var(--mut,#666)}.nblive{color:#d62828}
 .nbpick{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
 .nbdet{display:none;border-top:1px solid var(--line);padding:10px 12px 12px;font-size:14px}.nbc.open .nbdet{display:block}
