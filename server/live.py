@@ -180,6 +180,11 @@ def run_once(prev):
     tmp = OUT + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f: json.dump(doc, f, ensure_ascii=False, separators=(',', ':'))
     os.replace(tmp, OUT)
+    try:   # μικρό αρχείο ελέγχου: πόσο φρέσκα είναι τα σκορ και ποιοι αγώνες έχουν live στατιστικά
+        json.dump({'updated': doc['updated'], 'live_now': sum(1 for r in days.get(today) or [] if r.get('st') in ('live', 'ht')),
+                   'lst': {k: {kk: v[kk] for kk in ('min', 'side', 'c', 'at') if kk in v} for k, v in lst.items()}, 'errs': {k: v for k, v in ERRS.items() if k in ('stats', 'cands')}},
+                  open(os.path.join(WWW, 'live_meta.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    except Exception: pass
     return doc
 
 if __name__ == '__main__':
