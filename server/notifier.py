@@ -139,7 +139,7 @@ def loop():
         if x.get('sh'): bits.append(f"τελικές {int(g('sh')[f])}-{int(g('sh')[o])}" + (f" (στο τέρμα {int(g('sot')[f])}-{int(g('sot')[o])})" if x.get('sot') else ''))
         if x.get('xg'): bits.append(f"xG {g('xg')[f]:.2f}-{g('xg')[o]:.2f}")
         if x.get('co'): bits.append(f"κόρνερ {int(g('co')[f])}-{int(g('co')[o])}")
-        body = f"{h} {r['hg']}-{r['ag']} {a} ({mn}{'′' if r.get('st') == 'live' else ''}) · η {fav} πιέζει: " + ', '.join(bits) + (f" · απόδοση νίκης {fav}: τώρα περίπου {x['odds'][0 if f == 0 else 2]:.2f}" if x.get('odds') else '') + (f" (πριν το ματς {x['pre']:.2f})" if x.get('pre') else '') + (' · έλεγξε την απόδοση στον ΟΠΑΠ' if x.get('odds') else ' · δες τη live απόδοση')
+        body = f"{h} {r['hg']}-{r['ag']} {a} ({mn}{'′' if r.get('st') == 'live' else ''}) · η {fav} πιέζει: " + ', '.join(bits) + (f" · πριν το ματς νίκη {x['pre']:.2f}" if x.get('pre') else '') + ' · δες τη live απόδοση'
         CB.append((mid, '🔥 Ανατροπή;', body))
     if not first:
         for sid, sub in subs.items():
