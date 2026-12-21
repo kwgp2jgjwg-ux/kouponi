@@ -271,7 +271,7 @@ function xSysHtml(){
     for (let k = 3; k <= n; k++){
       const cols = comb(n, k), cost = cols * stake, pk = dist.slice(k).reduce((a, b) => a + b, 0);
       const rows = []; for (let j = k; j <= n; j++){const lo = esym(so.slice(0, j), k) * stake, hi = esym(so.slice(n - j), k) * stake; rows.push(`<div class="fr"><span>${j} σωστά</span><span>${lo === hi || j === n ? eur(lo) : eur(lo) + ' – ' + eur(hi)}</span></div>`)}
-      H += `<details style="margin-top:6px;border:1px solid var(--line);border-radius:10px;padding:6px 10px"><summary style="cursor:pointer"><b>Σύστημα ${k}/${n}</b> · ${cols} ${cols === 1 ? 'στήλη' : 'στήλες'} · κόστος ${eur(cost)} · πιθανότητα να πιάσει ${(Math.round(pk * 1000) / 10).toLocaleString('el-GR')}%</summary><div style="font-size:13.5px;margin-top:4px">${rows.join('')}<div class="why" style="margin:4px 0 0">Τα κέρδη είναι η συνολική επιστροφή (με το ποσό της στήλης) για ${eur(stake)} ανά στήλη. Το εύρος: αν πιάσουν τα Χ με τις μικρότερες ή με τις μεγαλύτερες αποδόσεις.</div></div></details>`;
+      H += `<details style="margin-top:6px;border:1px solid var(--line);border-radius:10px;padding:6px 10px"><summary style="cursor:pointer"><b>Σύστημα ${k}/${n}</b> · ${cols} ${cols === 1 ? 'στήλη' : 'στήλες'} · κόστος ${eur(cost)} · πιθανότητα να πιάσει ${pk < .001 ? 'κάτω από 0,1' : (Math.round(pk * 1000) / 10).toLocaleString('el-GR')}%</summary><div style="font-size:13.5px;margin-top:4px">${rows.join('')}<div class="why" style="margin:4px 0 0">Τα κέρδη είναι η συνολική επιστροφή (με το ποσό της στήλης) για ${eur(stake)} ανά στήλη. Το εύρος: αν πιάσουν τα Χ με τις μικρότερες ή με τις μεγαλύτερες αποδόσεις.</div></div></details>`;
     }
     H += '</div>';
   });
