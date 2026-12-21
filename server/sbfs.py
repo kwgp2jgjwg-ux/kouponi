@@ -33,22 +33,14 @@ TIERS = {
  'SWITZERLAND': {'super league': 1, 'challenge league': 2},
  'EGYPT': {'premier league': 1, 'division 2 a': 2},
 }
-# μορφή αγώνων κυπέλλου (μόνο όσα ξέρουμε σίγουρα· τα υπόλοιπα παίρνουν τη γενική περιγραφή)
-CUPFMT = {
- ('ENGLAND', 'efl trophy'): 'Ένας αγώνας. Αν είναι ισόπαλο στο 90΄, πάνε κατευθείαν στα πέναλτι, χωρίς παράταση.',
- ('ENGLAND', 'efl cup'): 'Ένας αγώνας, νοκ άουτ (μόνο οι ημιτελικοί είναι διπλοί). Αν είναι ισόπαλο στο 90΄, πάνε κατευθείαν στα πέναλτι.',
- ('ITALY', 'super cup'): 'Τελικός, ένας αγώνας (φέτος στο Σαν Σίρο, με την παλιά μορφή: πρωταθλήτρια – κυπελλούχος). Ο νικητής παίρνει το τρόπαιο. Αν είναι ισόπαλο στο 90΄, ακολουθούν παράταση και πέναλτι.',
- ('TURKEY', 'turkish cup'): 'Ένας αγώνας, νοκ άουτ (από φέτος χωρίς όμιλο· μόνο οι ημιτελικοί είναι διπλοί). Αν είναι ισόπαλο στο 90΄, ακολουθούν παράταση 2×15΄ και πέναλτι.',
- ('ENGLAND', 'fa cup'): 'Ένας αγώνας, νοκ άουτ, χωρίς επαναληπτικό. Αν είναι ισόπαλο στο 90΄, ακολουθούν παράταση και πέναλτι.',
-}
-CUP_RE = re.compile(r'cup|trophy|pokal|coupe|copa|coppa|ta[çc]a|kupa|beker|super ?cup|supercopa|shield|play.?off|κύπελλο', re.I)
+# αγώνες κυπέλλου / ευρωπαϊκών διοργανώσεων: η φάση και η μορφή βρίσκονται με αναζήτηση (cupinfo στον receiver), όχι από μνήμη
+CUP_RE = re.compile(r'cup|trophy|pokal|coupe|copa|coppa|ta[çc]a|kupa|beker|pucar|cupa|super ?cup|supercopa|shield|play.?off|κύπελλο|'
+                    r'champions|europa|conference|libertadores|sudamericana|nations league|qualif|world cup|euro|afc|caf|concacaf|club world', re.I)
 def cup_format(cc, comp, leg1):
-    """Κείμενο για τη μορφή του αγώνα (ένας ή δύο αγώνες, παράταση/πέναλτι), ή None για αγώνα πρωταθλήματος."""
+    """Μόνο ό,τι ξέρουμε σίγουρα από τα δεδομένα: αν είναι επαναληπτικός (υπάρχει 1ος αγώνας τις τελευταίες 21 μέρες)."""
     if not CUP_RE.search(comp or ''): return None
-    if leg1:
-        return "Επαναληπτικός αγώνας ζευγαριού: μετράει το σύνολο των δύο αγώνων. Αν είναι ισόπαλο στο σύνολο, ακολουθούν παράταση ή πέναλτι. Τα σημεία ΟΠΑΠ μετράνε μόνο το 90΄ αυτού του αγώνα."
-    t = CUPFMT.get(((cc or '').upper(), (comp or '').strip().lower()))
-    return (t or 'Αγώνας κυπέλλου. Αν είναι ένας ή δύο αγώνες και τι γίνεται σε ισοπαλία (παράταση, πέναλτι ή απλώς βαθμός σε όμιλο) εξαρτάται από τη φάση· το AI το γράφει στα νέα όταν το επιβεβαιώνει.') + ' Τα σημεία ΟΠΑΠ (1-Χ-2, γκολ) μετράνε μόνο το κανονικό 90΄.'
+    if leg1: return f"Επαναληπτικός: 1ος αγώνας {leg1['h']} {leg1['s']} {leg1['a']} ({leg1['d']})."
+    return ''
 
 def tier_of(cc, comp):
     """Επίπεδο κατηγορίας από τη χώρα και το όνομα του πρωταθλήματος· None αν είναι άγνωστο."""
@@ -345,9 +337,10 @@ def analyse(m, fd, now_ts, mk=None, g=None):
         x = l1[0]; res['leg1'] = {'d': time.strftime('%d/%m', time.gmtime(x['ts'])), 'h': m['h'] if x['hid'] == hid else m['a'],
                                    'a': m['a'] if x['hid'] == hid else m['h'], 's': f"{x['hg']}-{x['ag']}"}
     fmt = cup_format(cc, comp, res.get('leg1'))
-    if fmt:
-        res['fmt'] = fmt
-        if isinstance(res.get('_ai'), dict): res['_ai']['fmt'] = fmt
+    if fmt is not None:
+        res['cup'] = 1
+        if fmt: res['fmt'] = fmt
+        if isinstance(res.get('_ai'), dict): res['_ai'].update(cup=1, **({'fmt': fmt} if fmt else {}))
     if basis and basis[0] != basis[1] and 'lh' in res:
         # ομάδες διαφορετικής κατηγορίας: η ομάδα της μεγάλης κατηγορίας είναι αυτή που το πρωτάθλημά της δίνει το όνομα στο μπαράζ
         top = 'h' if basis[0] == comp else 'a' if basis[1] == comp else None

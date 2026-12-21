@@ -129,9 +129,9 @@ const MIN_ODD = 1.30;
 
 async function getJ(u){try{const r = await fetch(u, {cache:'no-cache'}); return r.ok ? await r.json() : null}catch(e){return null}}
 async function load(first){
-  const [cpl, live, map, ag, ex, arch, ai, air, aifav, ailes] = await Promise.all([getJ('data/cpl.json'), getJ('live.json'), getJ('fsd/map.json'), getJ('data/agstats.json'), getJ('data/agextra.json'), getJ('data/arch.json'), getJ('data/ai.json'), getJ('data/ai_res.json'), getJ('data/aifav.json'), getJ('data/ai_lessons.json')]);
+  const [cpl, live, map, ag, ex, arch, ai, air, aifav, ailes, cupi] = await Promise.all([getJ('data/cpl.json'), getJ('live.json'), getJ('fsd/map.json'), getJ('data/agstats.json'), getJ('data/agextra.json'), getJ('data/arch.json'), getJ('data/ai.json'), getJ('data/ai_res.json'), getJ('data/aifav.json'), getJ('data/ai_lessons.json'), getJ('data/cupinfo.json')]);
   if (cpl){ D.cp = cpl.coupons || {}; D.mk = cpl.markets || {}; D.upd = cpl.updated }
-  if (live) D.live = live; if (map) D.map = map; if (ag){ D.ag = ag; D.agIx = null }; if (ex) D.ex = ex; if (arch) D.arch = arch; if (ai) D.ai = {...ai, ...Object.fromEntries(Object.entries(D.ai || {}).map(([d, v]) => [d, {...(ai[d] || {}), ...v}]))}; if (air) D.air = air; if (ailes) D.ailes = ailes; if (aifav) D.aifav = {...aifav, ...(D.aifavMine || {})};
+  if (live) D.live = live; if (map) D.map = map; if (ag){ D.ag = ag; D.agIx = null }; if (ex) D.ex = ex; if (arch) D.arch = arch; if (ai) D.ai = {...ai, ...Object.fromEntries(Object.entries(D.ai || {}).map(([d, v]) => [d, {...(ai[d] || {}), ...v}]))}; if (air) D.air = air; if (ailes) D.ailes = ailes; if (cupi) D.cup = cupi; if (aifav) D.aifav = {...aifav, ...(D.aifavMine || {})};
   await Promise.all(Object.keys(D.cp).filter(d => d >= ymd(-1)).map(async d => { const j = await getJ('data/sb_'+d+'.json'); if (j) D.sb[d] = j.m || {} }));
   if (Date.now() - D.fxAt > 30*60000){D.fxAt = Date.now(); Promise.all([getJ('data/fx.json'), D.of ? D.of : getJ('old_favs.json')]).then(([f, o]) => {if (f) D.fx = f; if (o) D.of = o; if (S.flt === 'fav' && S.tab === 'games') renderGames()})}
   if (first && S.favs.length && ls.get('favPost', '') !== ymd(0)) postFavs();
@@ -221,7 +221,7 @@ function rowHtml(r){const m = r.m, d = r.d;
     : r.k ? `<div class="pk ${r.low?'low':''}"><b>${esc(r.lbl ? r.lbl + ' νίκη' : PK[r.k]||r.k)}</b><span class="pp ${pclass(r.p)}">${Math.round(r.p*100)}%</span> <span>${r.o ? f2(r.o) : '—'}</span>${r.low ? '<span style="display:block;font-size:11px">κάτω από 1.30</span>' : ''}</div>`
     : `<div class="pk"><span>${esc(noPick(r))}</span></div>`;
   return `<div class="row" data-open="${d}|${m.c}"><div class="cd">${isX(m) ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${m.c}</b>`}<small>${esc(m.t)}</small></div>
-   <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}</div></div>${right}</div>`}
+   <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}${(((D.cup || {})[d] || {})[m.c] || {}).confirmed && D.cup[d][m.c].phase ? ' · <b>' + esc(D.cup[d][m.c].phase) + '</b>' : ''}</div></div>${right}</div>`}
 function renderGames(){
   const {R, note} = rowsFor(S.day);
   $('main').innerHTML = `<div class="chips">${FLT.map(([k,l]) => `<button data-flt="${k}" aria-pressed="${S.flt===k}">${l}</button>`).join('')}</div>
@@ -399,7 +399,7 @@ function openMatch(d, c, keep){
     const keys = ['1','Χ','2','1Χ','Χ2','Over 1.5','Over 2.5','GG'];
     H.push(`<div class="sec"><h4>Πρόταση SmartBet</h4>${r.k ? `<div class="big"><div class="c ${pclass(r.p)}">${Math.round(r.p*100)}%</div><div><b>${esc(PK[r.k]||r.k)}</b><span>${r.o ? 'απόδοση ΟΠΑΠ ' + f2(r.o) : 'χωρίς απόδοση ΟΠΑΠ'}${r.low ? ' · κάτω από 1.30, δεν προτείνεται' : ''}</span></div></div>` : `<div class="why">${esc(a.nopick || 'Χωρίς πρόταση: κανένα σημείο δεν είναι αρκετά σίγουρο.')}</div>`}
      <div class="bars">${keys.map(k => `<div class="${k===r.k?'sel':''}">${k.replace(' 1.5',' 1.5').replace('Over','O')}<b>${Math.round((P[k]||0)*100)}%</b></div>`).join('')}</div>
-     <div class="why">${why(m, a)}</div></div>`);
+     <div class="why">${why(m, a, d)}</div></div>`);
   } else H.push(`<div class="sec"><h4>Πρόταση SmartBet</h4><div class="why">${esc(whyTxt(a && a.why) || 'Δεν βρέθηκαν ακόμη στοιχεία για αυτόν τον αγώνα.')}</div></div>`);
   H.push(aiMatchBox(d, m, a, l, O));
   // live στατιστικά (όταν το μεγάλο φαβορί δεν κερδίζει)
@@ -442,9 +442,14 @@ function openMatch(d, c, keep){
   if (ch.length || fc.length) H.push(`<div class="sec"><h4>Στατιστικά</h4>${ch.map(e => `<div class="fact">${e.who ? esc(e.who)+' — ' : ''}${esc(e.l)}: <b>${Math.round(e.pct)}%</b> (${e.c}/${e.n}) · ${e.rk}η θέση</div>`).join('')}${fc.map(f => `<div class="fact">${esc(f.t)} <b>[${esc(String(f.p).replace('X','Χ'))}]</b></div>`).join('')}</div>`);
   const pn = $('pn'), y = keep ? pn.scrollTop : 0; pn.innerHTML = H.join(''); pn.scrollTop = y; $('sheet').classList.add('on'); document.body.style.overflow = 'hidden';
 }
-function why(m, a){const o = [];
-  if (a.fmt) o.push(`<b>Μορφή αγώνα:</b> ${esc(a.fmt)}`);
-  if (a.leg1) o.push(`<b>Επαναληπτικός:</b> 1ος αγώνας ${esc(a.leg1.d)} ${esc(a.leg1.h)} <b>${esc(a.leg1.s)}</b> ${esc(a.leg1.a)}.`);
+function cupLine(d, m, a){
+  const ci = ((D.cup || {})[d] || {})[m.c];
+  if (ci && ci.txt) return `<b>Φάση και μορφή:</b> ${esc(ci.txt)} Τα σημεία ΟΠΑΠ μετράνε μόνο το κανονικό 90΄.`;
+  if (!a.cup) return '';
+  return `<b>Φάση και μορφή:</b> ${ci ? 'δεν επιβεβαιώθηκαν από επίσημη πηγή' : 'ελέγχονται (ενημερώνεται σε λίγα λεπτά)'}.${a.fmt ? ' ' + esc(a.fmt) : ''} Τα σημεία ΟΠΑΠ μετράνε μόνο το κανονικό 90΄.`}
+function why(m, a, d){const o = [];
+  const cl = cupLine(d, m, a); if (cl) o.push(cl);
+  if (a.leg1 && !(((D.cup || {})[d] || {})[m.c] || {}).txt) o.push(`<b>Επαναληπτικός:</b> 1ος αγώνας ${esc(a.leg1.d)} ${esc(a.leg1.h)} <b>${esc(a.leg1.s)}</b> ${esc(a.leg1.a)}.`);
   if (a.basis) o.push(a.basis[0] === a.basis[1] ? `Η φόρμα μετριέται στο πρωτάθλημα όπου παίζουν και οι δύο (${esc(a.basis[0])}).` : `<b>Διαφορετικά πρωταθλήματα:</b> η φόρμα κάθε ομάδας μετριέται στο δικό της (${esc(a.basis[0])} · ${esc(a.basis[1])}).`);
   if (a.tier) o.push(`Η ${esc(a.tier)} παίζει σε μεγαλύτερη κατηγορία, οπότε τα γκολ και οι νίκες της άλλης ομάδας στη μικρότερη κατηγορία μετράνε λιγότερο.`);
   if (a.fav) o.push(`<b>Δυνατό φαβορί:</b> η φόρμα και η έδρα στηρίζουν τη νίκη, γι' αυτό η πρόταση είναι νίκη και όχι διπλή ευκαιρία.`);

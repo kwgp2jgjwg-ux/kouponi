@@ -330,7 +330,8 @@ def ai_dossier(d, c):
     if not D: return None, None
     D = {**D, '_d': d}
     L = [f"Αγώνας: {D['h']} (γηπεδούχος) – {D['a']} (φιλοξενούμενη), {D['league']}, ώρα {D['t']}."]
-    if D.get('fmt'): L.append(f"Μορφή αγώνα: {D['fmt']} Λάβε το υπόψη στο κριτήριο Πλαίσιο (π.χ. σε ρεβάνς το αποτέλεσμα του 1ου αγώνα αλλάζει το πώς θα παίξουν).")
+    ci = cup_text(cupinfo_get(d, c))
+    if ci or D.get('fmt'): L.append(f"Φάση και μορφή (επιβεβαιωμένα): {ci or D['fmt']} Λάβε τα υπόψη στο κριτήριο Πλαίσιο (π.χ. σε ρεβάνς το σκορ του 1ου αγώνα, σε όμιλο τι χρειάζεται κάθε ομάδα).")
     if D.get('basis'): L.append(f"Προσοχή: οι ομάδες παίζουν σε διαφορετικά πρωταθλήματα ({D['basis'][0]} / {D['basis'][1]})."
                                 + (f" Μεγαλύτερη κατηγορία: {D['tier']} ({D.get('tgap', 1)} κατηγορία/ες πάνω). Στο κριτήριο Δυναμική μετράει πρώτα η διαφορά κατηγορίας." if D.get('tier') else ''))
     L.append(f"{D['h']} σεζόν: {D['hs']} · εντός: {D['hh']}")
@@ -458,7 +459,7 @@ def claude_call(system, text, tool, max_tokens=1200, search=0):
     if not key: return None, 'Δεν έχει μπει το κλειδί της Anthropic.'
     def call(msgs, use_search):
         tools = [tool] + ([{'type': 'web_search_20250305', 'name': 'web_search', 'max_uses': search}] if use_search else [])
-        payload = {'model': 'claude-sonnet-5-5', 'max_tokens': max_tokens, 'system': system + (STYLE + (NEWS_RULES if use_search else '') + lessons_text() if tool['name'] != 'mathimata' else ''),
+        payload = {'model': 'claude-sonnet-5-5', 'max_tokens': max_tokens, 'system': system + (STYLE + ((NEWS_RULES if use_search else '') + lessons_text() if tool['name'] != 'kypello' else '') if tool['name'] != 'mathimata' else ''),
                    'messages': msgs, 'tools': tools, 'tool_choice': {'type': 'auto'}}
         req = urllib.request.Request('https://api.anthropic.com/v1/messages', method='POST', data=json.dumps(payload).encode(),
                                      headers={'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'})
@@ -804,6 +805,83 @@ def ai_learn(force=False):
     json.dump(out, open(LESSONS + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(LESSONS + '.tmp', LESSONS)
     return out
 
+# ===== Φάση και μορφή αγώνων κυπέλλου (με αναζήτηση, ανά διοργάνωση και ημέρα) =====
+CUPINFO = '/var/www/smartbet/data/cupinfo.json'
+CUP_PROMPT = """Είσαι ερευνητής ποδοσφαίρου. Σου δίνω αγώνες μιας διοργάνωσης κυπέλλου (εθνικό κύπελλο, σούπερ καπ, ευρωπαϊκή ή διεθνής διοργάνωση) σε συγκεκριμένη ημερομηνία.
+Ψάξε στο internet τον επίσημο κανονισμό και το πρόγραμμα της ΤΡΕΧΟΥΣΑΣ σεζόν (οι μορφές αλλάζουν από χρονιά σε χρονιά — μη βασίζεσαι σε όσα ίσχυαν παλιότερα) και για ΚΑΘΕ αγώνα βρες:
+- τη φάση (π.χ. «3ος γύρος», «16οι», «Προημιτελικός», «Ημιτελικός», «Τελικός», «Όμιλος Β – 3η αγωνιστική», «Φάση πρωταθλήματος – 6η αγωνιστική»)
+- τη μορφή: single (ένας αγώνας νοκ άουτ), final (τελικός), two_legs (διπλοί αγώνες) με leg 1 ή 2 και, αν είναι ο 2ος, το σκορ του 1ου, group (όμιλος), league_phase (φάση πρωταθλήματος με κοινή βαθμολογία)
+- τι γίνεται σε ισοπαλία: et_pens (παράταση και πέναλτι), pens (κατευθείαν πέναλτι), agg_et_pens (μετράει το σύνολο, μετά παράταση/πέναλτι), agg_pens (σύνολο, μετά κατευθείαν πέναλτι), points (απλώς βαθμός, όμιλος), replay (επαναληπτικός)
+- σε όμιλο ή φάση πρωταθλήματος: σύντομα πώς προκρίνονται (π.χ. «8 ομάδες, 4 αγώνες, οι 2 πρώτοι στους 16») και, αν βρίσκεται, τι χρειάζεται κάθε ομάδα
+Κανόνες: γράψε ΜΟΝΟ ό,τι επιβεβαιώνεις από επίσημη ή έγκυρη πηγή της τρέχουσας σεζόν. Ό,τι δεν επιβεβαιώνεις άφησέ το «unknown» ή κενό και βάλε confirmed=false. Σωστά, φυσικά ελληνικά, χωρίς πηγές στο κείμενο."""
+CUP_TOOL = {'name': 'kypello', 'description': 'Φάση και μορφή κάθε αγώνα της διοργάνωσης',
+            'input_schema': {'type': 'object', 'properties': {'matches': {'type': 'array', 'items': {'type': 'object', 'properties': {
+                'c': {'type': 'string'}, 'phase': {'type': 'string'},
+                'fmt': {'type': 'string', 'enum': ['single', 'final', 'two_legs', 'group', 'league_phase', 'unknown']},
+                'leg': {'type': 'integer'}, 'leg1': {'type': 'string', 'description': 'σκορ 1ου αγώνα αν είναι ο 2ος, π.χ. «Α 2-1 Β»'},
+                'draw': {'type': 'string', 'enum': ['et_pens', 'pens', 'agg_et_pens', 'agg_pens', 'points', 'replay', 'unknown']},
+                'groups': {'type': 'string', 'description': 'σε όμιλο/φάση πρωταθλήματος: πώς προκρίνονται, τι χρειάζεται κάθε ομάδα'},
+                'confirmed': {'type': 'boolean'}}, 'required': ['c', 'fmt', 'draw', 'confirmed']}}}, 'required': ['matches']}}
+DRAW_T = {'et_pens': 'Αν είναι ισόπαλο στο 90΄, ακολουθούν παράταση και πέναλτι.', 'pens': 'Αν είναι ισόπαλο στο 90΄, πάνε κατευθείαν στα πέναλτι, χωρίς παράταση.',
+          'agg_et_pens': 'Μετράει το σύνολο των δύο αγώνων· αν είναι ισόπαλο, παράταση και πέναλτι.', 'agg_pens': 'Μετράει το σύνολο των δύο αγώνων· αν είναι ισόπαλο, κατευθείαν πέναλτι.',
+          'points': 'Η ισοπαλία δίνει απλώς βαθμό.', 'replay': 'Αν είναι ισόπαλο, ξαναπαίζεται.'}
+FMT_T = {'single': 'Ένας αγώνας, νοκ άουτ.', 'final': 'Τελικός, ένας αγώνας.', 'group': 'Αγώνας ομίλου.', 'league_phase': 'Φάση πρωταθλήματος (κοινή βαθμολογία).'}
+def cup_text(e):
+    if not e or not e.get('confirmed'): return ''
+    t = [e['phase'].strip().rstrip('.') + '.'] if e.get('phase') else []
+    if e.get('fmt') == 'two_legs':
+        t.append(f"Διπλοί αγώνες, {e.get('leg') or '?'}ος αγώνας." + (f" 1ος αγώνας: {e['leg1']}." if e.get('leg') == 2 and e.get('leg1') else ''))
+    elif e.get('fmt') == 'final' and 'τελικ' in (e.get('phase') or '').lower(): t.append('Ένας αγώνας, ο νικητής παίρνει το τρόπαιο.')
+    elif e.get('fmt') in FMT_T: t.append(FMT_T[e['fmt']])
+    if e.get('draw') in DRAW_T: t.append(DRAW_T[e['draw']])
+    if e.get('groups'): t.append(e['groups'].strip().rstrip('.') + '.')
+    return ' '.join(t)
+def cupinfo_get(d, c):
+    try: return ((json.load(open(CUPINFO, encoding='utf-8')) or {}).get(d) or {}).get(str(c))
+    except Exception: return None
+def cup_scan():
+    """Για κάθε διοργάνωση κυπέλλου σήμερα/αύριο: μία αναζήτηση για όλους τους αγώνες της (αποθηκεύεται, δεν ξαναγίνεται)."""
+    try: CI = json.load(open(CUPINFO, encoding='utf-8')) or {}
+    except Exception: CI = {}
+    now = ath_now(); done = 0
+    st = '/var/lib/smartbet/cup_count.json'
+    try: cnt = json.load(open(st, encoding='utf-8'))
+    except Exception: cnt = {}
+    if cnt.get('d') != now.date().isoformat(): cnt = {'d': now.date().isoformat(), 'n': 0}
+    for d in [(now.date() + timedelta(days=i)).isoformat() for i in (0, 1)]:
+        try: DOS = json.load(open(f'/var/lib/smartbet/dos_{d}.json', encoding='utf-8')) or {}
+        except Exception: continue
+        day = CI.setdefault(d, {})
+        groups = {}
+        for c, D in DOS.items():
+            if not D.get('cup') or str(c) in day: continue
+            if now.replace(tzinfo=None) >= datetime.strptime(f"{d} {D['t']}", '%Y-%m-%d %H:%M'): continue
+            groups.setdefault(D['league'], []).append((str(c), D))
+        for lg, ms in groups.items():
+            if cnt['n'] >= 40 or done >= 4: break
+            txt = f"Διοργάνωση: {lg}. Ημερομηνία: {d}.\n" + '\n'.join(f"Κωδικός {c}: {D['h']} – {D['a']}, ώρα Ελλάδας {D['t']}" + (f" (στοιχεία: {D['fmt']})" if D.get('fmt') else '') for c, D in ms)
+            j, err = claude_call(CUP_PROMPT, txt, CUP_TOOL, 2000, search=5)
+            cnt['n'] += 1; done += 1; json.dump(cnt, open(st, 'w', encoding='utf-8'))
+            if err or not j: print('cupinfo', lg, err); continue
+            got = {str(x.get('c')): x for x in j.get('matches') or [] if isinstance(x, dict)}
+            for c, D in ms:
+                x = got.get(c) or {}
+                day[c] = {'phase': str(x.get('phase') or '')[:80], 'fmt': x.get('fmt') if x.get('fmt') in FMT_T or x.get('fmt') == 'two_legs' else 'unknown',
+                          'leg': x.get('leg') if x.get('leg') in (1, 2) else None, 'leg1': str(x.get('leg1') or '')[:60],
+                          'draw': x.get('draw') if x.get('draw') in DRAW_T else 'unknown', 'groups': str(x.get('groups') or '')[:240],
+                          'confirmed': bool(x.get('confirmed')) and bool(x), 'at': now.strftime('%Y-%m-%dT%H:%M')}
+                day[c]['txt'] = cup_text(day[c])
+            lim = (now.date() - timedelta(days=7)).isoformat()
+            CI = {k: v for k, v in CI.items() if k >= lim}
+            json.dump(CI, open(CUPINFO + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(CUPINFO + '.tmp', CUPINFO)
+
+def cup_loop():
+    time.sleep(60)
+    while True:
+        try: cup_scan()
+        except Exception as e: print('cup', e)
+        time.sleep(900)
+
 def learn_loop():
     while True:
         try: ai_learn()
@@ -812,4 +890,5 @@ def learn_loop():
 
 if __name__ == '__main__':
     threading.Thread(target=learn_loop, daemon=True).start()
+    threading.Thread(target=cup_loop, daemon=True).start()
     ThreadingHTTPServer(('127.0.0.1', 8091), H).serve_forever()
