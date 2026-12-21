@@ -155,7 +155,8 @@ function odds(d, m){const x = ((D.mk[d]||{}).m||{})[m.c] || {}, o = {};
 function pick(d, m){const a = (D.sb[d]||{})[m.c]; if (!a || !a.pick) return {a, k:null}; const P = probs(a), o = odds(d, m)[a.pick] || a.odd || null;
   return {a, k:a.pick, p:P ? P[a.pick] : a.pp, o, low: (o && o < MIN_ODD) || a.verdict === 'low', play: a.verdict === 'play' && !(o && o < MIN_ODD)}}
 const isX = m => m.xo || m.c >= 100000;
-const fav = n => S.favs.includes(n);
+const nrm = s => String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/ς/g,'σ').replace(/[^a-z0-9α-ω]+/g,' ').trim();
+const fav = n => {const k = nrm(n); return !!k && S.favs.some(x => nrm(x) === k)};
 const pclass = p => p >= .75 ? '' : p >= .62 ? 'm' : 'lo';
 
 /* ===== Agones: σήματα ομάδας/πρωταθλήματος + Top Facts ===== */
@@ -188,7 +189,7 @@ function rowsFor(d){
       return {R: o.sort((x,y) => (y.p + .03*y.b) - (x.p + .03*x.b)), note:'Over 2.5 ή Γκολ-Γκολ με εκτίμηση 60%+, Over 1.5 με 80%+. Πιο ψηλά όσοι έχουν και στατιστικά για Over.'}}
     case 'x': {const o = R.filter(up).filter(r => r.P && r.P['Χ'] >= .27).map(r => ({...r, k:'Χ', p:r.P['Χ'], o:oo(r)['Χ'], low:false, b:agChips(r.m).filter(e => e.g==='X').length}));
       return {R: o.sort((x,y) => (y.p + .03*y.b) - (x.p + .03*x.b)).slice(0, 25), note:'Οι αγώνες με τη μεγαλύτερη εκτίμηση ισοπαλίας (27%+). Ακόμη και τα καλύτερα Χ πιάνουν περίπου 1 στις 3.'}}
-    case 'fav': return {R: R.filter(r => fav(r.m.h) || fav(r.m.a)), note: S.favs.length ? 'Οι αγώνες των ομάδων που ακολουθείς. Προσθέτεις ομάδα με το ☆ μέσα στον αγώνα.' : 'Δεν ακολουθείς ακόμη ομάδες. Άνοιξε έναν αγώνα και πάτα ☆ δίπλα στην ομάδα.'};
+    case 'fav': return {R: R.filter(r => fav(r.m.h) || fav(r.m.a)), note: (S.favs.length ? 'Οι αγώνες των ομάδων που ακολουθείς. Προσθέτεις ομάδα με το ☆ μέσα στον αγώνα.' : 'Δεν ακολουθείς ακόμη ομάδες. Άνοιξε έναν αγώνα και πάτα ☆ δίπλα στην ομάδα.') + (ls.get('favImp', false) ? '' : '<br><button class="btn" data-favimp="1" style="margin-top:8px">⭐ Φέρε τις ομάδες της παλιάς εφαρμογής</button>')};
     case 'live': return {R: R.filter(r => {const l = live(d, r.m); return l && (l.st === 'live' || l.st === 'ht')}), note:'Αγώνες σε εξέλιξη (ενημέρωση κάθε λεπτό).'};
     default: return {R: R.sort((x,y) => x.m.t.localeCompare(y.m.t) || (isX(x.m) - isX(y.m)) || x.m.c - y.m.c), note:''};
   }
@@ -377,7 +378,8 @@ document.addEventListener('click', e => {
   if (b.dataset.tab){S.tab = b.dataset.tab; ls.set('tab', S.tab); scrollTo(0,0); return render()}
   if (b.dataset.day){S.day = b.dataset.day; return render()}
   if (b.dataset.flt){S.flt = b.dataset.flt; return renderGames()}
-  if (b.dataset.fav){const n = b.dataset.fav; S.favs = fav(n) ? S.favs.filter(x => x !== n) : [...S.favs, n]; ls.set('favs', S.favs); pushSync(); openMatch(S.open.d, S.open.c, true); return render()}
+  if (b.dataset.favimp){fetch('old_favs.json', {cache:'no-cache'}).then(r => r.json()).then(j => {const have = new Set(S.favs.map(nrm)); const add = (j.names||[]).filter(n => !have.has(nrm(n))); S.favs = [...S.favs, ...add]; ls.set('favs', S.favs); ls.set('favImp', true); pushSync(); toast(`Προστέθηκαν οι ${j.teams} ομάδες`); render()}).catch(() => toast('Δεν φορτώθηκαν, δοκίμασε ξανά')); return}
+  if (b.dataset.fav){const n = b.dataset.fav; S.favs = fav(n) ? S.favs.filter(x => nrm(x) !== nrm(n)) : [...S.favs, n]; ls.set('favs', S.favs); pushSync(); openMatch(S.open.d, S.open.c, true); return render()}
   if (b.dataset.st){S.stTab = b.dataset.st; return openMatch(S.open.d, S.open.c, true)}
   if (b.dataset.add){addSel(S.open.d, S.open.c, b.dataset.add); return openMatch(S.open.d, S.open.c, true)}
   if (b.dataset.rm){S.slip.splice(+b.dataset.rm, 1); ls.set('slip', S.slip); return render()}

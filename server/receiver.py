@@ -174,7 +174,7 @@ def save_sub(b):
                 watch.append({'d': w['d'], 'c': int(w['c']), 'k': str(w.get('k', ''))[:20], 'slip': str(w.get('slip', ''))[:40]})
         pr = {k: bool((b.get('prefs') or {}).get(k, True)) for k in ('goals', 'slips', 'favs')}
         S[sid] = {'id': sid, 'sub': {'endpoint': ep, 'keys': {'p256dh': str(keys['p256dh'])[:200], 'auth': str(keys['auth'])[:100]}},
-                  'prefs': pr, 'favs': [str(x)[:60] for x in (b.get('favs') or [])[:100]], 'watch': watch, 'at': int(time.time())}
+                  'prefs': pr, 'favs': [str(x)[:60] for x in (b.get('favs') or [])[:400]], 'watch': watch, 'at': int(time.time())}
     os.makedirs(os.path.dirname(SUBS), exist_ok=True)
     json.dump(S, open(SUBS + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(SUBS + '.tmp', SUBS)
     return {'id': sid, 'watch': len((S.get(sid) or {}).get('watch') or [])}

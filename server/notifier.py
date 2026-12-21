@@ -2,12 +2,16 @@
 """SmartBet – ειδοποιήσεις push (κάθε 60''). Διαβάζει τα ζωντανά σκορ (live.json: Flashscore, και Agones για αγώνες που δεν είναι στο Flashscore) και στέλνει σε κάθε
 κινητό ό,τι έχει επιλέξει: γκολ στους αγώνες των δελτίων του, δελτίο που κερδίζει live, τελικό δελτίου,
 γκολ/έναρξη/τελικό των ομάδων που ακολουθεί. Οι συνδρομές μένουν εκτός του φακέλου του site (/var/lib/smartbet)."""
-import json, os, time
+import json, os, re, time, unicodedata
 from pywebpush import webpush, WebPushException
 
 WWW = '/var/www/smartbet'
 LIB = '/var/lib/smartbet'
 SUBS, STATE, KEY = f'{LIB}/subs.json', f'{LIB}/notify_state.json', f'{LIB}/vapid_private.pem'
+
+def nrm(s):
+    s = ''.join(c for c in unicodedata.normalize('NFD', str(s or '')) if not unicodedata.combining(c)).lower().replace('ς', 'σ')
+    return re.sub(r'[^a-z0-9α-ω]+', ' ', s).strip()
 
 def load(p, d=None):
     try: return json.load(open(p, encoding='utf-8'))
@@ -70,7 +74,7 @@ def loop():
     dead = set(); sst = st.get('slip', {})
     for sid, sub in subs.items():
         pr = sub.get('prefs') or {}
-        favs = set(sub.get('favs') or [])
+        favs = {nrm(x) for x in sub.get('favs') or []}
         watch = sub.get('watch') or []
         mids = {}
         for w in watch: mids.setdefault(rid(w['d'], w['c']), []).append(w)
@@ -78,7 +82,7 @@ def loop():
             d, r = rows[mid]; h, a = (team.get(mid) or (r['h'], r['a']))[:2]
             if not h: continue
             sc = f"{h} {r.get('hg')}-{r.get('ag')} {a}"; mn = f" ({str(r.get('min')).rstrip(chr(39)+'′')}′)" if r.get('st') == 'live' and r.get('min') else ''
-            inslip = mid in mids; isfav = h in favs or a in favs
+            inslip = mid in mids; isfav = nrm(h) in favs or nrm(a) in favs
             if 'goal' in E and ((inslip and pr.get('goals', True)) or (isfav and pr.get('favs', True))):
                 extra = ''
                 if inslip:
