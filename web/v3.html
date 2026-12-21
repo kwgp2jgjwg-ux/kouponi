@@ -28,6 +28,7 @@ main{max-width:760px;margin:0 auto;padding:8px 10px calc(90px + env(safe-area-in
 .note{font-size:12.5px;color:var(--mut);margin:4px 4px 8px}
 .chev{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--line);color:var(--mut);font-size:12px}
 .nxm,.fxm{cursor:pointer}.anl{color:var(--acc);font-size:11.5px;white-space:nowrap}
+.lgg>div:first-child{min-width:0}.lgg .lg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lggin{background:var(--bg);padding:0 0 4px 10px;border-bottom:1px solid var(--line)}
 .frow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
 .fx-x{border:0;background:transparent;color:var(--mut);font-size:17px;padding:6px 8px;min-width:36px;min-height:36px}
 .fxl{padding:4px 12px 10px 26px;border-bottom:1px solid var(--line);font-size:13.5px}.fxl div{padding:5px 0;border-top:1px dashed var(--line)}.fxl div:first-child{border-top:0}
@@ -122,7 +123,7 @@ const TIPK = {'Goal':'Γκολ-Γκολ','No Goal':'Όχι γκολ','Over':'Ove
 const tipk = k => TIPK[k] || String(k).replace('Goals','γκολ').replace(/X/g,'Χ');
 const ls = {get(k, d){try{const v = JSON.parse(localStorage.getItem('sb3-'+k)); return v ?? d}catch(e){return d}}, set(k, v){try{localStorage.setItem('sb3-'+k, JSON.stringify(v))}catch(e){}}};
 const D = {cp:{}, mk:{}, sb:{}, live:{}, map:{}, ag:null, st:null, ex:null, arch:{}, fx:null, of:null, fxAt:0};
-const S = {lad: ls.get('lad', null), push: ls.get('push', false), pushP: {comeback:true, ...ls.get('pushP', {goals:true, slips:true, favs:true})}, tab: ls.get('tab', 'games'), day: null, flt: 'all', q: '', onlyCp: ls.get('onlyCp', false), favs: ls.get('favs', []), slip: ls.get('slip', []), slips: ls.get('slips', []), stake: ls.get('stake', 2)};
+const S = {lgg: ls.get('lgg', []), lad: ls.get('lad', null), push: ls.get('push', false), pushP: {comeback:true, ...ls.get('pushP', {goals:true, slips:true, favs:true})}, tab: ls.get('tab', 'games'), day: null, flt: 'all', q: '', onlyCp: ls.get('onlyCp', false), favs: ls.get('favs', []), slip: ls.get('slip', []), slips: ls.get('slips', []), stake: ls.get('stake', 2)};
 const PK = {'1':'Άσσος','Χ':'Ισοπαλία','2':'Διπλό','1Χ':'1Χ','Χ2':'Χ2','12':'12','Over 1.5':'Over 1.5','Over 2.5':'Over 2.5','Under 2.5':'Under 2.5','GG':'Γκολ-Γκολ','NG':'Όχι γκολ'};
 const MIN_ODD = 1.30;
 
@@ -377,8 +378,9 @@ function favAllHtml(){
       return `<div class="fxl">${x.up.length ? x.up.slice(0, 4).map(fm).join('') : '<div>Κανένας αγώνας ακόμη.</div>'}</div>`
         + (t ? tableHtml(t, [x.f, x.nm]) : '<div class="lg" style="margin:4px 2px 10px">Δεν βρέθηκε βαθμολογία για αυτή την ομάδα.</div>')
         + (more.length ? `<details style="margin:0 2px 10px"><summary class="lg" style="cursor:pointer">Όλο το πρόγραμμα (+${more.length} αγώνες)</summary><div class="fxl">${more.map(fm).join('')}</div></details>` : '')})() : ''}`};
-  return `<div class="note">Όλες οι ομάδες που ακολουθείς, ανά πρωτάθλημα, με τον επόμενο αγώνα τους. Πάτα ▼ για πρόγραμμα και βαθμολογία · πάτα τον αγώνα για την ανάλυσή του · ✕ για να μην την ακολουθείς.</div>`
-    + order.map(lg => `<h2 style="margin:14px 2px 6px">${esc(lg)} <small style="font-weight:600;color:var(--mut)">(${G[lg].length})</small></h2><div class="list">${G[lg].map(row).join('')}</div>`).join('')
+  return `<div class="note">Πάτα ▼ σε πρωτάθλημα για τις ομάδες του · ▼ σε ομάδα για πρόγραμμα και βαθμολογία · πάτα τον αγώνα για την ανάλυσή του · ✕ για να μην την ακολουθείς.</div>`
+    + `<div class="list" style="margin-top:8px">` + order.map(lg => {const op = (S.lgg || []).includes(lg) || G[lg].some(x => S.fxOpen === nrm(x.f));
+        return `<div class="frow lgg" data-lgg="${esc(lg)}"><div><div class="tm">${esc(lg)}</div><div class="lg">${G[lg].length} ${G[lg].length === 1 ? 'ομάδα' : 'ομάδες'} · ${esc(G[lg].map(x => x.nm).join(', '))}</div></div><span class="chev">${op ? '▲' : '▼'}</span></div>${op ? `<div class="lggin">${G[lg].map(row).join('')}</div>` : ''}`}).join('') + `</div>`
     + `<h2 style="margin:18px 2px 6px">➕ Βρες ομάδες σε άλλα πρωταθλήματα</h2><div class="tools"><input type="search" id="lgq" placeholder="Πρωτάθλημα ή ομάδα (π.χ. Ισπανία, Λιγκ 1, Βόλος)" value="${esc(S.lgq || '')}"></div><div id="lgList">${lgBrowseList()}</div>`}
 function postFavs(){let dev = ls.get('dev', ''); if (!dev){dev = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); ls.set('dev', dev)}
   ls.set('favPost', ymd(0)); fetch('in/favs', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({dev, favs: S.favs})}).catch(() => {})}
@@ -717,7 +719,8 @@ function render(){
 }
 function toast(t){const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => e.style.display = 'none', 1600)}
 document.addEventListener('click', e => {
-  const b = e.target.closest('button,[data-open],[data-close],[data-fxo],[data-ladpick],[data-lgo],[data-fxnone]'); if (!b) return;
+  const b = e.target.closest('button,[data-open],[data-close],[data-fxo],[data-ladpick],[data-lgo],[data-fxnone],[data-lgg]'); if (!b) return;
+  if (b.dataset.lgg !== undefined){const g = b.dataset.lgg, L = S.lgg || []; S.lgg = L.includes(g) ? L.filter(x => x !== g) : [...L, g]; if (!S.lgg.includes(g)) S.fxOpen = null; ls.set('lgg', S.lgg); return renderGames()}
   if (b.dataset.fxnone){e.stopPropagation(); return toast('Η ανάλυση βγαίνει όταν ο αγώνας μπει στο πρόγραμμα των επόμενων ημερών')}
   if (b.dataset.favt){const n = b.dataset.favt; S.favs = fav(n) ? S.favs.filter(x => nrm(x) !== nrm(n)) : [...S.favs, n]; ls.set('favs', S.favs); pushSync(); postFavs(); toast(fav(n) ? '⭐ Την ακολουθείς: ' + n : 'Δεν την ακολουθείς πια: ' + n); const y = scrollY; renderGames(); scrollTo(0, y); return}
   if (b.dataset.lgo !== undefined){S.lgOpen = S.lgOpen === b.dataset.lgo ? null : b.dataset.lgo; const L = $('lgList'); if (L) L.innerHTML = lgBrowseList(); return}
