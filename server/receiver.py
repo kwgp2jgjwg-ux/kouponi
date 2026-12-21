@@ -289,6 +289,8 @@ NEWS_RULES = """
 - Αγνόησε ό,τι δεν είσαι σίγουρος ότι αφορά ΑΥΤΟΝ τον αγώνα και αυτή την εβδομάδα. Αν δεν βρεις κάτι επιβεβαιωμένο, άφησε το «news» κενό.
 - Αν μια είδηση δεν συμφωνεί με τις απουσίες που σου δίνω, κράτα αυτό που είναι πιο πρόσφατο και επιβεβαιωμένο.
 - Σε αγώνα κυπέλλου ή μπαράζ, γράψε πρώτα στο «news» τη φάση και τη μορφή, όπως αναφέρεται ρητά: ένας αγώνας ή δύο (και το σκορ του 1ου), και τι γίνεται σε ισοπαλία (παράταση, πέναλτι, ή απλώς βαθμός αν είναι όμιλος)."""
+FMT_PROP = {'type': 'string', 'description': 'ΜΟΝΟ σε αγώνα κυπέλλου: φάση και μορφή όπως τις βρήκες εσύ'}
+FMTOK_PROP = {'type': 'boolean', 'description': 'ΜΟΝΟ σε αγώνα κυπέλλου: συμφωνεί η δική σου αναζήτηση με ό,τι σου δόθηκε;'}
 NEWS_PROP = {'type': 'string', 'description': 'επιβεβαιωμένα νέα που αφορούν τον αγώνα (1-2 σύντομες προτάσεις), ή κενό'}
 CRITERIA = """
 Κριτήρια: κρίνε ΠΑΝΤΑ με τα ίδια 7 κριτήρια, με αυτή τη σειρά, και βαθμολόγησε το καθένα στο «crit» για το σημείο που διαλέγεις (+1 το στηρίζει, 0 ουδέτερο ή χωρίς στοιχεία, -1 είναι εναντίον):
@@ -323,15 +325,20 @@ AI_TOOL = {'name': 'prognosi', 'description': 'Η πρόβλεψη για τον
            'input_schema': {'type': 'object', 'required': ['k', 'pc', 'why'], 'properties': {
                'k': {'type': 'string', 'enum': AI_KEYS + ['καμία'], 'description': 'το σημείο, ή «καμία» αν δεν παίζεται'},
                'pc': {'type': 'integer', 'minimum': 0, 'maximum': 100, 'description': 'πιθανότητα 0-100 να βγει το σημείο'},
-               'why': {'type': 'string', 'description': '2-3 σύντομες προτάσεις στα ελληνικά'}, 'news': NEWS_PROP, 'crit': CRIT_PROP}}}
+               'why': {'type': 'string', 'description': '2-3 σύντομες προτάσεις στα ελληνικά'}, 'news': NEWS_PROP, 'crit': CRIT_PROP,
+               'fmtok': {'type': 'boolean', 'description': 'ΜΟΝΟ σε αγώνα κυπέλλου: true αν η δική σου αναζήτηση επιβεβαιώνει τη φάση/μορφή που σου δόθηκε, false αν βρήκες κάτι διαφορετικό'},
+               'fmt': {'type': 'string', 'description': 'ΜΟΝΟ σε αγώνα κυπέλλου: η φάση και η μορφή όπως τις βρήκες εσύ (μία πρόταση)'}}}}
 
 def ai_dossier(d, c):
     D = (json.load(open(f'/var/lib/smartbet/dos_{d}.json', encoding='utf-8')) or {}).get(c)
     if not D: return None, None
     D = {**D, '_d': d}
     L = [f"Αγώνας: {D['h']} (γηπεδούχος) – {D['a']} (φιλοξενούμενη), {D['league']}, ώρα {D['t']}."]
-    ci = cup_text(cupinfo_get(d, c))
-    if ci or D.get('fmt'): L.append(f"Φάση και μορφή (επιβεβαιωμένα): {ci or D['fmt']} Λάβε τα υπόψη στο κριτήριο Πλαίσιο (π.χ. σε ρεβάνς το σκορ του 1ου αγώνα, σε όμιλο τι χρειάζεται κάθε ομάδα).")
+    if D.get('cup'):
+        ci = cup_text(cupinfo_get(d, c))
+        L.append("Αγώνας κυπέλλου. " + (f"Το σύστημα βρήκε για φάση και μορφή: «{ci or D.get('fmt')}». " if ci or D.get('fmt') else "Η φάση και η μορφή δεν έχουν βρεθεί ακόμη. ")
+                 + "ΥΠΟΧΡΕΩΤΙΚΑ ψάξε ο ίδιος, ανεξάρτητα, τη φάση και τη μορφή της ΤΡΕΧΟΥΣΑΣ σεζόν (ένας αγώνας/διπλοί/όμιλος/τελικός, τι γίνεται σε ισοπαλία, σκορ 1ου αγώνα αν είναι ρεβάνς). "
+                 "Γράψε στο «fmt» τι βρήκες και στο «fmtok» αν συμφωνεί με το παραπάνω. Χρησιμοποίησε στο κριτήριο Πλαίσιο αυτό που επιβεβαιώνεις εσύ.")
     if D.get('basis'): L.append(f"Προσοχή: οι ομάδες παίζουν σε διαφορετικά πρωταθλήματα ({D['basis'][0]} / {D['basis'][1]})."
                                 + (f" Μεγαλύτερη κατηγορία: {D['tier']} ({D.get('tgap', 1)} κατηγορία/ες πάνω). Στο κριτήριο Δυναμική μετράει πρώτα η διαφορά κατηγορίας." if D.get('tier') else ''))
     L.append(f"{D['h']} σεζόν: {D['hs']} · εντός: {D['hh']}")
@@ -394,7 +401,11 @@ def ai_pick(b):
         if c in (ALL.get(d) or {}):
             old = ALL[d][c]
             # γνώμη από παλιότερη έκδοση (χωρίς τα κριτήρια/κατηγορία/μορφή): ξανακρίνεται μία φορά με τα πλήρη στοιχεία
-            if old.get('v', 0) >= AIV: return 200, {'ok': True, 'ai': old}
+            cupold = False
+            if 'fmt' not in old:
+                try: cupold = bool((ai_dossier(d, c)[0] or {}).get('cup'))   # αγώνας κυπέλλου χωρίς δικό του έλεγχο μορφής από το AI
+                except Exception: cupold = False
+            if old.get('v', 0) >= AIV and not cupold: return 200, {'ok': True, 'ai': old}
             if b.get('peek'): return 200, {'ok': True, 'ai': None, 'redo': 1}
         if b.get('peek'): return 200, {'ok': True, 'ai': None}
         try:   # αν το AI έχει ήδη κρίνει τον αγώνα στις «ομάδες μου», δίνει την ίδια γνώμη (όχι δεύτερη, διαφορετική)
@@ -419,7 +430,7 @@ def ai_pick(b):
         if cnt.get('d') != today: cnt = {'d': today, 'n': 0}
         if cnt['n'] >= 60: return 429, {'err': 'Έφτασε το όριο των 60 ερωτήσεων για σήμερα.'}
         cnt['n'] += 1; json.dump(cnt, open(cp, 'w', encoding='utf-8'))
-        j, err = claude_call(AI_PROMPT, txt, AI_TOOL, 1500, search=3)
+        j, err = claude_call(AI_PROMPT, txt, AI_TOOL, 1800, search=5 if D.get('cup') else 3)
         if err: return 502, {'err': err}
         if j.get('k') is None and 'k' in j: j['k'] = 'καμία'
         if 'k' not in j: return 502, {'err': 'Η απάντηση δεν διαβάστηκε. Δοκίμασε ξανά.'}
@@ -428,6 +439,10 @@ def ai_pick(b):
         except Exception: pc = None
         e = {'k': k, 'pc': pc if k else None, 'why': str(j.get('why') or '')[:600], 'news': str(j.get('news') or '')[:400], 'crit': crit_clean(j.get('crit')) if k else None, 'h': D['h'], 'a': D['a'], 't': D['t'], 'l': D.get('league', ''),
              'tier': D.get('tier'), 'v': AIV, 'at': now.strftime('%Y-%m-%dT%H:%M')}
+        if D.get('cup'):
+            e['fmt'] = str(j.get('fmt') or '')[:300]
+            if j.get('fmtok') is False:   # το AI βρήκε άλλη μορφή: η καταχώριση του συστήματος ξαναελέγχεται από την αρχή
+                e['fmtwarn'] = 1; cupinfo_recheck(d, c)
         ALL.setdefault(d, {})[c] = e
         keep = (now.date() - timedelta(days=60)).isoformat()
         ALL = {k2: v for k2, v in ALL.items() if k2 >= keep}
@@ -511,7 +526,7 @@ CHECK_TOOL = {'name': 'elegxos', 'description': 'Κρίση για κάθε επ
                       'c': {'type': 'integer', 'description': 'ο κωδικός του αγώνα'},
                       'keep': {'type': 'boolean', 'description': 'θα την κρατούσες στη σκάλα;'},
                       'pc': {'type': 'integer', 'minimum': 0, 'maximum': 100},
-                      'why': {'type': 'string', 'description': '1-2 σύντομες προτάσεις'}, 'news': NEWS_PROP, 'crit': CRIT_PROP}}},
+                      'why': {'type': 'string', 'description': '1-2 σύντομες προτάσεις'}, 'news': NEWS_PROP, 'crit': CRIT_PROP, 'fmt': FMT_PROP, 'fmtok': FMTOK_PROP}}},
                   'overall': {'type': 'string', 'description': '1-2 προτάσεις για όλο το δελτίο'}}}}
 
 def ai_check(b):
@@ -537,7 +552,12 @@ def ai_check(b):
     if err: return 502, {'err': err}
     out = {'legs': [], 'overall': str(j.get('overall') or '')[:500], 'at': ath_now().strftime('%Y-%m-%dT%H:%M')}
     for x in j.get('legs') or []:
-        try: out['legs'].append({'c': int(x.get('c')), 'keep': bool(x.get('keep')), 'pc': max(0, min(100, int(x.get('pc') or 0))), 'why': str(x.get('why') or '')[:300], 'news': str(x.get('news') or '')[:400], 'crit': crit_clean(x.get('crit'))})
+        try: out['legs'].append({'c': int(x.get('c')), 'keep': bool(x.get('keep')), 'pc': max(0, min(100, int(x.get('pc') or 0))), 'why': str(x.get('why') or '')[:300], 'news': str(x.get('news') or '')[:400], 'crit': crit_clean(x.get('crit')), 'fmt': str(x.get('fmt') or '')[:300], 'fmtwarn': 1 if x.get('fmtok') is False else 0})
+        except Exception: pass
+        try:
+            if x.get('fmtok') is False:
+                for d0, c0, _ in legs:
+                    if str(c0) == str(x.get('c')): cupinfo_recheck(d0, c0)
         except Exception: pass
     CA[key] = out
     CA = dict(list(CA.items())[-300:])
@@ -557,7 +577,7 @@ FAV_PROMPT = """Είσαι αναλυτής ποδοσφαίρου και βοη
 FAV_TOOL = {'name': 'epiloges', 'description': 'Τι παίζεται από τους αγώνες.',
             'input_schema': {'type': 'object', 'required': ['play', 'trap', 'slip'], 'properties': {
                 'play': {'type': 'array', 'items': {'type': 'object', 'required': ['c', 'k', 'pc', 'why'], 'properties': {
-                    'c': {'type': 'integer'}, 'k': {'type': 'string', 'enum': AI_KEYS}, 'pc': {'type': 'integer', 'minimum': 0, 'maximum': 100}, 'why': {'type': 'string'}, 'news': NEWS_PROP, 'crit': CRIT_PROP}}},
+                    'c': {'type': 'integer'}, 'k': {'type': 'string', 'enum': AI_KEYS}, 'pc': {'type': 'integer', 'minimum': 0, 'maximum': 100}, 'why': {'type': 'string'}, 'news': NEWS_PROP, 'crit': CRIT_PROP, 'fmt': FMT_PROP, 'fmtok': FMTOK_PROP}}},
                 'trap': {'type': 'array', 'items': {'type': 'object', 'required': ['c', 'why'], 'properties': {'c': {'type': 'integer'}, 'why': {'type': 'string'}, 'news': NEWS_PROP}}},
                 'slip': {'type': 'object', 'required': ['cs', 'note'], 'properties': {'cs': {'type': 'array', 'items': {'type': 'integer'}}, 'note': {'type': 'string'}}}}}}
 
@@ -605,6 +625,8 @@ def ai_fav(b):
                 try: e['pc'] = max(0, min(100, int(x.get('pc') or 0)))
                 except Exception: e['pc'] = 0
                 e['k'] = x['k']; e['crit'] = crit_clean(x.get('crit')); e['v'] = AIV
+            if x.get('fmtok') is False: e['fmtwarn'] = 1; cupinfo_recheck(d, c)
+            if x.get('fmt'): e['fmt'] = str(x['fmt'])[:300]
             return e
         play = [e for e in (row(x, True) for x in (j.get('play') or [])[:6]) if e]
         for e in play:   # ίδια γνώμη με πριν για τον ίδιο αγώνα (δεν αλλάζει γνώμη από ερώτηση σε ερώτηση)
@@ -839,6 +861,19 @@ def cup_text(e):
 def cupinfo_get(d, c):
     try: return ((json.load(open(CUPINFO, encoding='utf-8')) or {}).get(d) or {}).get(str(c))
     except Exception: return None
+CUP_ALT = """
+Δεύτερος, ανεξάρτητος έλεγχος: ξεκίνα από τον επίσημο κανονισμό της ομοσπονδίας ή της διοργάνωσης για τη φετινή σεζόν και το επίσημο πρόγραμμα, όχι από άρθρα για προηγούμενες χρονιές."""
+def agree(a, b):
+    if not a or not b or not a.get('confirmed') or not b.get('confirmed'): return False
+    return a.get('fmt') == b.get('fmt') and a.get('draw') == b.get('draw') and (a.get('leg') or 0) == (b.get('leg') or 0)
+def cupinfo_recheck(d, c):
+    """Διαγράφει την καταχώριση ώστε η επόμενη σάρωση να την ξαναψάξει (με διπλό έλεγχο)."""
+    try:
+        CI = json.load(open(CUPINFO, encoding='utf-8')) or {}
+        if str(c) in (CI.get(d) or {}):
+            del CI[d][str(c)]
+            json.dump(CI, open(CUPINFO + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(CUPINFO + '.tmp', CUPINFO)
+    except Exception as ex: print('recheck', ex)
 def cup_scan():
     """Για κάθε διοργάνωση κυπέλλου σήμερα/αύριο: μία αναζήτηση για όλους τους αγώνες της (αποθηκεύεται, δεν ξαναγίνεται)."""
     try: CI = json.load(open(CUPINFO, encoding='utf-8')) or {}
@@ -854,23 +889,29 @@ def cup_scan():
         day = CI.setdefault(d, {})
         groups = {}
         for c, D in DOS.items():
-            if not D.get('cup') or str(c) in day: continue
+            if not D.get('cup') or (day.get(str(c)) or {}).get('dv'): continue   # dv: ελέγχθηκε με διπλή αναζήτηση
             if now.replace(tzinfo=None) >= datetime.strptime(f"{d} {D['t']}", '%Y-%m-%d %H:%M'): continue
             groups.setdefault(D['league'], []).append((str(c), D))
         for lg, ms in groups.items():
-            if cnt['n'] >= 40 or done >= 4: break
+            if cnt['n'] >= 80 or done >= 4: break
             txt = f"Διοργάνωση: {lg}. Ημερομηνία: {d}.\n" + '\n'.join(f"Κωδικός {c}: {D['h']} – {D['a']}, ώρα Ελλάδας {D['t']}" + (f" (στοιχεία: {D['fmt']})" if D.get('fmt') else '') for c, D in ms)
-            j, err = claude_call(CUP_PROMPT, txt, CUP_TOOL, 2000, search=5)
-            cnt['n'] += 1; done += 1; json.dump(cnt, open(st, 'w', encoding='utf-8'))
-            if err or not j: print('cupinfo', lg, err); continue
-            got = {str(x.get('c')): x for x in j.get('matches') or [] if isinstance(x, dict)}
+            runs = []
+            for k in range(3):
+                if k == 2 and all(agree(runs[0].get(c), runs[1].get(c)) for c, _ in ms): break   # οι δύο ανεξάρτητες αναζητήσεις συμφωνούν
+                j, err = claude_call(CUP_PROMPT + (CUP_ALT if k == 1 else ''), txt, CUP_TOOL, 2000, search=5)
+                cnt['n'] += 1; json.dump(cnt, open(st, 'w', encoding='utf-8'))
+                if err or not j: print('cupinfo', lg, err); break
+                runs.append({str(x.get('c')): x for x in j.get('matches') or [] if isinstance(x, dict)})
+            done += 1
+            if len(runs) < 2: continue
             for c, D in ms:
-                x = got.get(c) or {}
+                vs = [r.get(c) for r in runs if r.get(c) and r[c].get('confirmed')]
+                x = next((a for a in vs if sum(agree(a, b) for b in vs) >= 2), None) or {}   # κρατάμε μόνο ό,τι βρήκαν τουλάχιστον δύο αναζητήσεις
                 day[c] = {'phase': str(x.get('phase') or '')[:80], 'fmt': x.get('fmt') if x.get('fmt') in FMT_T or x.get('fmt') == 'two_legs' else 'unknown',
                           'leg': x.get('leg') if x.get('leg') in (1, 2) else None, 'leg1': str(x.get('leg1') or '')[:60],
                           'draw': x.get('draw') if x.get('draw') in DRAW_T else 'unknown', 'groups': str(x.get('groups') or '')[:240],
                           'confirmed': bool(x.get('confirmed')) and bool(x), 'at': now.strftime('%Y-%m-%dT%H:%M')}
-                day[c]['txt'] = cup_text(day[c])
+                day[c]['txt'] = cup_text(day[c]); day[c]['dv'] = 1
             lim = (now.date() - timedelta(days=7)).isoformat()
             CI = {k: v for k, v in CI.items() if k >= lim}
             json.dump(CI, open(CUPINFO + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(CUPINFO + '.tmp', CUPINFO)
