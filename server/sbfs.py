@@ -288,7 +288,7 @@ def analyse(m, fd, now_ts, mk=None, g=None):
         def drow(r): return f"{time.strftime('%d/%m/%y', time.gmtime(r['ts']))} {'εντός' if r['v'] == 'H' else 'εκτός'} με {r['opp']} {r['gf']}-{r['ga']} ({r['comp']})"
         off = lambda rows: [r for r in rows if r['ts'] < now_ts and 'friendly' not in (r['comp'] or '').lower()][:10]
         R3 = lambda x: f"Ν{x[0]}-Ι{x[1]}-Η{x[2]}, γκολ {x[3]}-{x[4]}"
-        res['_ai'] = {'h': m['h'], 'a': m['a'], 't': m['t'], 'league': f'{cc}: {comp}', 'basis': basis,
+        res['_ai'] = {'h': m['h'], 'a': m['a'], 't': m['t'], 'l': m.get('l', ''), 'league': f'{cc}: {comp}', 'basis': basis,
                       'hs': R3(rec3(sH)), 'as': R3(rec3(sA)), 'hh': R3(rec3(shH)), 'aa': R3(rec3(saA)),
                       'hl': [drow(r) for r in off(TH)], 'al': [drow(r) for r in off(TA)],
                       'h2h': [f"{x['d']} {x['h']} – {x['a']} {x['s']} ({x['c']})" for x in res['h2hl']],

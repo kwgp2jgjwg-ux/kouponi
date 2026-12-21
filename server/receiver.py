@@ -277,10 +277,15 @@ AI_PROMPT = """Είσαι αναλυτής ποδοσφαίρου. Σου δίν
 Κανόνες:
 - Αν μια ομάδα είναι καθαρό φαβορί, διάλεξε τη νίκη της (1 ή 2), όχι διπλή ευκαιρία «για σιγουριά».
 - Μη διαλέγεις κάτι σχεδόν σίγουρο και άχρηστο (π.χ. Over 1.5 σε αγώνα με πολλά γκολ) όταν ένα πιο συγκεκριμένο σημείο είναι πιθανό.
-- Αν τα στοιχεία δεν δείχνουν τίποτα καθαρό, απάντησε "k": null (δεν παίζεται).
+- Αν τα στοιχεία δεν δείχνουν τίποτα καθαρό, βάλε σημείο «καμία» (δεν παίζεται).
 - Η "pc" είναι η πιθανότητα (0-100) που δίνεις εσύ στο σημείο σου να βγει.
 - Το "why" είναι 2-3 σύντομες προτάσεις στα ελληνικά με τα πιο σημαντικά στοιχεία. Μην αναφέρεις πηγές, αποδόσεις ή ότι είσαι AI.
-Απάντησε ΜΟΝΟ με JSON: {"k": "σημείο ή null", "pc": αριθμός, "why": "κείμενο"}"""
+Δώσε την απάντηση με το εργαλείο «prognosi»."""
+AI_TOOL = {'name': 'prognosi', 'description': 'Η πρόβλεψη για τον αγώνα.',
+           'input_schema': {'type': 'object', 'required': ['k', 'pc', 'why'], 'properties': {
+               'k': {'type': 'string', 'enum': AI_KEYS + ['καμία'], 'description': 'το σημείο, ή «καμία» αν δεν παίζεται'},
+               'pc': {'type': 'integer', 'minimum': 0, 'maximum': 100, 'description': 'πιθανότητα 0-100 να βγει το σημείο'},
+               'why': {'type': 'string', 'description': '2-3 σύντομες προτάσεις στα ελληνικά'}}}}
 
 def ai_dossier(d, c):
     D = (json.load(open(f'/var/lib/smartbet/dos_{d}.json', encoding='utf-8')) or {}).get(c)
@@ -292,9 +297,21 @@ def ai_dossier(d, c):
     L.append(f"Τελευταίοι αγώνες {D['h']}:"); L += ['  ' + x for x in D['hl']]
     L.append(f"Τελευταίοι αγώνες {D['a']}:"); L += ['  ' + x for x in D['al']]
     L.append('Μεταξύ τους (πιο πρόσφατο πρώτο):' + ('' if D['h2h'] else ' κανένας αγώνας')); L += ['  ' + x for x in D['h2h']]
+    try:   # βαθμολογία (συνολική, εντός για τον γηπεδούχο, εκτός για τον φιλοξενούμενο)
+        XS = ((json.load(open('/var/www/smartbet/data/agextra.json', encoding='utf-8')) or {}).get('st') or {}).get(D.get('l') or '')
+        if XS and XS.get('total'):
+            T = XS['total']; row = lambda rows, nm: next((r for r in rows or [] if r[1] == nm), None)
+            def fmt(r, what): return f"{r[0]}η θέση, {r[3]} βαθμοί σε {r[2]} αγώνες, Ν{r[4]}-Ι{r[5]}-Η{r[6]}, γκολ {r[7]}-{r[8]}" + (f" ({what})" if what else '')
+            L.append(f"Βαθμολογία ({len(T)} ομάδες, πρώτος με {T[0][3]} β., τελευταίος με {T[-1][3]} β.):")
+            for nm, tab, what in ((D['h'], 'home', 'εντός'), (D['a'], 'away', 'εκτός')):
+                r = row(T, nm)
+                if r: L.append(f"  {nm}: {fmt(r, '')}")
+                r2 = row(XS.get(tab), nm)
+                if r2: L.append(f"  {nm} μόνο {what}: {fmt(r2, '')}")
+    except Exception: pass
     for side, nm in (('home', D['h']), ('away', D['a'])):
         o, q = D['out'].get(side) or [], D['doubt'].get(side) or []
-        if o or q: L.append(f"Απουσίες {nm}: " + ' · '.join(x for x in (('εκτός: ' + ', '.join(o)) if o else '', ('αμφίβολοι: ' + ', '.join(q)) if q else '') if x))
+        if o or q: L.append(f"Απουσίες {nm}: " + ' · '.join(x for x in (('δεν παίζουν: ' + ', '.join(o)) if o else '', ('αμφίβολοι: ' + ', '.join(q)) if q else '') if x))
     return D, '\n'.join(L)
 
 def ai_pick(b):
@@ -320,7 +337,8 @@ def ai_pick(b):
         if cnt['n'] >= 60: return 429, {'err': 'Έφτασε το όριο των 60 ερωτήσεων για σήμερα.'}
         cnt['n'] += 1; json.dump(cnt, open(cp, 'w', encoding='utf-8'))
         import urllib.request, urllib.error
-        payload = {'model': 'claude-sonnet-5-5', 'max_tokens': 700, 'system': AI_PROMPT, 'messages': [{'role': 'user', 'content': txt}]}
+        payload = {'model': 'claude-sonnet-5-5', 'max_tokens': 800, 'system': AI_PROMPT, 'messages': [{'role': 'user', 'content': txt}],
+                   'tools': [AI_TOOL], 'tool_choice': {'type': 'tool', 'name': 'prognosi'}}
         req = urllib.request.Request('https://api.anthropic.com/v1/messages', method='POST', data=json.dumps(payload).encode(),
                                      headers={'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'})
         try: r = json.loads(urllib.request.urlopen(req, timeout=90).read().decode())
@@ -330,11 +348,11 @@ def ai_pick(b):
             if 'credit' in msg.lower(): return 502, {'err': 'Τελείωσαν οι μονάδες στον λογαριασμό της Anthropic.'}
             return 502, {'err': f'Η Anthropic απάντησε με σφάλμα ({e.code}). Δοκίμασε ξανά.'}
         except Exception: return 502, {'err': 'Δεν απάντησε η Anthropic. Δοκίμασε ξανά σε λίγο.'}
-        out = ''.join(x.get('text', '') for x in r.get('content') or [] if x.get('type') == 'text')
-        m = re.search(r'\{.*\}', out, re.S)
-        try: j = json.loads(m.group(0)) if m else None
-        except Exception: j = None
-        if not j: return 502, {'err': 'Η απάντηση δεν διαβάστηκε. Δοκίμασε ξανά.'}
+        j = next((x.get('input') for x in r.get('content') or [] if x.get('type') == 'tool_use'), None)
+        if not isinstance(j, dict):
+            try: open('/var/lib/smartbet/ai_last_error.json', 'w', encoding='utf-8').write(json.dumps(r, ensure_ascii=False)[:20000])
+            except Exception: pass
+            return 502, {'err': 'Η απάντηση δεν διαβάστηκε. Δοκίμασε ξανά.'}
         k = j.get('k'); k = k if k in AI_KEYS else None
         try: pc = max(0, min(100, int(round(float(j.get('pc') or 0)))))
         except Exception: pc = None
