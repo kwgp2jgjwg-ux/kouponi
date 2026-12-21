@@ -427,9 +427,9 @@ function ladCands(onlyFav, skip){const out = [];
     const a = (D.sb[d] || {})[m.c], P = probs(a), O = odds(d, m); if (!P) continue;
     for (const [side, w, k] of [['h', '1', '1Χ'], ['a', '2', 'Χ2']]){const tm = side === 'h' ? m.h : m.a;
       if (onlyFav && !fav(tm)) continue;
-      const o = O[k]; if (!o || o < 1.03 || o > 1.25) continue;
-      if (P[w] < .55 || P[k] < .82) continue;   // μεγάλο φαβορί κατά το μοντέλο μας (όχι κατά τις αποδόσεις)
-      out.push({d, m, k, o, p: P[k], tm})}}
+      const o = O[k];
+      if (o && o >= 1.03 && o <= 1.25){ if (P[w] >= .55 && P[k] >= .82) out.push({d, m, k, o, p: P[k], tm}) }   // μεγάλο φαβορί κατά το μοντέλο μας
+      else if (!o && O[w] && O[w] >= 1.05 && O[w] <= 1.30 && P[w] >= .72) out.push({d, m, k: w, o: O[w], p: P[w], tm})}}   // χωρίς διπλή ευκαιρία στο κουπόνι: η νίκη του σούπερ φαβορί
   return out.sort((x, y) => y.p - x.p)}
 function ladBuild(C, minO){let best = null; const T = C.slice(0, 14);
   const take = g => {const o = g.reduce((x, c) => x * c.o, 1), p = g.reduce((x, c) => x * c.p, 1); if (o >= minO && (!best || p > best.p)) best = {g, o, p}};
@@ -444,7 +444,7 @@ function ladTick(){const L = S.lad; if (!L || L.done) return; const st = L.steps
   if (st.res){ls.set('lad', L); if (L.done) ladArchive()}}
 function ladArchive(){const H = ls.get('ladH', []); H.unshift({start: S.lad.start, target: S.lad.target, bank: S.lad.bank, done: S.lad.done, steps: S.lad.steps.length, at: S.lad.at, end: Date.now()}); ls.set('ladH', H.slice(0, 50))}
 function renderLad(){ladTick(); const L = S.lad, H = [];
-  H.push(`<div class="note">Παίζεις όλο το ποσό σε δελτία με απόδοση τουλάχιστον 1.25, από διπλές ευκαιρίες (1Χ ή Χ2) μεγάλων φαβορί, μέχρι να φτάσεις τον στόχο. Αν χαθεί ένα δελτίο, η σκάλα τελειώνει.</div>`);
+  H.push(`<div class="note">Παίζεις όλο το ποσό σε δελτία με απόδοση τουλάχιστον 1.25, από διπλές ευκαιρίες (1Χ ή Χ2) μεγάλων φαβορί, ή τη νίκη του φαβορί όταν το κουπόνι δεν έχει διπλή ευκαιρία, μέχρι να φτάσεις τον στόχο. Αν χαθεί ένα δελτίο, η σκάλα τελειώνει.</div>`);
   if (!L || L.done){
     if (L && L.done) H.push(`<div class="sec" style="margin:0 0 10px"><div class="big"><div class="c ${L.done === 'won' ? '' : 'lo'}">${L.done === 'won' ? '🏆' : L.done === 'stop' ? '✋' : '✖'}</div><div><b>${L.done === 'won' ? 'Στόχος πιάστηκε: ' + f2(L.bank) + ' €' : L.done === 'stop' ? 'Σταμάτησες με ' + f2(L.bank) + ' €' : 'Η σκάλα χάθηκε'}</b><span>από ${f2(L.start)} € σε ${L.steps.length} ${L.steps.length === 1 ? 'βήμα' : 'βήματα'}</span></div></div></div>`);
     H.push(`<h2>Νέα σκάλα</h2><div class="sec" style="margin:0"><div class="kv"><span>Ξεκινάω με</span><span><input class="num" id="ladS" type="number" min="1" step="1" value="${ls.get('ladS', 100)}"> €</span></div>
@@ -471,9 +471,9 @@ function renderLad(){ladTick(); const L = S.lad, H = [];
     }
     H.push(`<div style="margin-top:10px"><button class="btn g" id="ladX">Ακύρωση σκάλας</button></div>`);
   }
-  const HS = ls.get('ladH', []);
-  if (HS.length){const w = HS.filter(x => x.done === 'won').length;
-    H.push(`<h2>Προηγούμενες σκάλες: ${w} από ${HS.length} έφτασαν τον στόχο</h2><div class="list">${HS.map(x => `<div class="row"><div class="cd"><small>${new Date(x.at).toLocaleDateString('el-GR', {day:'2-digit', month:'2-digit'})}</small></div><div><div class="tm">${f2(x.start)} € → ${f2(x.target)} €</div><div class="lg">${x.steps} ${x.steps === 1 ? 'βήμα' : 'βήματα'}</div></div><div class="pk">${x.done === 'won' ? `<b class="won">${f2(x.bank)} € ✔</b>` : x.done === 'stop' ? `<b>${f2(x.bank)} € ✋</b>` : x.done === 'cancel' ? '<span>ακυρώθηκε</span>' : '<b class="lost">0 € ✖</b>'}</div></div>`).join('')}</div>`)}
+  const HS = ls.get('ladH', []).filter(x => x.steps);
+  if (HS.length){const w = HS.filter(x => x.done === 'won').length, n = HS.filter(x => x.done !== 'cancel').length;
+    H.push(`<h2>Προηγούμενες σκάλες: ${w} από ${n} έφτασαν τον στόχο</h2><div class="list">${HS.map(x => `<div class="row"><div class="cd"><small>${new Date(x.at).toLocaleDateString('el-GR', {day:'2-digit', month:'2-digit'})}</small></div><div><div class="tm">${f2(x.start)} € → ${f2(x.target)} €</div><div class="lg">${x.steps} ${x.steps === 1 ? 'βήμα' : 'βήματα'}</div></div><div class="pk">${x.done === 'won' ? `<b class="won">${f2(x.bank)} € ✔</b>` : x.done === 'stop' ? `<b>${f2(x.bank)} € ✋</b>` : x.done === 'cancel' ? '<span>ακυρώθηκε</span>' : '<b class="lost">0 € ✖</b>'}</div></div>`).join('')}</div>`)}
   $('main').innerHTML = H.join('')}
 function ladAct(id){const L = S.lad;
   if (id === 'ladGo'){const st = +$('ladS').value, tg = +$('ladT').value, mo = +$('ladM').value || 1.25, fv = $('ladF').checked;
@@ -485,7 +485,7 @@ function ladAct(id){const L = S.lad;
     L.steps.push({sel, stake: L.bank, o: Math.round(B.o * 100) / 100, p: B.p, at: Date.now()});
     S.slips.unshift({name: `🪜 Σκάλα · βήμα ${L.steps.length}`, at: Date.now(), stake: L.bank, sel}); ls.set('slips', S.slips); ls.set('lad', L); pushSync(); toast('Μπήκε και στα δελτία σου για παρακολούθηση'); return renderLad()}
   if (id === 'ladStop'){L.done = 'stop'; ls.set('lad', L); ladArchive(); return renderLad()}
-  if (id === 'ladX'){if (!confirm('Ακύρωση της σκάλας;')) return; L.done = 'cancel'; ladArchive(); S.lad = null; ls.set('lad', null); return renderLad()}}
+  if (id === 'ladX'){if (!confirm('Ακύρωση της σκάλας;')) return; L.done = 'cancel'; if (L.steps.length) ladArchive(); S.lad = null; ls.set('lad', null); return renderLad()}}
 
 /* ===== Γνώμη AI (με κουμπί, ανά αγώνα· η απάντηση μένει για όλους) ===== */
 function aiMatchBox(d, m, a, l, O){
