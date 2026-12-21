@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 OUT = os.environ.get('SB_OUT', '/var/www/smartbet/live.json')
 UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
-ROW = re.compile(r'<span(?: class="(live)")?>([^<]*)</span>([^<]*)<a href="/match/([A-Za-z0-9]+)/" class="(sched|live|fin)">([^<]*)</a>')
+ROW = re.compile(r'<span(?: class="(live)")?>([^<]*)</span>([^<]*)<a href="/match/([A-Za-z0-9]+)/[^"]*"(?: class="(sched|live|fin)")?>([^<]*)</a>')
 COMP = re.compile(r'<h4>([^<]*)')
 
 def athens_now():
@@ -35,7 +35,7 @@ def parse(page):
     for _, kind, m in tokens:
         if kind == 'c':
             comp = html.unescape(m.group(1)).strip(); continue
-        live_cls, span, teams, mid, cls, score = m.groups()
+        live_cls, span, teams, mid, cls, score = m.groups(); cls = cls or 'sched'
         teams = html.unescape(teams).strip()
         if ' - ' not in teams: continue
         h, a = teams.split(' - ', 1)
