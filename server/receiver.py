@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """SmartBet – δέκτης κουπονιού Agones. Τα στοιχεία τα στέλνει ο Chrome του χρήστη (από την ίδια τη σελίδα agones.gr).
 Δέχεται μόνο με σωστό κλειδί (ελέγχεται το sha256 του) και μόνο κουπόνι που περνά τους ελέγχους. Γράφει /var/www/smartbet/data/agones.json."""
-import hashlib, json, os, re, sys, time
+import hashlib, json, os, re, sys, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
@@ -268,6 +268,85 @@ def scan_slip(b):
                                       'total_odds': num(out.get('total_odds')), 'potential': num(out.get('potential')),
                                       'system': (str(out.get('system'))[:20] if out.get('system') else None), 'sel': sel}}
 
+AI_OUT = '/var/www/smartbet/data/ai.json'
+AI_KEYS = ['1', 'Χ', '2', '1Χ', 'Χ2', 'Over 1.5', 'Under 1.5', 'Over 2.5', 'Under 2.5', 'Over 3.5', 'Under 3.5', 'GG', 'NG']
+AI_LOCK = threading.Lock()
+AI_PROMPT = """Είσαι αναλυτής ποδοσφαίρου. Σου δίνω τα στοιχεία ενός αγώνα: φόρμα των ομάδων με σκορ, ρεκόρ σεζόν (Ν=νίκες, Ι=ισοπαλίες, Η=ήττες), εντός/εκτός, προϊστορία μεταξύ τους και απουσίες.
+Δεν σου δίνω αποδόσεις: κρίνε μόνο από το ποδόσφαιρο.
+Βγάλε τη δική σου πρόβλεψη για ΕΝΑ σημείο από αυτά: 1, Χ, 2, 1Χ, Χ2, Over 1.5, Under 1.5, Over 2.5, Under 2.5, Over 3.5, Under 3.5, GG, NG.
+Κανόνες:
+- Αν μια ομάδα είναι καθαρό φαβορί, διάλεξε τη νίκη της (1 ή 2), όχι διπλή ευκαιρία «για σιγουριά».
+- Μη διαλέγεις κάτι σχεδόν σίγουρο και άχρηστο (π.χ. Over 1.5 σε αγώνα με πολλά γκολ) όταν ένα πιο συγκεκριμένο σημείο είναι πιθανό.
+- Αν τα στοιχεία δεν δείχνουν τίποτα καθαρό, απάντησε "k": null (δεν παίζεται).
+- Η "pc" είναι η πιθανότητα (0-100) που δίνεις εσύ στο σημείο σου να βγει.
+- Το "why" είναι 2-3 σύντομες προτάσεις στα ελληνικά με τα πιο σημαντικά στοιχεία. Μην αναφέρεις πηγές, αποδόσεις ή ότι είσαι AI.
+Απάντησε ΜΟΝΟ με JSON: {"k": "σημείο ή null", "pc": αριθμός, "why": "κείμενο"}"""
+
+def ai_dossier(d, c):
+    D = (json.load(open(f'/var/lib/smartbet/dos_{d}.json', encoding='utf-8')) or {}).get(c)
+    if not D: return None, None
+    L = [f"Αγώνας: {D['h']} (γηπεδούχος) – {D['a']} (φιλοξενούμενη), {D['league']}, ώρα {D['t']}."]
+    if D.get('basis'): L.append(f"Προσοχή: οι ομάδες παίζουν σε διαφορετικά πρωταθλήματα ({D['basis'][0]} / {D['basis'][1]}).")
+    L.append(f"{D['h']} σεζόν: {D['hs']} · εντός: {D['hh']}")
+    L.append(f"{D['a']} σεζόν: {D['as']} · εκτός: {D['aa']}")
+    L.append(f"Τελευταίοι αγώνες {D['h']}:"); L += ['  ' + x for x in D['hl']]
+    L.append(f"Τελευταίοι αγώνες {D['a']}:"); L += ['  ' + x for x in D['al']]
+    L.append('Μεταξύ τους (πιο πρόσφατο πρώτο):' + ('' if D['h2h'] else ' κανένας αγώνας')); L += ['  ' + x for x in D['h2h']]
+    for side, nm in (('home', D['h']), ('away', D['a'])):
+        o, q = D['out'].get(side) or [], D['doubt'].get(side) or []
+        if o or q: L.append(f"Απουσίες {nm}: " + ' · '.join(x for x in (('εκτός: ' + ', '.join(o)) if o else '', ('αμφίβολοι: ' + ', '.join(q)) if q else '') if x))
+    return D, '\n'.join(L)
+
+def ai_pick(b):
+    d, c = str(b.get('d', '')), str(b.get('c', ''))
+    if not re.fullmatch(r'\d{4}-\d\d-\d\d', d) or not c.isdigit(): return 400, {'err': 'άκυρος αγώνας'}
+    with AI_LOCK:
+        try: ALL = json.load(open(AI_OUT, encoding='utf-8'))
+        except Exception: ALL = {}
+        if c in (ALL.get(d) or {}): return 200, {'ok': True, 'ai': ALL[d][c]}
+        if b.get('peek'): return 200, {'ok': True, 'ai': None}
+        key = aikey()
+        if not key: return 400, {'err': 'Δεν έχει μπει το κλειδί της Anthropic.'}
+        try: D, txt = ai_dossier(d, c)
+        except Exception: D, txt = None, None
+        if not D: return 400, {'err': 'Δεν υπάρχουν ακόμη αρκετά στοιχεία για αυτόν τον αγώνα.'}
+        now = ath_now()
+        if now.replace(tzinfo=None) >= datetime.strptime(f"{d} {D['t']}", '%Y-%m-%d %H:%M'):
+            return 400, {'err': 'Ο αγώνας έχει ήδη αρχίσει.'}
+        cp = '/var/lib/smartbet/ai_count.json'; today = now.date().isoformat()
+        try: cnt = json.load(open(cp, encoding='utf-8'))
+        except Exception: cnt = {}
+        if cnt.get('d') != today: cnt = {'d': today, 'n': 0}
+        if cnt['n'] >= 60: return 429, {'err': 'Έφτασε το όριο των 60 ερωτήσεων για σήμερα.'}
+        cnt['n'] += 1; json.dump(cnt, open(cp, 'w', encoding='utf-8'))
+        import urllib.request, urllib.error
+        payload = {'model': 'claude-sonnet-5-5', 'max_tokens': 700, 'system': AI_PROMPT, 'messages': [{'role': 'user', 'content': txt}]}
+        req = urllib.request.Request('https://api.anthropic.com/v1/messages', method='POST', data=json.dumps(payload).encode(),
+                                     headers={'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'})
+        try: r = json.loads(urllib.request.urlopen(req, timeout=90).read().decode())
+        except urllib.error.HTTPError as e:
+            try: msg = json.loads(e.read().decode()).get('error', {}).get('message', '')
+            except Exception: msg = ''
+            if 'credit' in msg.lower(): return 502, {'err': 'Τελείωσαν οι μονάδες στον λογαριασμό της Anthropic.'}
+            return 502, {'err': f'Η Anthropic απάντησε με σφάλμα ({e.code}). Δοκίμασε ξανά.'}
+        except Exception: return 502, {'err': 'Δεν απάντησε η Anthropic. Δοκίμασε ξανά σε λίγο.'}
+        out = ''.join(x.get('text', '') for x in r.get('content') or [] if x.get('type') == 'text')
+        m = re.search(r'\{.*\}', out, re.S)
+        try: j = json.loads(m.group(0)) if m else None
+        except Exception: j = None
+        if not j: return 502, {'err': 'Η απάντηση δεν διαβάστηκε. Δοκίμασε ξανά.'}
+        k = j.get('k'); k = k if k in AI_KEYS else None
+        try: pc = max(0, min(100, int(round(float(j.get('pc') or 0)))))
+        except Exception: pc = None
+        u = r.get('usage') or {}
+        e = {'k': k, 'pc': pc if k else None, 'why': str(j.get('why') or '')[:600], 'h': D['h'], 'a': D['a'], 't': D['t'],
+             'at': now.strftime('%Y-%m-%dT%H:%M'), 'tok': [u.get('input_tokens'), u.get('output_tokens')]}
+        ALL.setdefault(d, {})[c] = e
+        keep = (now.date() - timedelta(days=60)).isoformat()
+        ALL = {k2: v for k2, v in ALL.items() if k2 >= keep}
+        json.dump(ALL, open(AI_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(AI_OUT + '.tmp', AI_OUT)
+        return 200, {'ok': True, 'ai': e}
+
 def save_favs(b):
     dev = str(b.get('dev', ''))
     if not re.fullmatch(r'[a-z0-9]{8,32}', dev): raise ValueError('άκυρη συσκευή')
@@ -303,6 +382,9 @@ class H(BaseHTTPRequestHandler):
             if self.path.startswith('/in/scan'):  # φωτογραφία δελτίου → επιλογές (διαβάζει η Anthropic με το κλειδί του server)
                 if n > 3_000_000: return self._send(413, {'err': 'Η φωτογραφία είναι πολύ μεγάλη.'})
                 code, msg = scan_slip(body)
+                return self._send(code, msg)
+            if self.path.startswith('/in/ai'):  # «Γνώμη AI» για έναν αγώνα (με κουμπί)
+                code, msg = ai_pick(body)
                 return self._send(code, msg)
             if self.path.startswith('/in/favs'):  # οι ομάδες που ακολουθεί ένα κινητό, για να βρίσκει ο server το πρόγραμμά τους
                 if n > 40_000: return self._send(413, {'err': 'μέγεθος'})
@@ -344,4 +426,5 @@ class H(BaseHTTPRequestHandler):
         except Exception as e:
             self._send(400, {'err': str(e)[:200]})
 
-ThreadingHTTPServer(('127.0.0.1', 8091), H).serve_forever()
+if __name__ == '__main__':
+    ThreadingHTTPServer(('127.0.0.1', 8091), H).serve_forever()

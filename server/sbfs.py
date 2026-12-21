@@ -283,6 +283,18 @@ def analyse(m, fd, now_ts, mk=None, g=None):
                 'doubt': {s: [p['n'] for p in (ab.get('doubt') or {}).get(s, [])] for s in ('home', 'away')},
                 'season': [len(sH), len(sA)], 'mid': fd.get('mid'), 'at': fd.get('at')})
     if basis: res['basis'] = basis
+    # φάκελος για τη «Γνώμη AI» (μόνο στον server, δεν δημοσιεύεται): ωμά στοιχεία, χωρίς αποδόσεις και χωρίς το μοντέλο μας
+    try:
+        def drow(r): return f"{time.strftime('%d/%m/%y', time.gmtime(r['ts']))} {'εντός' if r['v'] == 'H' else 'εκτός'} με {r['opp']} {r['gf']}-{r['ga']} ({r['comp']})"
+        off = lambda rows: [r for r in rows if r['ts'] < now_ts and 'friendly' not in (r['comp'] or '').lower()][:10]
+        R3 = lambda x: f"Ν{x[0]}-Ι{x[1]}-Η{x[2]}, γκολ {x[3]}-{x[4]}"
+        res['_ai'] = {'h': m['h'], 'a': m['a'], 't': m['t'], 'league': f'{cc}: {comp}', 'basis': basis,
+                      'hs': R3(rec3(sH)), 'as': R3(rec3(sA)), 'hh': R3(rec3(shH)), 'aa': R3(rec3(saA)),
+                      'hl': [drow(r) for r in off(TH)], 'al': [drow(r) for r in off(TA)],
+                      'h2h': [f"{x['d']} {x['h']} – {x['a']} {x['s']} ({x['c']})" for x in res['h2hl']],
+                      'out': res['out'], 'doubt': res['doubt']}
+    except Exception as e:
+        print('dossier', m.get('c'), e)
     # πρώτος αγώνας ζευγαριού (μπαράζ/κύπελλο με δύο αγώνες): μεταξύ τους αγώνας τις τελευταίες 21 μέρες
     l1 = [x for x in hs if now_ts - x['ts'] < 21 * DAY]
     if l1:
@@ -354,6 +366,19 @@ def archive(d, c, R, M, now):
         if e: day[k] = e
         elif k in day and now < ko: del day[k]
     keep = (now + timedelta(hours=2) - timedelta(days=60)).date().isoformat()
+    try:   # τελικά σκορ για τη «Γνώμη AI» (ο Απολογισμός του AI)
+        AI = (load(f'{WWW}/data/ai.json', {}) or {}).get(d) or {}
+        if AI:
+            AR = load(f'{WWW}/data/ai_res.json', {}) or {}; ad = AR.setdefault(d, {})
+            for m in c.get('matches') or []:
+                k = str(m['c'])
+                if k not in AI or k in ad: continue
+                a = R.get(k) or {}
+                r = live.get(M.get(f"{d}|{m['c']}")) or agl.get(a.get('agu') or '')
+                if r and r.get('st') == 'fin' and r.get('hg') is not None: ad[k] = [r['hg'], r['ag']]
+            AR = {k: v for k, v in AR.items() if k >= keep and v}
+            json.dump(AR, open(f'{WWW}/data/ai_res.json.tmp', 'w', encoding='utf-8'), separators=(',', ':')); os.replace(f'{WWW}/data/ai_res.json.tmp', f'{WWW}/data/ai_res.json')
+    except Exception as e: print('ai_res', e)
     A = {k: v for k, v in A.items() if k >= keep and v}
     json.dump(A, open(ARCH + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(ARCH + '.tmp', ARCH)
 
@@ -390,6 +415,11 @@ def run(now=None):
             else:
                 R[str(m['c'])] = {'verdict': 'pending', 'why': 'δεν υπάρχει στο Flashscore' if not mid else ('άρχισε πριν μαζευτούν στοιχεία' if ko <= now.timestamp() else 'τα στοιχεία Flashscore μαζεύονται τώρα')}
             if g and g.get('u'): R[str(m['c'])]['agu'] = g['u']   # για ζωντανό σκορ από το Agones
+        DOS = {k: v.pop('_ai') for k, v in R.items() if isinstance(v, dict) and '_ai' in v}
+        try:
+            json.dump(DOS, open(f'/var/lib/smartbet/dos_{d}.json.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+            os.replace(f'/var/lib/smartbet/dos_{d}.json.tmp', f'/var/lib/smartbet/dos_{d}.json')
+        except Exception as e: print('dos', e)
         archive(d, c, R, M, now)
         doc = {'date': d, 'updated': ath.strftime('%Y-%m-%dT%H:%M'), 'm': R}
         p = f'{WWW}/data/sb_{d}.json'
