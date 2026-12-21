@@ -173,7 +173,7 @@ def loop():
             except Exception as e:
                 save(f'{OUT}/sb_status.json', {'error': str(e)[:300]})
             try:  # το υπόλοιπο πρόγραμμα των ομάδων που ακολουθούν οι χρήστες
-                import fixtures; save(f'{OUT}/fx_status.json', {'at': ath_now().strftime('%Y-%m-%dT%H:%M'), **fixtures.step(150)})
+                import fixtures; save(f'{OUT}/fx_status.json', {'at': ath_now().strftime('%Y-%m-%dT%H:%M'), **fixtures.step(300)})
             except Exception as e:
                 save(f'{OUT}/fx_status.json', {'error': str(e)[:300]})
             total = sum(len(c.get('matches') or []) for c in coupons.values())
