@@ -90,7 +90,7 @@ def from_coupon(n):
 
 # ---------- πρόγραμμα ----------
 JS_FX = r"""() => {
- const out = []; let comp = '';
+ const out = [], seen = new Set(); let comp = '';
  const root = document.querySelector('main') || document.body;
  for (const a of root.querySelectorAll('a[href*="?mid="], a[href^="/football/"]')) {
   const h = a.getAttribute('href') || '';
@@ -98,8 +98,9 @@ JS_FX = r"""() => {
    const row = a.parentElement, mid = (h.match(/mid=([A-Za-z0-9]+)/) || [])[1] || '';
    const txt = row.innerText.split('\n').map(s => s.trim()).filter(Boolean);
    const dt = txt.find(s => /^\d\d\.\d\d\.(\d{4})?( \d\d:\d\d)?$/.test(s)) || '';
-   let nm = [...row.querySelectorAll('[class*="articipant"]')].map(e => e.innerText.trim()).filter(Boolean);
-   if (nm.length < 2) nm = txt.filter(s => s !== dt && !/^[\d\s:.-]+$/.test(s));
+   if (!mid || seen.has(mid)) continue; seen.add(mid);
+   let nm = [...new Set([...row.querySelectorAll('[class*="articipant"]')].map(e => e.innerText.trim()).filter(s => s && !s.includes('\n')))];
+   if (nm.length < 2) nm = [...new Set(txt.filter(s => s !== dt && !/^[\d\s:.-]+$/.test(s)))];
    out.push({mid, dt, h: nm[0] || '', a: nm[1] || '', c: comp});
   } else if (/^\/football\/[^/]+\/[^/]+\/$/.test(h)) comp = a.textContent.trim();
  }
