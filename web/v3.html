@@ -591,10 +591,10 @@ function ladAct(id){const L = S.lad;
 function aiMatchBox(d, m, a, l, O){
   const e = ((D.ai || {})[d] || {})[m.c], busy = S.aiBusy === d + '|' + m.c;
   if (e){const o = e.k ? O[e.k] : null, sc = aiScore(d, m), ok = sc && e.k ? settle(e.k, sc[0], sc[1]) : null;
-    return `<div class="sec"><h4>🤖 Γνώμη AI</h4>${e.k ? `<div class="big"><div class="c ${pclass((e.pc || 0) / 100)}">${e.pc}%</div><div><b>${esc(PK[e.k] || e.k)}</b><span>${o ? 'απόδοση ΟΠΑΠ ' + f2(o) : 'χωρίς απόδοση ΟΠΑΠ'}${o && o < 1.30 ? ' · κάτω από 1.30, δεν προτείνεται' : ''}${ok === null ? '' : ok ? ' · ✔ βγήκε' : ' · ✖ δεν βγήκε'}</span></div></div>` : `<div class="why" style="margin-top:0"><b>Δεν παίζεται</b></div>`}<div class="why">${esc(e.why)}</div>${e.news ? `<div class="why">📰 <b>Νέα:</b> ${esc(e.news)}</div>` : ''}</div>`}
+    return `<div class="sec"><h4>🤖 Γνώμη AI</h4>${e.k ? `<div class="big"><div class="c ${pclass((e.pc || 0) / 100)}">${e.pc}%</div><div><b>${esc(PK[e.k] || e.k)}</b><span>${o ? 'απόδοση ΟΠΑΠ ' + f2(o) : 'χωρίς απόδοση ΟΠΑΠ'}${o && o < 1.30 ? ' · κάτω από 1.30, δεν προτείνεται' : ''}${ok === null ? '' : ok ? ' · ✔ βγήκε' : ' · ✖ δεν βγήκε'}</span></div></div>` : `<div class="why" style="margin-top:0"><b>Δεν παίζεται</b></div>`}<div class="why">${esc(e.why)}</div>${critHtml(e.crit)}${e.news ? `<div class="why">📰 <b>Νέα:</b> ${esc(e.news)}</div>` : ''}</div>`}
   if (!a || a.lh == null && !a.xs || isX(m) && !a) return '';
   if (l && l.st !== 'sched' || started(d, m)) return '';
-  return `<div class="sec"><h4>🤖 Γνώμη AI</h4>${S.aiErr && S.aiErr.id === d + '|' + m.c ? `<div class="why" style="margin-top:0">⚠️ ${esc(S.aiErr.t)}</div>` : ''}${busy ? '<div class="why" style="margin-top:0">⏳ Το AI ψάχνει τα νέα και αναλύει τον αγώνα… (20–40 δευτερόλεπτα)</div>' : `<div class="why" style="margin-top:0">Μια δεύτερη, ανεξάρτητη γνώμη από το AI: τα στοιχεία του αγώνα και τα επιβεβαιωμένα νέα των ομάδων (τραυματίες, ενδεκάδες, δηλώσεις), χωρίς αποδόσεις.</div><button class="btn" data-aiask="${d}|${m.c}" style="margin-top:8px">Ρώτα το AI</button>`}</div>`}
+  return `<div class="sec"><h4>🤖 Γνώμη AI</h4>${S.aiErr && S.aiErr.id === d + '|' + m.c ? `<div class="why" style="margin-top:0">⚠️ ${esc(S.aiErr.t)}</div>` : ''}${busy ? '<div class="why" style="margin-top:0">⏳ Το AI ψάχνει τα νέα και αναλύει τον αγώνα… (20–40 δευτερόλεπτα)</div>' : `<div class="why" style="margin-top:0">Μια δεύτερη, ανεξάρτητη γνώμη από το AI με 7 σταθερά κριτήρια (δυναμική, φόρμα, έδρα, προϊστορία, απουσίες, πλαίσιο, γκολ) και τα επιβεβαιωμένα νέα των ομάδων, χωρίς αποδόσεις.</div><button class="btn" data-aiask="${d}|${m.c}" style="margin-top:8px">Ρώτα το AI</button>`}</div>`}
 function aiScore(d, m){const r = ((D.air || {})[d] || {})[m.c]; if (r) return r; const l = live(d, m); return l && l.st === 'fin' ? [l.hg, l.ag] : null}
 async function aiAsk(id){const [d, c] = id.split('|'); S.aiBusy = id; S.aiErr = null; if (S.open) openMatch(S.open.d, S.open.c, true);
   try{const r = await fetch('in/ai', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({d, c})}); const j = await r.json();
@@ -630,11 +630,14 @@ async function favAiAsk(d){S.favAiBusy = d; S.favAiErr = null; renderGames();
   catch(e){S.favAiErr = {d, t: 'Δεν υπάρχει σύνδεση. Δοκίμασε ξανά.'}}
   S.favAiBusy = null; if (S.tab === 'games') renderGames()}
 function favAiMap(){const o = {}; for (const [d, F] of Object.entries(D.aifav || {})) for (const e of F.play || []) (o[d] = o[d] || {})[e.c] = e; return o}
+const CRITN = {dyn:'Δυναμική', forma:'Φόρμα', edra:'Έδρα', h2h:'Προϊστορία', apous:'Απουσίες', plaisio:'Πλαίσιο', gkol:'Γκολ'};
+const critHtml = c => c ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">${Object.entries(CRITN).map(([k, n]) => {const v = c[k] || 0; return `<span style="font-size:11.5px;border-radius:8px;padding:2px 7px;background:${v > 0 ? '#dcf3e4' : v < 0 ? '#fde2e2' : 'var(--line)'};color:${v > 0 ? '#166534' : v < 0 ? '#991b1b' : 'var(--mut)'}">${v > 0 ? '✓' : v < 0 ? '✗' : '–'} ${n}</span>`}).join('')}</div>` : '';
 function aiLearnBox(){const L = D.ailes;
   if (!L || !L.lessons || !L.lessons.length) return `<div class="sec" style="margin:0 0 8px"><h4>📚 Τι μαθαίνει το AI</h4><div class="why" style="margin-top:0">Κάθε φορά που κρίνονται οι γνώμες του, το AI ξαναδιαβάζει τι βγήκε και τι όχι και γράφει «μαθήματα» που λαμβάνει υπόψη στις επόμενες. Τα πρώτα γράφονται όταν κριθούν 10 γνώμες.</div></div>`;
   const B = (L.stats && L.stats.buckets || []).filter(x => x.n >= 3);
   return `<div class="sec" style="margin:0 0 8px"><h4>📚 Τι μαθαίνει το AI</h4><div class="lg">Από ${L.n} κριμένες γνώμες (${L.ok} σωστές) · ενημέρωση ${esc(L.at.slice(8, 10) + '/' + L.at.slice(5, 7) + ' ' + L.at.slice(11))}</div>`
     + (B.length ? `<table class="st" style="margin-top:6px"><tr><th>Λέει</th><th>Βγαίνει</th><th>Αγώνες</th></tr>${B.map(x => `<tr><td>${x.said}%</td><td><b>${Math.round(100 * x.ok / x.n)}%</b></td><td>${x.ok}/${x.n}</td></tr>`).join('')}</table>` : '')
+    + ((L.stats && L.stats.crit || []).length ? `<div class="lg" style="margin-top:6px;white-space:normal">Κριτήρια: ${L.stats.crit.map(x => `${esc(x.name)} ${x.v} ${Math.round(100 * x.ok / x.n)}% (${x.ok}/${x.n})`).join(' · ')}</div>` : '')
     + `<ul style="margin:8px 0 0 18px;padding:0">${L.lessons.map(x => `<li style="margin:3px 0">${esc(x)}</li>`).join('')}</ul></div>`}
 function renderResAI(SRC){
   SRC = SRC || D.ai || {}; const ds = Object.keys(SRC).sort().reverse(), H = []; let W = 0, N = 0, P = 0;

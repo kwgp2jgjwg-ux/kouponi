@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """SmartBet – δέκτης κουπονιού Agones. Τα στοιχεία τα στέλνει ο Chrome του χρήστη (από την ίδια τη σελίδα agones.gr).
 Δέχεται μόνο με σωστό κλειδί (ελέγχεται το sha256 του) και μόνο κουπόνι που περνά τους ελέγχους. Γράφει /var/www/smartbet/data/agones.json."""
-import hashlib, json, os, re, sys, threading, time
+import hashlib, json, os, re, sys, threading, time, unicodedata
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
@@ -289,6 +289,25 @@ NEWS_RULES = """
 - Αγνόησε ό,τι δεν είσαι σίγουρος ότι αφορά ΑΥΤΟΝ τον αγώνα και αυτή την εβδομάδα. Αν δεν βρεις κάτι επιβεβαιωμένο, άφησε το «news» κενό.
 - Αν μια είδηση δεν συμφωνεί με τις απουσίες που σου δίνω, κράτα αυτό που είναι πιο πρόσφατο και επιβεβαιωμένο."""
 NEWS_PROP = {'type': 'string', 'description': 'επιβεβαιωμένα νέα που αφορούν τον αγώνα (1-2 σύντομες προτάσεις), ή κενό'}
+CRITERIA = """
+Κριτήρια: κρίνε ΠΑΝΤΑ με τα ίδια 7 κριτήρια, με αυτή τη σειρά, και βαθμολόγησε το καθένα στο «crit» για το σημείο που διαλέγεις (+1 το στηρίζει, 0 ουδέτερο ή χωρίς στοιχεία, -1 είναι εναντίον):
+1. «dyn» Δυναμική: θέση και βαθμοί ανά αγώνα στη βαθμολογία, διαφορά τερμάτων, επίπεδο πρωταθλήματος.
+2. «forma» Φόρμα: τελευταίοι 5-10 αγώνες (βάρος στους πιο πρόσφατους), βαθμοί ανά αγώνα, γκολ υπέρ/κατά.
+3. «edra» Έδρα: ρεκόρ του γηπεδούχου εντός και του φιλοξενούμενου εκτός.
+4. «h2h» Προϊστορία: τα πιο πρόσφατα παιχνίδια μεταξύ τους (λιγότερο βάρος σε παλιά).
+5. «apous» Απουσίες: ποιοι βασικοί λείπουν (σκόρερ, τερματοφύλακας, άμυνα) και πόσο σημαντικοί είναι.
+6. «plaisio» Πλαίσιο: τι διοργάνωση (κύπελλο, φιλικό, ομάδες νέων/Β' με αλλαγές), κίνητρο (τίτλος, υποβιβασμός, τίποτα), ξεκούραση (μέρες από τον προηγούμενο αγώνα, επόμενος σημαντικός αγώνας).
+7. «gkol» Γκολ: μέσος όρος γκολ υπέρ/κατά, % Over 2.5 και GG στους πρόσφατους αγώνες και των δύο.
+Κανόνες επιλογής:
+- Δώσε σημείο μόνο όταν τουλάχιστον 4 κριτήρια είναι +1 και ΚΑΝΕΝΑ από «apous» και «plaisio» δεν είναι -1. Αλλιώς «καμία».
+- Για σημεία αποτελέσματος (1, Χ, 2, 1Χ, Χ2) κρίνουν κυρίως τα 1-6· για σημεία γκολ (Over/Under, GG/NG) κρίνουν κυρίως τα 2, 3, 4, 6, 7.
+- Το «pc» να αντιστοιχεί στη δύναμη των κριτηρίων: όσα περισσότερα +1 και όσο πιο καθαρά, τόσο υψηλότερο· μην ξεπερνάς το 85 χωρίς πολύ ισχυρούς λόγους.
+- Τα «Υπολογισμένοι δείκτες» είναι μετρημένοι από τα σκορ: εμπιστέψου τους."""
+CRIT_KEYS = ['dyn', 'forma', 'edra', 'h2h', 'apous', 'plaisio', 'gkol']
+CRIT_PROP = {'type': 'object', 'description': 'βαθμός κάθε κριτηρίου για το σημείο: 1, 0 ή -1', 'properties': {k: {'type': 'integer', 'minimum': -1, 'maximum': 1} for k in CRIT_KEYS}}
+def crit_clean(x):
+    try: return {k: max(-1, min(1, int((x or {}).get(k, 0) or 0))) for k in CRIT_KEYS}
+    except Exception: return None
 AI_PROMPT = """Είσαι αναλυτής ποδοσφαίρου. Σου δίνω τα στοιχεία ενός αγώνα: φόρμα των ομάδων με σκορ, ρεκόρ σεζόν (Ν=νίκες, Ι=ισοπαλίες, Η=ήττες), εντός/εκτός, προϊστορία μεταξύ τους και απουσίες.
 Δεν σου δίνω αποδόσεις: κρίνε μόνο από το ποδόσφαιρο.
 Βγάλε τη δική σου πρόβλεψη για ΕΝΑ σημείο από αυτά: 1, Χ, 2, 1Χ, Χ2, Over 1.5, Under 1.5, Over 2.5, Under 2.5, Over 3.5, Under 3.5, GG, NG.
@@ -298,16 +317,17 @@ AI_PROMPT = """Είσαι αναλυτής ποδοσφαίρου. Σου δίν
 - Αν τα στοιχεία δεν δείχνουν τίποτα καθαρό, βάλε σημείο «καμία» (δεν παίζεται).
 - Η "pc" είναι η πιθανότητα (0-100) που δίνεις εσύ στο σημείο σου να βγει.
 - Το "why" είναι 2-3 σύντομες προτάσεις στα ελληνικά με τα πιο σημαντικά στοιχεία. Μην αναφέρεις πηγές, αποδόσεις ή ότι είσαι AI.
-Δώσε την απάντηση ΠΑΝΤΑ καλώντας το εργαλείο «prognosi» (χωρίς άλλο κείμενο)."""
+Δώσε την απάντηση ΠΑΝΤΑ καλώντας το εργαλείο «prognosi» (χωρίς άλλο κείμενο).""" + CRITERIA
 AI_TOOL = {'name': 'prognosi', 'description': 'Η πρόβλεψη για τον αγώνα.',
            'input_schema': {'type': 'object', 'required': ['k', 'pc', 'why'], 'properties': {
                'k': {'type': 'string', 'enum': AI_KEYS + ['καμία'], 'description': 'το σημείο, ή «καμία» αν δεν παίζεται'},
                'pc': {'type': 'integer', 'minimum': 0, 'maximum': 100, 'description': 'πιθανότητα 0-100 να βγει το σημείο'},
-               'why': {'type': 'string', 'description': '2-3 σύντομες προτάσεις στα ελληνικά'}, 'news': NEWS_PROP}}}
+               'why': {'type': 'string', 'description': '2-3 σύντομες προτάσεις στα ελληνικά'}, 'news': NEWS_PROP, 'crit': CRIT_PROP}}}
 
 def ai_dossier(d, c):
     D = (json.load(open(f'/var/lib/smartbet/dos_{d}.json', encoding='utf-8')) or {}).get(c)
     if not D: return None, None
+    D = {**D, '_d': d}
     L = [f"Αγώνας: {D['h']} (γηπεδούχος) – {D['a']} (φιλοξενούμενη), {D['league']}, ώρα {D['t']}."]
     if D.get('basis'): L.append(f"Προσοχή: οι ομάδες παίζουν σε διαφορετικά πρωταθλήματα ({D['basis'][0]} / {D['basis'][1]}).")
     L.append(f"{D['h']} σεζόν: {D['hs']} · εντός: {D['hh']}")
@@ -330,7 +350,34 @@ def ai_dossier(d, c):
     for side, nm in (('home', D['h']), ('away', D['a'])):
         o, q = D['out'].get(side) or [], D['doubt'].get(side) or []
         if o or q: L.append(f"Απουσίες {nm}: " + ' · '.join(x for x in (('δεν παίζουν: ' + ', '.join(o)) if o else '', ('αμφίβολοι: ' + ', '.join(q)) if q else '') if x))
+    try: L += derived_lines(D)
+    except Exception as e: print('derived', e)
     return D, '\n'.join(L)
+
+ROW_RE = re.compile(r'^(\d\d)/(\d\d)/(\d\d) (εντός|εκτός) με (.+) (\d+)-(\d+) \((.*)\)$')
+def derived_lines(D):
+    """Δείκτες μετρημένοι από τα σκορ των πρόσφατων αγώνων (όχι εκτιμήσεις)."""
+    out = ['Υπολογισμένοι δείκτες (από τους πρόσφατους αγώνες, πιο πρόσφατος πρώτος):']
+    try: FX = (json.load(open('/var/www/smartbet/data/fx.json', encoding='utf-8')) or {}).get('teams') or {}
+    except Exception: FX = {}
+    def nrm(x): return re.sub(r'[^a-z0-9α-ω]+', ' ', ''.join(c for c in unicodedata.normalize('NFD', str(x or '')) if not unicodedata.combining(c)).lower().replace('ς', 'σ')).strip()
+    day = datetime.strptime(D['_d'], '%Y-%m-%d') if D.get('_d') else None
+    for nm, rows in ((D['h'], D.get('hl') or []), (D['a'], D.get('al') or [])):
+        R = [m.groups() for m in (ROW_RE.match(x) for x in rows) if m][:10]
+        if not R: continue
+        gf = [int(r[5]) for r in R]; ga = [int(r[6]) for r in R]; n = len(R)
+        pts = sum(3 if a > b else 1 if a == b else 0 for a, b in zip(gf, ga))
+        f5 = ''.join('Ν' if a > b else 'Ι' if a == b else 'Η' for a, b in list(zip(gf, ga))[:5])
+        txt = (f"  {nm} ({n} αγ.): φόρμα 5 {f5}, {pts / n:.2f} β./αγ., γκολ {sum(gf) / n:.1f}-{sum(ga) / n:.1f}, Over 2.5 {round(100 * sum(a + b > 2 for a, b in zip(gf, ga)) / n)}%, "
+               f"GG {round(100 * sum(a > 0 and b > 0 for a, b in zip(gf, ga)) / n)}%, χωρίς παθητικό {sum(b == 0 for b in ga)}, χωρίς γκολ {sum(a == 0 for a in gf)}")
+        if day:
+            last = datetime.strptime(f'{R[0][0]}/{R[0][1]}/20{R[0][2]}', '%d/%m/%Y')
+            if last < day: txt += f", ξεκούραση {(day - last).days} μέρες"
+            nx = [m for m in (FX.get(nrm(nm)) or {}).get('fx') or [] if m.get('d') and m['d'] > D['_d']]
+            if nx: txt += f", επόμενος αγώνας {nx[0]['d'][8:10]}/{nx[0]['d'][5:7]} ({nx[0].get('c', '')})"
+        if re.search(r'(^| )(u\d\d|υ\d\d|β|b|ii|νεων)( |$)', nrm(nm)): txt += ', ομάδα νέων/Β\''
+        out.append(txt)
+    return out if len(out) > 1 else []
 
 def ai_pick(b):
     d, c = str(b.get('d', '')), str(b.get('c', ''))
@@ -344,7 +391,7 @@ def ai_pick(b):
             F = next((e for e in ((json.load(open(FAV_OUT, encoding='utf-8')) or {}).get(d) or {}).get('play') or [] if str(e['c']) == c), None)
         except Exception: F = None
         if F:
-            e = {'k': F['k'], 'pc': F['pc'], 'why': F['why'], 'news': F.get('news', ''), 'h': F['h'], 'a': F['a'], 't': F['t'], 'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'src': 'fav'}
+            e = {'k': F['k'], 'pc': F['pc'], 'why': F['why'], 'news': F.get('news', ''), 'crit': F.get('crit'), 'h': F['h'], 'a': F['a'], 't': F['t'], 'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'src': 'fav'}
             ALL.setdefault(d, {})[c] = e
             json.dump(ALL, open(AI_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(AI_OUT + '.tmp', AI_OUT)
             return 200, {'ok': True, 'ai': e}
@@ -369,7 +416,7 @@ def ai_pick(b):
         k = j.get('k'); k = k if k in AI_KEYS else None
         try: pc = max(0, min(100, int(round(float(j.get('pc') or 0)))))
         except Exception: pc = None
-        e = {'k': k, 'pc': pc if k else None, 'why': str(j.get('why') or '')[:600], 'news': str(j.get('news') or '')[:400], 'h': D['h'], 'a': D['a'], 't': D['t'], 'l': D.get('league', ''),
+        e = {'k': k, 'pc': pc if k else None, 'why': str(j.get('why') or '')[:600], 'news': str(j.get('news') or '')[:400], 'crit': crit_clean(j.get('crit')) if k else None, 'h': D['h'], 'a': D['a'], 't': D['t'], 'l': D.get('league', ''),
              'at': now.strftime('%Y-%m-%dT%H:%M')}
         ALL.setdefault(d, {})[c] = e
         keep = (now.date() - timedelta(days=60)).isoformat()
@@ -430,14 +477,14 @@ CHECK_PROMPT = """Είσαι αναλυτής ποδοσφαίρου. Ο χρή�
 Σου δίνω τις επιλογές του δελτίου και τα στοιχεία κάθε αγώνα (φόρμα με σκορ, ρεκόρ σεζόν, εντός/εκτός, βαθμολογία, προϊστορία, απουσίες).
 Για ΚΑΘΕ επιλογή κρίνε πόσο ασφαλής είναι, με τη δική σου πιθανότητα (0-100) να βγει, και πες αν θα την κρατούσες. Επισήμανε κινδύνους (π.χ. απουσίες, κακή φόρμα, ματς χωρίς κίνητρο, ντέρμπι).
 Στο τέλος δώσε συνολική γνώμη για το δελτίο. Γράψε στα ελληνικά, σύντομα. Μην αναφέρεις πηγές ή ότι είσαι AI.
-Απάντησε καλώντας το εργαλείο «elegxos» (χωρίς άλλο κείμενο)."""
+Απάντησε καλώντας το εργαλείο «elegxos» (χωρίς άλλο κείμενο).""" + CRITERIA
 CHECK_TOOL = {'name': 'elegxos', 'description': 'Κρίση για κάθε επιλογή και για όλο το δελτίο.',
               'input_schema': {'type': 'object', 'required': ['legs', 'overall'], 'properties': {
                   'legs': {'type': 'array', 'items': {'type': 'object', 'required': ['c', 'keep', 'pc', 'why'], 'properties': {
                       'c': {'type': 'integer', 'description': 'ο κωδικός του αγώνα'},
                       'keep': {'type': 'boolean', 'description': 'θα την κρατούσες στη σκάλα;'},
                       'pc': {'type': 'integer', 'minimum': 0, 'maximum': 100},
-                      'why': {'type': 'string', 'description': '1-2 σύντομες προτάσεις'}, 'news': NEWS_PROP}}},
+                      'why': {'type': 'string', 'description': '1-2 σύντομες προτάσεις'}, 'news': NEWS_PROP, 'crit': CRIT_PROP}}},
                   'overall': {'type': 'string', 'description': '1-2 προτάσεις για όλο το δελτίο'}}}}
 
 def ai_check(b):
@@ -463,7 +510,7 @@ def ai_check(b):
     if err: return 502, {'err': err}
     out = {'legs': [], 'overall': str(j.get('overall') or '')[:500], 'at': ath_now().strftime('%Y-%m-%dT%H:%M')}
     for x in j.get('legs') or []:
-        try: out['legs'].append({'c': int(x.get('c')), 'keep': bool(x.get('keep')), 'pc': max(0, min(100, int(x.get('pc') or 0))), 'why': str(x.get('why') or '')[:300], 'news': str(x.get('news') or '')[:400]})
+        try: out['legs'].append({'c': int(x.get('c')), 'keep': bool(x.get('keep')), 'pc': max(0, min(100, int(x.get('pc') or 0))), 'why': str(x.get('why') or '')[:300], 'news': str(x.get('news') or '')[:400], 'crit': crit_clean(x.get('crit'))})
         except Exception: pass
     CA[key] = out
     CA = dict(list(CA.items())[-300:])
@@ -479,11 +526,11 @@ FAV_PROMPT = """Είσαι αναλυτής ποδοσφαίρου και βοη
 - Οι υπόλοιποι δεν χρειάζεται να αναφερθούν.
 - «slip»: 2 ή 3 από τους «play» με τη μεγαλύτερη σιγουριά για ένα μικρό δελτίο, με μία πρόταση σχολίου.
 Τα κείμενα στα ελληνικά, σύντομα (1-2 προτάσεις), χωρίς πηγές, αποδόσεις ή αναφορά ότι είσαι AI. Χρησιμοποίησε τους κωδικούς των αγώνων.
-Δώσε την απάντηση ΠΑΝΤΑ καλώντας το εργαλείο «epiloges» (χωρίς άλλο κείμενο)."""
+Δώσε την απάντηση ΠΑΝΤΑ καλώντας το εργαλείο «epiloges» (χωρίς άλλο κείμενο).""" + CRITERIA
 FAV_TOOL = {'name': 'epiloges', 'description': 'Τι παίζεται από τους αγώνες.',
             'input_schema': {'type': 'object', 'required': ['play', 'trap', 'slip'], 'properties': {
                 'play': {'type': 'array', 'items': {'type': 'object', 'required': ['c', 'k', 'pc', 'why'], 'properties': {
-                    'c': {'type': 'integer'}, 'k': {'type': 'string', 'enum': AI_KEYS}, 'pc': {'type': 'integer', 'minimum': 0, 'maximum': 100}, 'why': {'type': 'string'}, 'news': NEWS_PROP}}},
+                    'c': {'type': 'integer'}, 'k': {'type': 'string', 'enum': AI_KEYS}, 'pc': {'type': 'integer', 'minimum': 0, 'maximum': 100}, 'why': {'type': 'string'}, 'news': NEWS_PROP, 'crit': CRIT_PROP}}},
                 'trap': {'type': 'array', 'items': {'type': 'object', 'required': ['c', 'why'], 'properties': {'c': {'type': 'integer'}, 'why': {'type': 'string'}, 'news': NEWS_PROP}}},
                 'slip': {'type': 'object', 'required': ['cs', 'note'], 'properties': {'cs': {'type': 'array', 'items': {'type': 'integer'}}, 'note': {'type': 'string'}}}}}}
 
@@ -530,12 +577,12 @@ def ai_fav(b):
                 if x.get('k') not in AI_KEYS: return None
                 try: e['pc'] = max(0, min(100, int(x.get('pc') or 0)))
                 except Exception: e['pc'] = 0
-                e['k'] = x['k']
+                e['k'] = x['k']; e['crit'] = crit_clean(x.get('crit'))
             return e
         play = [e for e in (row(x, True) for x in (j.get('play') or [])[:6]) if e]
         for e in play:   # ίδια γνώμη με πριν για τον ίδιο αγώνα (δεν αλλάζει γνώμη από ερώτηση σε ερώτηση)
             pr = prior_ai(d, e['c'])
-            if pr and pr.get('k'): e.update({'k': pr['k'], 'pc': pr['pc'], 'why': pr['why'] or e['why'], 'news': pr.get('news') or e['news']})
+            if pr and pr.get('k'): e.update({'k': pr['k'], 'pc': pr['pc'], 'why': pr['why'] or e['why'], 'news': pr.get('news') or e['news'], 'crit': pr.get('crit') or e.get('crit')})
         pc_ = {e['c'] for e in play}
         trap = [e for e in (row(x, False) for x in (j.get('trap') or [])[:6]) if e and e['c'] not in pc_]
         sl = j.get('slip') or {}
@@ -666,7 +713,7 @@ def ai_graded():
         ok = settle(e['k'], sc[0], sc[1])
         if ok is None: continue
         rows.append({'d': d, 'c': c, 'h': e.get('h', ''), 'a': e.get('a', ''), 'l': e.get('l', ''), 'k': e['k'], 'pc': e.get('pc') or 0,
-                     'why': (e.get('why') or '')[:160], 'news': (e.get('news') or '')[:120], 'sc': sc, 'ok': ok})
+                     'why': (e.get('why') or '')[:160], 'news': (e.get('news') or '')[:120], 'crit': e.get('crit'), 'sc': sc, 'ok': ok})
     return rows
 
 def ai_stats(rows):
@@ -680,6 +727,12 @@ def ai_stats(rows):
     for lo, hi in ((0, 64), (65, 74), (75, 84), (85, 100)):
         R = [r for r in rows if lo <= r['pc'] <= hi]
         if R: st['buckets'].append({'b': f'{lo}-{hi}%', 'n': len(R), 'said': round(sum(r['pc'] for r in R) / len(R)), 'ok': sum(r['ok'] for r in R)})
+    st['crit'] = []
+    names = {'dyn': 'Δυναμική', 'forma': 'Φόρμα', 'edra': 'Έδρα', 'h2h': 'Προϊστορία', 'apous': 'Απουσίες', 'plaisio': 'Πλαίσιο', 'gkol': 'Γκολ'}
+    for k in CRIT_KEYS:
+        for v, lbl in ((1, 'υπέρ'), (-1, 'κατά')):
+            R = [r for r in rows if r.get('crit') and r['crit'].get(k) == v]
+            if len(R) >= 4: st['crit'].append({'k': k, 'name': names[k], 'v': lbl, 'n': len(R), 'ok': sum(r['ok'] for r in R)})
     return st
 
 LEARN_PROMPT = """Είσαι αναλυτής ποδοσφαίρου και ελέγχεις τις δικές σου προηγούμενες προβλέψεις, που έχουν πια κριθεί, για να βελτιωθείς.
@@ -687,6 +740,7 @@ LEARN_PROMPT = """Είσαι αναλυτής ποδοσφαίρου και ελ
 Γράψε έως 8 σύντομα, συγκεκριμένα «μαθήματα» για τις επόμενες προβλέψεις σου. Κανόνες:
 - Κάθε μάθημα να στηρίζεται σε αριθμούς από τα δεδομένα (π.χ. «Over 2.5 σε αγώνες με ομάδες U21: 5/6 σωστά»). Ποτέ σε 1-2 περιπτώσεις μόνο· χρειάζονται τουλάχιστον 4 όμοιες.
 - Επισήμανε τι λειτουργεί (να το κρατήσεις) και τι αποτυγχάνει (να το αποφεύγεις ή να βάζεις χαμηλότερο ποσοστό).
+- Δες ποια από τα 7 κριτήρια προβλέπουν καλά και ποια σε παραπλανούν, και πες πόσο βάρος να τους δίνεις.
 - Για τη βαθμονόμηση: αν τα ποσοστά που δίνεις είναι πιο ψηλά ή πιο χαμηλά από όσα βγαίνουν, γράψ' το με αριθμούς.
 - Όχι γενικόλογα («να είμαι προσεκτικός»). Όχι αποδόσεις. Στα ελληνικά, μία πρόταση το καθένα.
 Δώσε την απάντηση ΠΑΝΤΑ καλώντας το εργαλείο «mathimata» (χωρίς άλλο κείμενο)."""
@@ -713,8 +767,9 @@ def ai_learn(force=False):
     if not force and len(rows) - (old.get('n') or 0) < 5 and old.get('lessons'): return None
     st = ai_stats(rows)
     lines = [f"Σύνολο: {st['ok']}/{st['n']} σωστές."] + [f"{x['m']}: {x['ok']}/{x['n']}" for x in st['markets']] + \
-            [f"Σιγουριά {x['b']} (μέσος όρος {x['said']}%): βγήκαν {x['ok']}/{x['n']}" for x in st['buckets']]
-    lst = [f"{r['d']} {r['h']} – {r['a']} ({r['l']}): {r['k']} {r['pc']}% → {r['sc'][0]}-{r['sc'][1]} {'ΣΩΣΤΟ' if r['ok'] else 'ΛΑΘΟΣ'} · {r['why']}" + (f" · νέα: {r['news']}" if r['news'] else '') for r in rows[-120:]]
+            [f"Σιγουριά {x['b']} (μέσος όρος {x['said']}%): βγήκαν {x['ok']}/{x['n']}" for x in st['buckets']] + \
+            [f"Όταν το κριτήριο «{x['name']}» ήταν {x['v']}: βγήκαν {x['ok']}/{x['n']}" for x in st['crit']]
+    lst = [f"{r['d']} {r['h']} – {r['a']} ({r['l']}): {r['k']} {r['pc']}% → {r['sc'][0]}-{r['sc'][1]} {'ΣΩΣΤΟ' if r['ok'] else 'ΛΑΘΟΣ'} · {r['why']}" + (f" · νέα: {r['news']}" if r['news'] else '') + (' · κριτήρια ' + ' '.join(f"{k}{'+' if v > 0 else '-' if v < 0 else '0'}" for k, v in r['crit'].items()) if r.get('crit') else '') for r in rows[-120:]]
     if not ai_budget(): return None
     j, err = claude_call(LEARN_PROMPT, 'Μετρήσεις:\n' + '\n'.join(lines) + '\n\nΠροβλέψεις:\n' + '\n'.join(lst), LEARN_TOOL, 1500)
     if err: return None
