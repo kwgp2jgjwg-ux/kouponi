@@ -108,8 +108,10 @@ def comeback_cands(rows, today):
     MAP = load_json(f'{WWW}/fsd/map.json', {}) or {}
     SB = (load_json(f'{WWW}/data/sb_{today}.json', {}) or {}).get('m') or {}
     byid = {r['id']: r for r in rows}
-    out = []
+    out = []; dbg = []
     for m in CP.get('matches') or []:
+        mid0 = MAP.get(f"{today}|{m['c']}"); r0 = byid.get(mid0)
+        if r0 and r0.get('st') in ('live', 'ht'): dbg.append(f"{m['c']}:{r0.get('min')}:{r0.get('hg')}-{r0.get('ag')}:{(m.get('o') or [None])[0]}")
         mid = MAP.get(f"{today}|{m['c']}"); r = byid.get(mid)
         if not r or r.get('st') not in ('live', 'ht') or r.get('hg') is None: continue
         mn = mins(r)
@@ -121,6 +123,7 @@ def comeback_cands(rows, today):
             gf, ga = (r['hg'], r['ag']) if side == 'h' else (r['ag'], r['hg'])
             if gf > ga or ga - gf > 2 or (ga - gf == 2 and mn > 55): continue
             out.append({'mid': mid, 'c': m['c'], 'side': side, 'pre': fo, 'p': P.get(k), 'min': mn})
+    ERRS['cands_live'] = ' '.join(dbg)[:300]
     return out
 
 TICK = 0; AGT = 0; STT = 0
@@ -164,7 +167,7 @@ def run_once(prev):
     if time.time() - STT > 55:
         STT = time.time()
         try:
-            C = comeback_cands(days.get(today) or [], today)
+            C = comeback_cands(days.get(today) or [], today); ERRS['cands_n'] = f"{len(C)} {time.strftime('%H:%M:%S')}"
             for c in C[:12]:
                 try:
                     stt = parse_stats(fetch(f"https://www.flashscore.mobi/match/{c['mid']}/?t=stats"))
@@ -182,7 +185,7 @@ def run_once(prev):
     os.replace(tmp, OUT)
     try:   # μικρό αρχείο ελέγχου: πόσο φρέσκα είναι τα σκορ και ποιοι αγώνες έχουν live στατιστικά
         json.dump({'updated': doc['updated'], 'live_now': sum(1 for r in days.get(today) or [] if r.get('st') in ('live', 'ht')),
-                   'lst': {k: {kk: v[kk] for kk in ('min', 'side', 'c', 'at') if kk in v} for k, v in lst.items()}, 'errs': {k: v for k, v in ERRS.items() if k in ('stats', 'cands')}},
+                   'lst': {k: {kk: v[kk] for kk in ('min', 'side', 'c', 'at') if kk in v} for k, v in lst.items()}, 'errs': {k: v for k, v in ERRS.items() if k in ('stats', 'cands', 'cands_n', 'cands_live')}},
                   open(os.path.join(WWW, 'live_meta.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     except Exception: pass
     return doc
