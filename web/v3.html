@@ -34,7 +34,7 @@ main{max-width:760px;margin:0 auto;padding:8px 10px calc(90px + env(safe-area-in
 .pk{text-align:right;min-width:74px}.pk b{display:block;font-size:15px}.pk span{font-size:12px;color:var(--mut)}
 .pk .pp{display:inline-block;border-radius:8px;padding:1px 6px;font-weight:800;font-size:12.5px;color:#fff;background:var(--acc)}
 .pk .pp.m{background:#3f8a63}.pk .pp.lo{background:#9bb0a4}
-.pk.low b{color:var(--mut);text-decoration:line-through}
+.pk.low b{color:var(--mut)}.pk.low .pp{background:#9bb0a4}
 .live{color:var(--live);font-weight:800}.ft{color:var(--mut);font-weight:700}
 .won{color:var(--w);font-weight:800}.lost{color:var(--l);font-weight:800}
 .ag{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}.ag span{background:#fff4c2;color:#5a4800;border-radius:6px;padding:0 5px;font:600 11px system-ui}
@@ -123,7 +123,7 @@ async function load(first){
   await Promise.all(Object.keys(D.cp).filter(d => d >= ymd(-1)).map(async d => { const j = await getJ('data/sb_'+d+'.json'); if (j) D.sb[d] = j.m || {} }));
   if (first) getJ('data/bundle.json').then(b => { if (b){ D.st = ((b.docs||{})['standings/current']||{}).L || {}; if ($('sheet').classList.contains('on')) openMatch(S.open.d, S.open.c, true) } });
   const ds = days(); if (!S.day || !ds.includes(S.day)) S.day = ds.includes(ymd(0)) ? ymd(0) : (ds.find(d => d >= ymd(0)) || ds[ds.length-1]);
-  $('upd').innerHTML = D.upd ? 'ΟΠΑΠ ' + new Date(D.upd).toLocaleTimeString('el-GR', {timeZone:'Europe/Athens', hour:'2-digit', minute:'2-digit'}) + '<br>live ' + (D.live.updated ? new Date(D.live.updated).toLocaleTimeString('el-GR', {timeZone:'Europe/Athens', hour:'2-digit', minute:'2-digit'}) : '—') : '';
+  $('upd').innerHTML = D.upd ? 'ΟΠΑΠ ' + String(D.upd).slice(11, 16) + '<br>live ' + (D.live.updated ? String(D.live.updated).slice(11, 16) : '—') : '';
   render(); if ($('sheet').classList.contains('on') && S.open) openMatch(S.open.d, S.open.c, true);
 }
 const days = () => Object.keys(D.cp).filter(d => d >= ymd(-1)).sort();
@@ -183,13 +183,13 @@ function rowsFor(d){
       return {R: o.sort((x,y) => (y.p + .03*y.b) - (x.p + .03*x.b)).slice(0, 25), note:'Οι αγώνες με τη μεγαλύτερη εκτίμηση ισοπαλίας (27%+). Ακόμη και τα καλύτερα Χ πιάνουν περίπου 1 στις 3.'}}
     case 'fav': return {R: R.filter(r => fav(r.m.h) || fav(r.m.a)), note: S.favs.length ? 'Οι αγώνες των ομάδων που ακολουθείς. Προσθέτεις ομάδα με το ☆ μέσα στον αγώνα.' : 'Δεν ακολουθείς ακόμη ομάδες. Άνοιξε έναν αγώνα και πάτα ☆ δίπλα στην ομάδα.'};
     case 'live': return {R: R.filter(r => {const l = live(d, r.m); return l && (l.st === 'live' || l.st === 'ht')}), note:'Αγώνες σε εξέλιξη (Flashscore, ενημέρωση κάθε λεπτό).'};
-    default: return {R, note:''};
+    default: return {R: R.sort((x,y) => x.m.t.localeCompare(y.m.t) || (isX(x.m) - isX(y.m)) || x.m.c - y.m.c), note:''};
   }
 }
 function scoreHtml(d, m){const l = live(d, m); if (!l || l.st === 'sched') return ''; const s = `${l.hg}-${l.ag}`;
   return l.st === 'fin' ? ` <span class="ft">${s} τελ.</span>` : ` <span class="live">${s} ${l.st==='ht'?'ημ.':esc(l.min||'')+'′'}</span>`}
-function rowHtml(r){const m = r.m, d = r.d, ch = agChips(m).slice(0, 2);
-  const right = r.k ? `<div class="pk ${r.low?'low':''}"><b>${esc(r.lbl ? r.lbl + ' νίκη' : PK[r.k]||r.k)}</b><span class="pp ${pclass(r.p)}">${Math.round(r.p*100)}%</span> <span>${r.o ? f2(r.o) : '—'}</span></div>`
+function rowHtml(r){const m = r.m, d = r.d, ch = agChips(m).filter(e => e.who).slice(0, 2);
+  const right = r.k ? `<div class="pk ${r.low?'low':''}"><b>${esc(r.lbl ? r.lbl + ' νίκη' : PK[r.k]||r.k)}</b><span class="pp ${pclass(r.p)}">${Math.round(r.p*100)}%</span> <span>${r.o ? f2(r.o) : '—'}</span>${r.low ? '<span style="display:block;font-size:11px">κάτω από 1.30</span>' : ''}</div>`
     : `<div class="pk"><span>${r.a ? (r.a.verdict==='avoid' ? 'χωρίς πρόταση' : 'αναμονή') : 'αναμονή'}</span></div>`;
   return `<div class="row" data-open="${d}|${m.c}"><div class="cd">${isX(m) ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${m.c}</b>`}<small>${esc(m.t)}</small></div>
    <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}</div>${ch.length?`<div class="ag">${ch.map(e => `<span>${e.who?esc(e.who)+': ':''}${esc(e.l)} ${Math.round(e.pct)}%</span>`).join('')}</div>`:''}</div>${right}</div>`}
