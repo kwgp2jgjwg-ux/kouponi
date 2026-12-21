@@ -302,7 +302,7 @@ function favMain(){  // χωρίς τις εναλλακτικές γραφές 
 const teamFx = f => ((D.fx || {}).teams || {})[nrm(f)] || null;
 const upcoming = t => (t?.fx || []).filter(x => !x.d || x.d >= ymd(0));
 const CCGR = {Germany:'ΓΕΡΜΑΝΙΑ', Italy:'ΙΤΑΛΙΑ', Scotland:'ΣΚΩΤΙΑ', Belgium:'ΒΕΛΓΙΟ', Switzerland:'ΕΛΒΕΤΙΑ', Greece:'ΕΛΛΑΔΑ', Cyprus:'ΚΥΠΡΟΣ', Hungary:'ΟΥΓΓΑΡΙΑ', Turkey:'ΤΟΥΡΚΙΑ', England:'ΑΓΓΛΙΑ', Spain:'ΙΣΠΑΝΙΑ', Netherlands:'ΟΛΛΑΝΔΙΑ', Portugal:'ΠΟΡΤΟΓΑΛΙΑ', Romania:'ΡΟΥΜΑΝΙΑ', Slovakia:'ΣΛΟΒΑΚΙΑ', Slovenia:'ΣΛΟΒΕΝΙΑ', Czech:'ΤΣΕΧΙΑ', Bosnia:'ΒΟΣΝΙΑ', Croatia:'ΚΡΟΑΤΙΑ', Poland:'ΠΟΛΩΝΙΑ', France:'ΓΑΛΛΙΑ', Austria:'ΑΥΣΤΡΙΑ', Denmark:'ΔΑΝΙΑ', Norway:'ΝΟΡΒΗΓΙΑ', Sweden:'ΣΟΥΗΔΙΑ', Serbia:'ΣΕΡΒΙΑ', Bulgaria:'ΒΟΥΛΓΑΡΙΑ'};
-const isCup = c => /κύπελ|κυπελ|καπ\b|καπ$|cup|τσάμπιονς|γιουρόπα|κόνφερενς|champions|europa|conference|φιλικ|friendl|τρόφι|trophy|σούπερ καπ|πλέι οφ|μπαράζ/i.test(c || '');
+const isCup = c => /κύπελ|κυπελ|καπ$|cup|τσάμπιονς λ|γιουρόπα|κόνφερενς|champions|europa|conference|φιλικ|friendl|τρόφι|trophy|σούπερ καπ|πλέι οφ|μπαράζ/i.test(c || '');
 function favLeague(f, t){
   const cnt = {}; for (const m of (t && t.fx) || []) if (m.c && !isCup(m.c)) cnt[m.c] = (cnt[m.c] || 0) + 1;
   const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
