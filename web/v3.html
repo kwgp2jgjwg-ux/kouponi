@@ -26,6 +26,10 @@ main{max-width:760px;margin:0 auto;padding:8px 10px calc(90px + env(safe-area-in
 .tools input[type=search]{flex:1 1 200px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:15px;background:#fff}
 .tog{flex:none;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);white-space:nowrap}.tog input{width:18px;height:18px;accent-color:var(--acc2)}
 .note{font-size:12.5px;color:var(--mut);margin:4px 4px 8px}
+.frow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.fx-x{border:0;background:transparent;color:var(--mut);font-size:17px;padding:6px 8px;min-width:36px;min-height:36px}
+.fxl{padding:4px 12px 10px 26px;border-bottom:1px solid var(--line);font-size:13.5px}.fxl div{padding:5px 0;border-top:1px dashed var(--line)}.fxl div:first-child{border-top:0}
+.fxl b{font-weight:700;margin-right:4px}.fxl small{display:block;color:var(--mut);font-size:12px}
 .list{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .row{display:grid;grid-template-columns:48px 1fr auto;gap:8px;align-items:center;padding:10px 10px;border-bottom:1px solid var(--line);cursor:pointer}
 .row:last-child{border:0}
@@ -114,7 +118,7 @@ const mn = x => {const t = String(x || '').replace(/['′]+$/, ''); return t ? t
 const TIPK = {'Goal':'Γκολ-Γκολ','No Goal':'Όχι γκολ','Over':'Over 2.5','Under':'Under 2.5','X':'Χ','1X':'1Χ','X2':'Χ2'};
 const tipk = k => TIPK[k] || String(k).replace('Goals','γκολ').replace(/X/g,'Χ');
 const ls = {get(k, d){try{const v = JSON.parse(localStorage.getItem('sb3-'+k)); return v ?? d}catch(e){return d}}, set(k, v){try{localStorage.setItem('sb3-'+k, JSON.stringify(v))}catch(e){}}};
-const D = {cp:{}, mk:{}, sb:{}, live:{}, map:{}, ag:null, st:null, ex:null, arch:{}};
+const D = {cp:{}, mk:{}, sb:{}, live:{}, map:{}, ag:null, st:null, ex:null, arch:{}, fx:null, of:null, fxAt:0};
 const S = {push: ls.get('push', false), pushP: ls.get('pushP', {goals:true, slips:true, favs:true}), tab: ls.get('tab', 'games'), day: null, flt: 'all', q: '', onlyCp: ls.get('onlyCp', false), favs: ls.get('favs', []), slip: ls.get('slip', []), slips: ls.get('slips', []), stake: ls.get('stake', 2)};
 const PK = {'1':'Άσσος','Χ':'Ισοπαλία','2':'Διπλό','1Χ':'1Χ','Χ2':'Χ2','12':'12','Over 1.5':'Over 1.5','Over 2.5':'Over 2.5','Under 2.5':'Under 2.5','GG':'Γκολ-Γκολ','NG':'Όχι γκολ'};
 const MIN_ODD = 1.30;
@@ -125,6 +129,8 @@ async function load(first){
   if (cpl){ D.cp = cpl.coupons || {}; D.mk = cpl.markets || {}; D.upd = cpl.updated }
   if (live) D.live = live; if (map) D.map = map; if (ag){ D.ag = ag; D.agIx = null }; if (ex) D.ex = ex; if (arch) D.arch = arch;
   await Promise.all(Object.keys(D.cp).filter(d => d >= ymd(-1)).map(async d => { const j = await getJ('data/sb_'+d+'.json'); if (j) D.sb[d] = j.m || {} }));
+  if (Date.now() - D.fxAt > 30*60000){D.fxAt = Date.now(); Promise.all([getJ('data/fx.json'), D.of ? D.of : getJ('old_favs.json')]).then(([f, o]) => {if (f) D.fx = f; if (o) D.of = o; if (S.flt === 'fav' && S.tab === 'games') renderGames()})}
+  if (first && S.favs.length && ls.get('favPost', '') !== ymd(0)) postFavs();
   if (first) getJ('data/bundle.json').then(b => { if (b){ D.st = ((b.docs||{})['standings/current']||{}).L || {}; if ($('sheet').classList.contains('on')) openMatch(S.open.d, S.open.c, true) } });
   const ds = days(); if (!S.day || !ds.includes(S.day)) S.day = ds.includes(ymd(0)) ? ymd(0) : (ds.find(d => d >= ymd(0)) || ds[ds.length-1]);
   $('upd').innerHTML = D.upd ? 'ΟΠΑΠ ' + String(D.upd).slice(11, 16) + '<br>live ' + (D.live.updated ? String(D.live.updated).slice(11, 16) : '—') : '';
@@ -217,8 +223,29 @@ function renderGames(){
   $('main').innerHTML = `<div class="chips">${FLT.map(([k,l]) => `<button data-flt="${k}" aria-pressed="${S.flt===k}">${l}</button>`).join('')}</div>
    <div class="tools"><input type="search" id="q" placeholder="Ομάδα, πρωτάθλημα ή κωδικός" value="${esc(S.q)}"><label class="tog"><input type="checkbox" id="onlyCp" ${S.onlyCp?'checked':''}>Μόνο κουπόνι</label></div>
    ${note ? `<div class="note">${note}</div>` : ''}
-   ${R.length ? `<div class="list">${R.map(rowHtml).join('')}</div>` : '<div class="empty">Κανένας αγώνας εδώ.</div>'}`;
+   ${S.flt === 'fav' && S.favs.length ? `<div class="chips"><button data-favv="day" aria-pressed="${S.favView!=='all'}">Αγώνες ημέρας</button><button data-favv="all" aria-pressed="${S.favView==='all'}">Όλες οι ομάδες (${favMain().length})</button></div>` : ''}
+   ${S.flt === 'fav' && S.favView === 'all' ? favAllHtml() : R.length ? `<div class="list">${R.map(rowHtml).join('')}</div>` : '<div class="empty">Κανένας αγώνας εδώ.</div>'}`;
 }
+
+/* ===== Όλες οι ομάδες που ακολουθώ, με το υπόλοιπο πρόγραμμά τους ===== */
+const WD = ['Κυρ','Δευ','Τρι','Τετ','Πεμ','Παρ','Σαβ'];
+const fxDay = d => WD[new Date(d+'T12:00:00').getDay()] + ' ' + d.slice(8,10) + '/' + d.slice(5,7);
+function favMain(){  // χωρίς τις εναλλακτικές γραφές της ίδιας ομάδας
+  const al = new Set(); for (const g of (D.of?.groups || [])) for (const n of g.slice(1)) if (nrm(n) !== nrm(g[0])) al.add(nrm(n));
+  const seen = new Set(), out = [];
+  for (const f of S.favs){const k = nrm(f); if (!k || al.has(k) || seen.has(k)) continue; seen.add(k); out.push(f)}
+  return out}
+const teamFx = f => ((D.fx || {}).teams || {})[nrm(f)] || null;
+const upcoming = t => (t?.fx || []).filter(x => !x.d || x.d >= ymd(0));
+function favAllHtml(){
+  const L = favMain().map(f => {const t = teamFx(f); return {f, t, up: upcoming(t), nm: t?.n || (f === f.toLowerCase() ? f.replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()) : f)}})
+    .sort((x, y) => ((x.up[0]?.d || '9') + (x.up[0]?.t || '')).localeCompare((y.up[0]?.d || '9') + (y.up[0]?.t || '')) || x.nm.localeCompare(y.nm, 'el'));
+  return `<div class="note">Όλες οι ομάδες που ακολουθείς, με τον επόμενο αγώνα τους. Πάτα μια ομάδα για όλο το πρόγραμμά της · ✕ για να μην την ακολουθείς.</div><div class="list">${L.map(x => {
+    const n = x.up[0], k = nrm(x.f), open = S.fxOpen === k;
+    const nx = n ? `${n.d ? fxDay(n.d) : 'χωρίς ημερομηνία'}${n.t ? ' ' + n.t : ''} · ${esc(n.h)} – ${esc(n.a)}${n.c ? ' · ' + esc(n.c) : ''}` : x.t?.at ? 'Δεν έχει προγραμματισμένους αγώνες' : 'Το πρόγραμμα έρχεται σύντομα';
+    return `<div class="frow" data-fxo="${esc(k)}"><div><div class="tm">⭐ ${esc(x.nm)}</div><div class="lg">${nx}</div></div><button class="fx-x" data-unfav="${esc(x.f)}" aria-label="Να μην την ακολουθώ">✕</button></div>${open ? `<div class="fxl">${x.up.length ? x.up.map(m => `<div><b>${m.d ? fxDay(m.d) : '—'}${m.t ? ' ' + m.t : ''}</b>${esc(m.h)} – ${esc(m.a)}<small>${esc(m.c)}</small></div>`).join('') : '<div>Κανένας αγώνας ακόμη.</div>'}</div>` : ''}`}).join('')}</div>`}
+function postFavs(){let dev = ls.get('dev', ''); if (!dev){dev = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); ls.set('dev', dev)}
+  ls.set('favPost', ymd(0)); fetch('in/favs', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({dev, favs: S.favs})}).catch(() => {})}
 
 /* ===== Φύλλο αγώνα: σταθερή σειρά, κάθε πληροφορία μία φορά ===== */
 const form = s => `<span class="f">${[...(s||'')].slice(0,8).map(c => `<i class="${c==='Ν'?'N':c==='Ι'?'I':'H'}">${c}</i>`).join('')}</span>`;
@@ -374,14 +401,18 @@ function render(){
 }
 function toast(t){const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => e.style.display = 'none', 1600)}
 document.addEventListener('click', e => {
-  const b = e.target.closest('button,[data-open],[data-close]'); if (!b) return;
+  const b = e.target.closest('button,[data-open],[data-close],[data-fxo]'); if (!b) return;
   if (b.dataset.close !== undefined) return closeSheet();
   if (b.dataset.open){const [d,c] = b.dataset.open.split('|'); return openMatch(d, c)}
   if (b.dataset.tab){S.tab = b.dataset.tab; ls.set('tab', S.tab); scrollTo(0,0); return render()}
   if (b.dataset.day){S.day = b.dataset.day; return render()}
   if (b.dataset.flt){S.flt = b.dataset.flt; return renderGames()}
-  if (b.dataset.favimp){fetch('old_favs.json', {cache:'no-cache'}).then(r => r.json()).then(j => {const have = new Set(S.favs.map(nrm)); const add = (j.names||[]).filter(n => !have.has(nrm(n))); S.favs = [...S.favs, ...add]; ls.set('favs', S.favs); ls.set('favImp', true); pushSync(); toast(`Προστέθηκαν οι ${j.teams} ομάδες`); render()}).catch(() => toast('Δεν φορτώθηκαν, δοκίμασε ξανά')); return}
-  if (b.dataset.fav){const n = b.dataset.fav; S.favs = fav(n) ? S.favs.filter(x => nrm(x) !== nrm(n)) : [...S.favs, n]; ls.set('favs', S.favs); pushSync(); openMatch(S.open.d, S.open.c, true); return render()}
+  if (b.dataset.favv){S.favView = b.dataset.favv; return renderGames()}
+  if (b.dataset.unfav){const k = nrm(b.dataset.unfav), g = (D.of?.groups || []).find(g => nrm(g[0]) === k), drop = new Set((g || [k]).map(nrm)); drop.add(k);
+    S.favs = S.favs.filter(x => !drop.has(nrm(x))); ls.set('favs', S.favs); pushSync(); postFavs(); toast('Δεν την ακολουθείς πια'); return renderGames()}
+  if (b.dataset.fxo !== undefined){S.fxOpen = S.fxOpen === b.dataset.fxo ? null : b.dataset.fxo; return renderGames()}
+  if (b.dataset.favimp){fetch('old_favs.json', {cache:'no-cache'}).then(r => r.json()).then(j => {const have = new Set(S.favs.map(nrm)); const add = (j.names||[]).filter(n => !have.has(nrm(n))); S.favs = [...S.favs, ...add]; ls.set('favs', S.favs); ls.set('favImp', true); pushSync(); postFavs(); toast(`Προστέθηκαν οι ${j.teams} ομάδες`); render()}).catch(() => toast('Δεν φορτώθηκαν, δοκίμασε ξανά')); return}
+  if (b.dataset.fav){const n = b.dataset.fav; S.favs = fav(n) ? S.favs.filter(x => nrm(x) !== nrm(n)) : [...S.favs, n]; ls.set('favs', S.favs); pushSync(); postFavs(); openMatch(S.open.d, S.open.c, true); return render()}
   if (b.dataset.st){S.stTab = b.dataset.st; return openMatch(S.open.d, S.open.c, true)}
   if (b.dataset.add){addSel(S.open.d, S.open.c, b.dataset.add); return openMatch(S.open.d, S.open.c, true)}
   if (b.dataset.rm){S.slip.splice(+b.dataset.rm, 1); ls.set('slip', S.slip); return render()}

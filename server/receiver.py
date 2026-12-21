@@ -179,6 +179,17 @@ def save_sub(b):
     json.dump(S, open(SUBS + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(SUBS + '.tmp', SUBS)
     return {'id': sid, 'watch': len((S.get(sid) or {}).get('watch') or [])}
 
+def save_favs(b):
+    dev = str(b.get('dev', ''))
+    if not re.fullmatch(r'[a-z0-9]{8,32}', dev): raise ValueError('άκυρη συσκευή')
+    p = '/var/lib/smartbet/favs_dev.json'
+    try: F = json.load(open(p, encoding='utf-8'))
+    except Exception: F = {}
+    F[dev] = {'favs': [str(x)[:60] for x in (b.get('favs') or [])[:400] if str(x).strip()], 'at': int(time.time())}
+    F = dict(sorted(F.items(), key=lambda kv: -kv[1]['at'])[:50])
+    json.dump(F, open(p + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(p + '.tmp', p)
+    return len(F[dev]['favs'])
+
 def rebuild():
     try:
         import cplmerge; cplmerge.build()
@@ -196,6 +207,9 @@ class H(BaseHTTPRequestHandler):
             n = int(self.headers.get('Content-Length') or 0)
             if n <= 0 or n > 3_000_000: return self._send(413, {'err': 'μέγεθος'})
             body = json.loads(self.rfile.read(n).decode('utf-8'))
+            if self.path.startswith('/in/favs'):  # οι ομάδες που ακολουθεί ένα κινητό, για να βρίσκει ο server το πρόγραμμά τους
+                if n > 40_000: return self._send(413, {'err': 'μέγεθος'})
+                return self._send(200, {'ok': save_favs(body)})
             if self.path.startswith('/in/sub'):
                 if n > 200_000: return self._send(413, {'err': 'μέγεθος'})
                 return self._send(200, {'ok': save_sub(body)})

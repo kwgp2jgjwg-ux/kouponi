@@ -81,6 +81,7 @@ install -d -o sbapp -g sbapp /var/www/smartbet/probe
 rm -rf /var/www/smartbet/probe
 install -d -o sbapp -g sbapp /var/www/smartbet/fsd
 sudo -u sbapp env PLAYWRIGHT_BROWSERS_PATH=/opt/pw HOME=/tmp timeout 120 /opt/sbvenv/bin/python "$DIR/server/fscollect.py" one nuQVhdGN 2>&1 | tail -2 | cut -c1-900 || echo "fscollect one απέτυχε"
+echo "apply: πρόγραμμα ομάδων: $(sudo -u sbapp env PLAYWRIGHT_BROWSERS_PATH=/opt/pw HOME=/tmp timeout 120 /opt/sbvenv/bin/python "$DIR/server/fixtures.py" probe 2>&1 | tail -2 | cut -c1-700 | tr '\n' ' ')"
 cat > /etc/systemd/system/smartbet-fs.service <<'UNIT'
 [Unit]
 Description=SmartBet – στοιχεία αγώνων από flashscore.com
