@@ -55,7 +55,8 @@ const form=s=>`<span class="f">${[...(s||'')].slice(0,8).map(c=>`<i class="${c==
 function why(m,a){const o=[];const P=a.p||{};
  if(a.pick==='1'||a.pick==='2'){const t=a.pick==='1'?m.h:m.a,f=a.pick==='1'?a.hf:a.af,v=a.pick==='1'?a.hhf:a.aaf;
   o.push(`${esc(t)}: ${(f.match(/Ν/g)||[]).length} νίκες στους ${f.length} τελευταίους του πρωταθλήματος, ${(v.match(/Ν/g)||[]).length}/${v.length} ${a.pick==='1'?'εντός':'εκτός'} έδρας.`)}
- o.push(`Αναμενόμενα γκολ: ${esc(m.h)} ${a.lh} – ${a.la} ${esc(m.a)} (πιθανότερο σκορ ${esc(a.top)}).`);
+ o.push(`Αναμενόμενα γκολ: ${esc(m.h)} ${a.lh} – ${a.la} ${esc(m.a)} (σύνολο ${(a.lh+a.la).toFixed(1)}).`);
+ if(a.tops&&a.tops.length)o.push(`Πιθανότερα σκορ με ${esc(PK[a.pick]||a.pick)}: ${a.tops.map(esc).join(', ')}.`);
  if(a.h2h&&a.h2h.length)o.push(`Προϊστορία (τελευταίες ${a.h2h.length}): ${a.h2hr[0]} νίκες ${esc(m.h)}, ${a.h2hr[1]} ισοπαλίες, ${a.h2hr[2]} νίκες ${esc(m.a)}.`);
  return o.join(' ')}
 function card(m,a,d){const k=d+'|'+m.c,pp=Math.round((a.pp||0)*100),P=a.p||{};
@@ -67,7 +68,7 @@ function card(m,a,d){const k=d+'|'+m.c,pp=Math.round((a.pp||0)*100),P=a.p||{};
   <div class="pick"><b>${esc(PK[a.pick]||a.pick)}</b><span>${a.odd?'απόδ. '+a.odd.toFixed(2):'—'}</span></div></button>
   <div class="det">
    <div class="bars">${keys.map(x=>`<div class="${x===a.pick||(a.pick==='1Χ'&&x==='1')||(a.pick==='Χ2'&&x==='2')?'sel':''}">${x==='Over 2.5'?'Over':x}<b>${Math.round((P[x]||0)*100)}%</b></div>`).join('')}</div>
-   <div class="row"><span class="lab">Φόρμα ${esc(m.h)}</span>${form(a.hf)}</div>
+   <div class="row"><span class="lab">Φόρμα ${esc(m.h)} <small>(νεότερο αριστερά)</small></span>${form(a.hf)}</div>
    <div class="row"><span class="lab">Φόρμα ${esc(m.a)}</span>${form(a.af)}</div>
    <div class="row"><span class="lab">${esc(m.h)} εντός</span>${form(a.hhf)}</div>
    <div class="row"><span class="lab">${esc(m.a)} εκτός</span>${form(a.aaf)}</div>

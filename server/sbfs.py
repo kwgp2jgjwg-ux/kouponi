@@ -76,6 +76,12 @@ def analyse(m, fd, now_ts, mk=None):
           'afg': [sum(r['gf'] for r in f8a), sum(r['ga'] for r in f8a)],
           'hhl': [(r['gf'], r['ga']) for r in hl], 'ahl': [(r['gf'], r['ga']) for r in al], 'h2hs': h2hs}
     res = C.sb_predict(m, st, rec, None)
+    if res.get('pick') and 'lh' in res:
+        # πιθανότερο σκορ ΜΕΣΑ στην πρόταση (π.χ. για Over 2.5 μόνο σκορ με 3+ γκολ), ώστε να μη δείχνει 1-1 δίπλα σε Over
+        M = C.sb_matrix(res['lh'], res['la']); n = len(M)
+        ok = [(M[i][j], i, j) for i in range(n) for j in range(n) if C.sb_grade(res['pick'], i, j)]
+        ok.sort(reverse=True)
+        res['tops'] = [f'{i}-{j}' for _, i, j in ok[:3]]
     ab = fd.get('absent') or {}
     res.update({'league': f'{cc}: {comp}', 'hf': st['hf'], 'af': st['af'],
                 'hhf': form_str(hl), 'aaf': form_str(al), 'h2h': [f"{a}-{b}" for a, b in h2hs],
