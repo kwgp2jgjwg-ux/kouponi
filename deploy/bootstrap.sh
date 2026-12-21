@@ -10,10 +10,10 @@ retry(){ for i in 1 2 3 4 5; do "$@" && return 0; echo "ξαναδοκιμή ($i
 REPO=https://github.com/kwgp2jgjwg-ux/kouponi
 DIR=/opt/smartbet
 
-con "1/4 ξεκίνησε η εγκατάσταση"
+con "1/4 install started"
 retry $APT update
-retry $APT install git ufw fail2ban unattended-upgrades python3 python3-venv curl ca-certificates caddy || con "ΣΦΑΛΜΑ: η εγκατάσταση πακέτων απέτυχε"
-con "2/4 πακέτα εντάξει"
+retry $APT install git ufw fail2ban unattended-upgrades python3 python3-venv curl ca-certificates caddy || con "ERROR: package install failed"
+con "2/4 packages OK"
 dpkg-reconfigure -f noninteractive unattended-upgrades || true
 
 id sbapp >/dev/null 2>&1 || useradd --system --create-home --home-dir /var/lib/smartbet --shell /usr/sbin/nologin sbapp
@@ -29,7 +29,7 @@ ufw allow 22/tcp
 ufw allow 80/tcp
 ufw allow 443/tcp
 ufw --force enable
-con "3/4 firewall εντάξει"
+con "3/4 firewall OK"
 
 # Ο πράκτορας: κάθε 5 λεπτά
 install -m 0755 "$DIR/deploy/agent.sh" /usr/local/sbin/smartbet-agent
@@ -55,5 +55,5 @@ UNIT
 systemctl daemon-reload
 systemctl enable --now smartbet-agent.timer
 /usr/local/sbin/smartbet-agent || true
-con "4/4 ΤΕΛΟΣ – αποτέλεσμα: $(cat /var/lib/smartbet-agent/result 2>/dev/null || echo άγνωστο)"
+con "4/4 DONE - result: $(cat /var/lib/smartbet-agent/result 2>/dev/null || echo unknown)"
 echo "SmartBet bootstrap: OK"
