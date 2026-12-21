@@ -58,9 +58,10 @@ echo "apply: φάση 1 (ζωντανά σκορ) OK"
 
 # Βήμα 1 (δοκιμή): Chrome χωρίς οθόνη για το flashscore.com
 if [ ! -x /opt/sbvenv/bin/python ]; then
-  apt-get -o DPkg::Lock::Timeout=900 install -y python3-venv
+  apt-get -o DPkg::Lock::Timeout=900 install -y python3-venv libatomic1
   python3 -m venv /opt/sbvenv
 fi
+apt-get -o DPkg::Lock::Timeout=900 install -y libatomic1 >/dev/null
 /opt/sbvenv/bin/pip install -q playwright
 export PLAYWRIGHT_BROWSERS_PATH=/opt/pw
 /opt/sbvenv/bin/python -m playwright install --with-deps chromium >/dev/null
