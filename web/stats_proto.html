@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light only">
+<title>SmartBet – Στατιστικά (πρόταση εμφάνισης)</title>
+<style>
+:root{--bg:#f3f5f2;--card:#fff;--ink:#14211b;--mut:#5f6f66;--line:#e1e7e3;--acc:#0f6b45;--hi:#ffd447;--w:#1a8f4e;--d:#9a8a2a;--l:#c43c3c;color-scheme:light only}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:#0f3d2e;color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 12px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:22px}header p{margin:2px 0 0;font-size:12.5px;opacity:.8}
+.tabs{display:flex;gap:6px;margin-top:10px;overflow-x:auto}
+.tabs button{border:0;border-radius:999px;padding:8px 14px;font:600 15px system-ui;background:rgba(255,255,255,.12);color:#fff;min-height:40px;white-space:nowrap}
+.tabs button[aria-pressed=true]{background:var(--hi);color:#122019}
+main{max-width:760px;margin:0 auto;padding:8px 12px 40px}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+.seg{display:inline-flex;background:#e6ece8;border-radius:12px;padding:3px}
+.seg button{border:0;background:none;border-radius:9px;padding:7px 11px;font:600 14px system-ui;color:var(--mut);min-height:36px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);margin:8px 2px}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+h2{font-size:15px;color:var(--mut);margin:18px 4px 8px;font-weight:700}
+.list{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.it{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+.it:last-child{border:0}
+.it.cp{background:#fffbe6}
+.rk{font:700 13px system-ui;color:var(--mut);text-align:center}
+.nm{font-weight:700;font-size:15.5px}
+.sub{font-size:12.5px;color:var(--mut)}
+.bar{height:6px;background:#eef3f0;border-radius:4px;margin-top:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc)}
+.pc{text-align:right}.pc b{display:block;font-size:18px}.pc span{font-size:12px;color:var(--mut)}
+.badge{display:inline-block;background:var(--hi);color:#122019;border-radius:6px;padding:1px 7px;font:700 12px system-ui;margin-top:4px}
+.fact{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}
+.fact .hd{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.fact .pt{flex:none;min-width:46px;text-align:center;background:#d9f0e2;color:var(--acc);border-radius:10px;padding:6px 8px;font:800 16px system-ui}
+.fact p{margin:8px 0 0;font-size:14.5px}
+.note{font-size:12.5px;color:var(--mut);text-align:center;margin:18px 6px}
+.empty{color:var(--mut);padding:20px;text-align:center}
+.more{display:block;width:100%;border:0;background:none;color:var(--acc);font:700 14px system-ui;padding:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Στατιστικά</h1>
+  <p id="upd">Φόρτωση…</p>
+  <div class="tabs" role="tablist">
+    <button data-tab="x12" aria-pressed="true">1 · Χ · 2</button>
+    <button data-tab="ou" aria-pressed="false">Over / Under</button>
+    <button data-tab="facts" aria-pressed="false">Top Facts</button>
+  </div>
+</header>
+<main id="m"><div class="empty">Φόρτωση…</div></main>
+<script>
+const S = {tab:'x12', res:'ties', ven:'', side:'over', line:'25', fday:'', ftype:'1', onlyCp:false, onlyOpap:true, more:{}};
+let ST = null, CP = {};
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const athDay = off => new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Athens'}).format(new Date(Date.now()+off*864e5));
+const dLabel = D => D === athDay(0) ? 'Σήμερα' : D === athDay(1) ? 'Αύριο' : D.slice(8)+'/'+D.slice(5,7);
+
+// Ομάδες του κουπονιού ΟΠΑΠ (σήμερα/αύριο): όνομα → αγώνας
+function cpIndex(){
+  const ix = {}, byUrl = {};
+  for (const [D, doc] of Object.entries(CP)) for (const m of (doc.matches||[])) {
+    const e = {D, m};
+    (ix[m.h] = ix[m.h] || []).push({...e, side:'h'}); (ix[m.a] = ix[m.a] || []).push({...e, side:'a'});
+    if (m.u) byUrl[m.u.replace('https://www.','https://')] = e;
+  }
+  return {ix, byUrl};
+}
+let IX = {ix:{}, byUrl:{}};
+const cpTag = name => (IX.ix[name]||[]).map(e => `<span class="badge">${dLabel(e.D)} ${e.m.t} · κωδ. ${e.m.c} · ${e.side==='h'?'εντός':'εκτός'}</span>`).join(' ');
+
+function rows(list, key, kind){
+  if (!list || !list.length) return '<div class="empty">Δεν υπάρχουν στοιχεία.</div>';
+  let L = list.map((r,i) => ({r, i}));
+  if (S.onlyCp && kind === 'team') L = L.filter(x => IX.ix[x.r[0]]);
+  if (!L.length) return '<div class="empty">Καμία ομάδα της λίστας δεν παίζει στο κουπόνι σήμερα ή αύριο.</div>';
+  const lim = S.more[key] ? L.length : 15;
+  const word = {wins:'νίκες',ties:'ισοπαλίες',losses:'ήττες'}[S.res] || '';
+  let h = '<div class="list">' + L.slice(0, lim).map(({r,i}) => {
+    const [n,,pct,g,c] = r; const cp = kind === 'team' && IX.ix[n];
+    return `<div class="it${cp?' cp':''}"><div class="rk">${i+1}</div><div><div class="nm">${esc(n)}</div>
+      <div class="sub">${c} στους ${g} αγώνες</div><div class="bar"><i style="width:${Math.min(100,pct)}%"></i></div>${cp?'<div>'+cpTag(n)+'</div>':''}</div>
+      <div class="pc"><b>${pct.toFixed(0)}%</b></div></div>`;
+  }).join('') + '</div>';
+  if (L.length > lim) h += `<button class="more" data-more="${key}">Όλες (${L.length})</button>`;
+  return h;
+}
+const seg = (name, opts, cur) => '<div class="seg">' + opts.map(([v,t]) => `<button data-${name}="${v}" aria-pressed="${v===cur}">${t}</button>`).join('') + '</div>';
+const cpChk = () => `<label class="chk"><input type="checkbox" id="onlyCp" ${S.onlyCp?'checked':''}> Μόνο ομάδες που παίζουν στο κουπόνι ΟΠΑΠ</label>`;
+
+function viewX12(){
+  const k = (S.ven ? S.ven + '_' : '') + S.res;
+  const lgk = {wins:'x12_1', ties:'x12_X', losses:'x12_2'}[S.res];
+  const lgT = {wins:'Πρωταθλήματα με τους περισσότερους άσσους', ties:'Πρωταθλήματα με τις περισσότερες ισοπαλίες', losses:'Πρωταθλήματα με τα περισσότερα διπλά'}[S.res];
+  const tT = {wins:'Ομάδες με τις περισσότερες νίκες', ties:'Ομάδες με τις περισσότερες ισοπαλίες', losses:'Ομάδες με τις περισσότερες ήττες'}[S.res];
+  return `<div class="ctl">${seg('res',[['wins','Νίκες'],['ties','Ισοπαλίες'],['losses','Ήττες']],S.res)}${seg('ven',[['','Όλα'],['home','Εντός'],['away','Εκτός']],S.ven)}</div>${cpChk()}
+    <h2>${tT}${S.ven==='home'?' — εντός έδρας':S.ven==='away'?' — εκτός έδρας':''}</h2>${rows(ST.x12[k], k, 'team')}
+    <h2>${lgT}</h2>${rows(ST.lg[lgk], lgk, 'lg')}`;
+}
+function viewOU(){
+  const k = S.side + '_' + S.line, lk = S.side + 'l_' + S.line, ln = (+S.line/10).toFixed(1);
+  const w = S.side === 'over' ? 'Over' : 'Under';
+  return `<div class="ctl">${seg('side',[['over','Over'],['under','Under']],S.side)}${seg('line',[['5','0.5'],['15','1.5'],['25','2.5'],['35','3.5'],['45','4.5']],S.line)}</div>${cpChk()}
+    <h2>Ομάδες με τα περισσότερα ${w} ${ln}</h2>${rows(ST.ou[k], k, 'team')}
+    <h2>Πρωταθλήματα με τα περισσότερα ${w} ${ln}</h2>${rows(ST.lg[lk], lk, 'lg')}`;
+}
+function viewFacts(){
+  const days = [...new Set(Object.keys(ST.facts).map(k => k.slice(0,10)))].sort();
+  if (!S.fday || !days.includes(S.fday)) S.fday = days.find(d => d >= athDay(0)) || days[0];
+  let L = (ST.facts[S.fday + '_' + S.ftype] || []).map(f => ({f, e: IX.byUrl[f[3]]}));
+  const all = L.length;
+  if (S.onlyOpap) L = L.filter(x => x.e);
+  const card = ({f, e}) => {
+    const [t, , lg, u, txt, , pt] = f; const m = e && e.m;
+    const nm = m ? `${esc(m.h)} – ${esc(m.a)}` : esc(decodeURIComponent((u.split('/').pop()||'').replace(/[_-]/g,' ')));
+    let odd = '';
+    if (m && m.o && m.o.length === 3 && ['1','X','Χ','2'].includes(pt)) odd = ` · ΟΠΑΠ ${m.o[pt==='1'?0:pt==='2'?2:1].toFixed(2)}`;
+    return `<div class="fact"><div class="hd"><div><div class="nm">${nm}</div>
+      <div class="sub">${t}${m?' · κωδ. '+m.c:''} · ${esc(lg)}${odd}</div></div><div class="pt">${esc(pt.replace('X','Χ'))}</div></div><p>${esc(txt)}</p></div>`;
+  };
+  return `<div class="ctl">${seg('fday',days.map(d=>[d,dLabel(d)]),S.fday)}</div>
+    <div class="ctl">${seg('ftype',[['1','1-Χ-2'],['2','Over/Under'],['3','Ημίχρονο'],['4','Διπλή Ευκ.']],S.ftype)}</div>
+    <label class="chk"><input type="checkbox" id="onlyOpap" ${S.onlyOpap?'checked':''}> Μόνο αγώνες του κουπονιού ΟΠΑΠ (${L.length} από ${all})</label>
+    ${L.length ? L.map(card).join('') : '<div class="empty">Κανένα fact για αγώνα του κουπονιού σε αυτό το σημείο.</div>'}`;
+}
+function render(){
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === S.tab));
+  const m = document.getElementById('m');
+  if (!ST) { m.innerHTML = '<div class="empty">Δεν υπάρχουν ακόμη στατιστικά.</div>'; return; }
+  m.innerHTML = (S.tab === 'x12' ? viewX12() : S.tab === 'ou' ? viewOU() : viewFacts()) +
+    '<p class="note">Πηγή: agones.gr (όλες οι διοργανώσεις της σεζόν). Με κίτρινο οι ομάδες που παίζουν στο κουπόνι ΟΠΑΠ.</p>';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  for (const k of ['tab','res','ven','side','line','fday','ftype']) if (b.dataset[k] !== undefined) { S[k] = b.dataset[k]; render(); scrollTo(0,0); return; }
+  if (b.dataset.more) { S.more[b.dataset.more] = 1; render(); }
+});
+document.addEventListener('change', e => { if (e.target.id === 'onlyCp') { S.onlyCp = e.target.checked; render(); } if (e.target.id === 'onlyOpap') { S.onlyOpap = e.target.checked; render(); } });
+(async () => {
+  try { const r = await fetch('data/agones.json', {cache:'no-cache'}); if (r.ok) CP = (await r.json()).days || {}; } catch (e) {}
+  IX = cpIndex();
+  try { const r = await fetch('data/agstats.json', {cache:'no-cache'}); if (r.ok) ST = await r.json(); } catch (e) {}
+  document.getElementById('upd').textContent = ST ? 'Agones.gr · ενημέρωση ' + new Date(ST.updated).toLocaleString('el-GR', {timeZone:'Europe/Athens', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : 'Χωρίς δεδομένα';
+  render();
+})();
+</script>
+</body>
+</html>

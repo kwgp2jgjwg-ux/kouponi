@@ -31,6 +31,33 @@ def check_day(D, doc):
         out.append({'c': c, 't': t, 'l': l, 'h': h, 'a': a, 'o': o, 'u': u if u.startswith('https://agones.gr/') or u.startswith('https://www.agones.gr/') else ''})
     return sorted(out, key=lambda x: x['c']), None
 
+STATS = '/var/www/smartbet/data/agstats.json'
+
+def _rows(v, n=60):
+    out = []
+    for r in (v or [])[:n]:
+        name, tid, pct, games, cnt = str(r[0])[:80], int(r[1] or 0), float(r[2]), int(r[3]), int(r[4])
+        if not name or not (0 <= pct <= 100) or games < 0 or not (0 <= cnt <= games): raise ValueError('γραμμή ' + name)
+        out.append([name, tid, pct, games, cnt])
+    return out
+
+def save_stats(st):
+    """Στατιστικά Agones: 1-Χ-2 και Over/Under ανά ομάδα και πρωτάθλημα, Top Facts. Μόνο αριθμοί και κείμενο, με όρια."""
+    doc = {'updated': ath_now().strftime('%Y-%m-%dT%H:%M:%S+02:00'), 'x12': {}, 'ou': {}, 'lg': {}, 'facts': {}}
+    for sec in ('x12', 'ou', 'lg'):
+        for k, v in (st.get(sec) or {}).items():
+            if re.fullmatch(r'[a-z0-9_X12]{1,20}', k): doc[sec][k] = _rows(v)
+    for k, v in (st.get('facts') or {}).items():
+        if not re.fullmatch(r'\d{4}-\d\d-\d\d_[1-4]', k): continue
+        rows = []
+        for f in (v or [])[:120]:
+            u = str(f[3] or '')
+            rows.append([str(f[0])[:5], int(f[1] or 0), str(f[2])[:80], u if u.startswith('https://agones.gr/') else '', str(f[4])[:300], int(f[5] or 0), str(f[6])[:12]])
+        doc['facts'][k] = rows
+    if len(doc['x12']) < 9 or len(doc['ou']) < 10: raise ValueError('λίγα στατιστικά')
+    json.dump(doc, open(STATS + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(STATS + '.tmp', STATS)
+    return {'x12': len(doc['x12']), 'ou': len(doc['ou']), 'lg': len(doc['lg']), 'facts': {k: len(v) for k, v in doc['facts'].items()}}
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def _send(self, code, msg):
@@ -43,6 +70,8 @@ class H(BaseHTTPRequestHandler):
             if n <= 0 or n > 3_000_000: return self._send(413, {'err': 'μέγεθος'})
             body = json.loads(self.rfile.read(n).decode('utf-8'))
             if hashlib.sha256(str(body.get('token', '')).encode()).hexdigest() != SHA: return self._send(403, {'err': 'κλειδί'})
+            if body.get('stats'):
+                return self._send(200, {'ok': save_stats(body['stats'])})
             try: prev = json.load(open(OUT, encoding='utf-8'))
             except Exception: prev = {'days': {}}
             now = ath_now(); res = {}
