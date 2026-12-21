@@ -14,7 +14,7 @@ def rep(old, new, count=1):
 
 SHIM = r'''<script>
 window.SBSRV=true;
-// Βάση SmartBet: διαβάζει το data/bundle.json του server (ενημέρωση κάθε 2 ώρες από το Agones)· δελτία, αγαπημένες και κατάσταση live μένουν στο κινητό.
+// Βάση SmartBet: data/bundle.json (ενημέρωση Claude) + data/cpl.json (ΟΠΑΠ και Agones από τον Chrome του χρήστη, κάθε 10 λεπτά)· δελτία, αγαπημένες και κατάσταση live μένουν στο κινητό.
 window.SBDB=(()=>{const LOCAL=new Set(['slips','favs','live','analysis']);let B={},B0={},AG={},etag='',aetag='',subs=[],loaded=false;
  const lsk=p=>'sbdb:'+p,lsget=p=>{try{return JSON.parse(localStorage.getItem(lsk(p))||'null')}catch(e){return null}};
  const get=p=>LOCAL.has(p.split('/')[0])?lsget(p):(B[p]??null);
@@ -25,8 +25,9 @@ window.SBDB=(()=>{const LOCAL=new Set(['slips','favs','live','analysis']);let B=
  const sub=(p,coll,cb)=>{const x={p,coll,cb};subs.push(x);if(loaded||LOCAL.has(p.split('/')[0]))setTimeout(()=>{try{cb(coll?snapColl(p):snapDoc(p))}catch(e){console.error(e)}},0);return ()=>{subs=subs.filter(y=>y!==x)}};
  async function pull(){try{const r=await fetch('data/bundle.json',{cache:'no-cache',headers:etag?{'If-None-Match':etag}:{}});
   let ch=false;if(r.status!==304){if(!r.ok)throw new Error(r.status);const j=await r.json();etag=r.headers.get('ETag')||'';B0=j.docs||{};window.SB_UPDATED=j.updated;ch=true}
-  try{const a=await fetch('data/agones.json',{cache:'no-cache',headers:aetag?{'If-None-Match':aetag}:{}});if(a.ok&&a.status!==304){aetag=a.headers.get('ETag')||'';AG=(await a.json()).days||{};ch=true}}catch(e){}
-  if(!ch)return;B={...B0};for(const [d,doc] of Object.entries(AG)){const k='coupons/'+d;if(doc&&doc.matches&&(!B[k]||String(doc.updated||'')>String(B[k].updated||'')))B[k]=doc}loaded=true;
+  try{const a=await fetch('data/cpl.json',{cache:'no-cache',headers:aetag?{'If-None-Match':aetag}:{}});if(a.ok&&a.status!==304){aetag=a.headers.get('ETag')||'';AG=await a.json();ch=true}}catch(e){}
+  if(!ch)return;B={...B0};for(const [d,doc] of Object.entries(AG.coupons||{})){const k='coupons/'+d;if(doc&&doc.matches&&(!B[k]||String(doc.updated||'')>=String(B[k].updated||'')))B[k]=doc}
+  for(const [d,doc] of Object.entries(AG.markets||{})){const k='markets/'+d;B[k]={...(B[k]||{}),...doc,m:{...((B[k]||{}).m||{}),...(doc.m||{})}}}loaded=true;
   for(const x of subs)if(!LOCAL.has(x.p.split('/')[0]))try{x.cb(x.coll?snapColl(x.p):snapDoc(x.p))}catch(e){console.error(e)}}catch(e){console.warn('bundle',e)}}
  pull();setInterval(()=>{if(!document.hidden)pull()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
  const doc=p=>({onSnapshot:(cb)=>sub(p,false,cb),get:async()=>snapDoc(p),
@@ -71,7 +72,12 @@ s = re.sub(r'<title>[^<]*</title>', '<title>SmartBet</title>', s, count=1)
 import os as _os
 SBNEW = open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'sbnew.js'), encoding='utf-8').read()
 rep("/* ---------- boot ---------- */", SBNEW + "\n/* ---------- boot ---------- */")
-rep('<a href="#sb" data-v="sb">🆚 SmartBet</a>', '')
+rep('<a href="#sb" data-v="sb">🆚 SmartBet</a>', '<a href="#stats" data-v="stats">📊 Στατιστικά</a>')
+rep("'xx','sb','apot','deltia'].includes(ok0)", "'xx','sb','stats','apot','deltia'].includes(ok0)")
+rep('<section class="view" id="v-apot">', '<section class="view" id="v-stats"><iframe id="statsf" title="Στατιστικά Agones" data-src="stats.html?embed=1" style="width:100%;height:calc(100vh - 150px);min-height:520px;border:0;border-radius:14px;background:#f3f5f2"></iframe></section>\n<section class="view" id="v-apot">')
+for pat in ['class="k">${m.c}<small>', 'big2">${m.c}</span>']:
+    n = s.count(pat); s = s.replace(pat, pat.replace('${m.c}', '${cdx(m.c)}'))
+s = s.replace('big2">${p.m.c}</span>', 'big2">${cdx(p.m.c)}</span>').replace('big2">${nx.m.c}</span>', 'big2">${cdx(nx.m.c)}</span>')
 rep('<div class="sub">Πρόταση: <b>${ours}</b> · SmartBet: <b>${sbt}</b>', '<div class="sub">Πρόταση: <b>${sbnTxt(d,m)}</b>', 2)
 rep("""if(p&&(p.verdict==='play'||p.verdict==='avoid'))h+=`<p>${p.verdict==='play'?'Πρόταση: <b>'+esc(p.pick)+'</b>':'<span class="warn">Αποφυγή</span>'} <button class="lnk" data-goto="${esc(day)}|${m.c}">Ανάλυση ›</button></p>`;""", "h+=sbnBlock(day,m);")
 rep("for(const p of picksAll())if(p.st==='play'&&", "for(const p of sbnRows(true).filter(sbnUp).map(r=>({...r,st:r.a.verdict==='play'&&r.q&&r.q.o?'play':'x'})))if(p.st==='play'&&")
@@ -95,6 +101,8 @@ CSS = """.nbc{background:var(--card,#fff);border:1px solid var(--line);border-ra
 .nbbars div b{display:block;font-size:15px;color:inherit}.nbbars div.sel{background:rgba(26,143,78,.28);outline:2px solid #1a8f4e}
 .nbrow{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line)}.nbrow>span:first-child{opacity:.7;flex:1 1 auto;min-width:0}
 .nbf{display:inline-flex;gap:3px;flex:none}.nbf i{font-style:normal;width:20px;height:20px;border-radius:5px;display:inline-grid;place-items:center;font-size:12px;font-weight:800;color:#fff}.nbf .w{background:#1a8f4e}.nbf .d{background:#9a8a2a}.nbf .l{background:#c43c3c}
+.nbag{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.nbag span{background:#fff4c2;color:#5a4800;border-radius:6px;padding:1px 6px;font:600 11.5px system-ui}
+.nbagd{background:#fffbe6;border:1px solid #f1e3a1;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13.5px;line-height:1.5}.nbcp{display:inline-flex;align-items:center;gap:6px;font-size:14px;margin-left:auto}.nbcp input{width:18px;height:18px;accent-color:#1a8f4e}
 .nblink{display:inline-block;margin-top:4px;color:#0f6b45;font-weight:700;cursor:pointer;padding:6px 0}.nbred{color:#c43c3c}.nbwhy{background:rgba(127,140,133,.12);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13.5px}.nbsmall{padding:6px 4px;font-size:14px;border-bottom:1px solid var(--line)}
 """
 s = s.replace('</head>', '<meta name="color-scheme" content="light only"><style>' + CSS + ':root,:root[data-theme=dark],html,body{color-scheme:light only!important}</style></head>', 1)

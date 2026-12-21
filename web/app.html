@@ -39,6 +39,8 @@ input,select{min-height:44px;border:1.5px solid var(--line);border-radius:10px;b
 .nbbars div b{display:block;font-size:15px;color:inherit}.nbbars div.sel{background:rgba(26,143,78,.28);outline:2px solid #1a8f4e}
 .nbrow{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line)}.nbrow>span:first-child{opacity:.7;flex:1 1 auto;min-width:0}
 .nbf{display:inline-flex;gap:3px;flex:none}.nbf i{font-style:normal;width:20px;height:20px;border-radius:5px;display:inline-grid;place-items:center;font-size:12px;font-weight:800;color:#fff}.nbf .w{background:#1a8f4e}.nbf .d{background:#9a8a2a}.nbf .l{background:#c43c3c}
+.nbag{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.nbag span{background:#fff4c2;color:#5a4800;border-radius:6px;padding:1px 6px;font:600 11.5px system-ui}
+.nbagd{background:#fffbe6;border:1px solid #f1e3a1;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13.5px;line-height:1.5}.nbcp{display:inline-flex;align-items:center;gap:6px;font-size:14px;margin-left:auto}.nbcp input{width:18px;height:18px;accent-color:#1a8f4e}
 .nblink{display:inline-block;margin-top:4px;color:#0f6b45;font-weight:700;cursor:pointer;padding:6px 0}.nbred{color:#c43c3c}.nbwhy{background:rgba(127,140,133,.12);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13.5px}.nbsmall{padding:6px 4px;font-size:14px;border-bottom:1px solid var(--line)}
 :root,:root[data-theme=dark],html,body{color-scheme:light only!important}</style></head>
 <body>
@@ -55,7 +57,7 @@ nav a[aria-current]{background:var(--bg);color:var(--ink)}
 <header>
  <div class="wrap">
   <div class="top"><h1>SmartBet<span>.</span></h1><div class="st" id="status">Φόρτωση…</div></div>
-  <nav><a href="#kouponi" data-v="kouponi">Κουπόνι</a><a href="#sk" data-v="sk">Αγώνες</a><a href="#ax" data-v="ax">Αξίζουν</a><a href="#dyn" data-v="dyn">🔥 Δυνατοί</a><a href="#tips" data-v="tips">Tipsters</a><a href="#tziroi" data-v="tziroi">Τζίροι</a><a href="#fav" data-v="fav">⭐ Αγαπημένες</a><a href="#watch" data-v="watch">Παρακολούθηση</a><a href="#forma" data-v="forma">Φόρμα</a><a href="#edres" data-v="edres">Έδρες</a><a href="#istoria" data-v="istoria">Προϊστορία</a><a href="#gkol" data-v="gkol">Γκολ</a><a href="#xx" data-v="xx">Χ</a><a href="#apot" data-v="apot">Αποτελέσματα</a><a href="#deltia" data-v="deltia">Δελτία</a></nav>
+  <nav><a href="#kouponi" data-v="kouponi">Κουπόνι</a><a href="#sk" data-v="sk">Αγώνες</a><a href="#ax" data-v="ax">Αξίζουν</a><a href="#dyn" data-v="dyn">🔥 Δυνατοί</a><a href="#tips" data-v="tips">Tipsters</a><a href="#tziroi" data-v="tziroi">Τζίροι</a><a href="#fav" data-v="fav">⭐ Αγαπημένες</a><a href="#watch" data-v="watch">Παρακολούθηση</a><a href="#forma" data-v="forma">Φόρμα</a><a href="#edres" data-v="edres">Έδρες</a><a href="#istoria" data-v="istoria">Προϊστορία</a><a href="#gkol" data-v="gkol">Γκολ</a><a href="#xx" data-v="xx">Χ</a><a href="#stats" data-v="stats">📊 Στατιστικά</a><a href="#apot" data-v="apot">Αποτελέσματα</a><a href="#deltia" data-v="deltia">Δελτία</a></nav>
  </div>
 </header>
 
@@ -231,6 +233,7 @@ nav a[aria-current]{background:var(--bg);color:var(--ink)}
  <div class="sbar" id="sbsel"><button data-sbf="diff" aria-pressed="true">Διαφωνούν</button><button data-sbf="same" aria-pressed="false">Συμφωνούν</button><button data-sbf="all" aria-pressed="false">Όλοι</button></div></div>
  <div id="lsb"></div>
 </section>
+<section class="view" id="v-stats"><iframe id="statsf" title="Στατιστικά Agones" data-src="stats.html?embed=1" style="width:100%;height:calc(100vh - 150px);min-height:520px;border:0;border-radius:14px;background:#f3f5f2"></iframe></section>
 <section class="view" id="v-apot">
  <div class="hero"><h2>Αποτελέσματα προτάσεων</h2><p class="muted">Μετά από κάθε αγώνα η αυτόματη ενημέρωση παίρνει το τελικό σκορ από το Agones.gr και βαθμολογεί την πρόταση. Ένα σκορ μετρά μόνο όταν διαβαστεί ίδιο σε δύο διαφορετικές ενημερώσεις. Η απόδοση είναι αυτή του κουπονιού πριν από τον αγώνα, και το κέρδος υπολογίζεται με 1 € σε κάθε πρόταση.</p></div>
  <div id="rsum"></div>
@@ -270,7 +273,7 @@ nav a[aria-current]{background:var(--bg);color:var(--ink)}
 
 <script>
 window.SBSRV=true;
-// Βάση SmartBet: διαβάζει το data/bundle.json του server (ενημέρωση κάθε 2 ώρες από το Agones)· δελτία, αγαπημένες και κατάσταση live μένουν στο κινητό.
+// Βάση SmartBet: data/bundle.json (ενημέρωση Claude) + data/cpl.json (ΟΠΑΠ και Agones από τον Chrome του χρήστη, κάθε 10 λεπτά)· δελτία, αγαπημένες και κατάσταση live μένουν στο κινητό.
 window.SBDB=(()=>{const LOCAL=new Set(['slips','favs','live','analysis']);let B={},B0={},AG={},etag='',aetag='',subs=[],loaded=false;
  const lsk=p=>'sbdb:'+p,lsget=p=>{try{return JSON.parse(localStorage.getItem(lsk(p))||'null')}catch(e){return null}};
  const get=p=>LOCAL.has(p.split('/')[0])?lsget(p):(B[p]??null);
@@ -281,8 +284,9 @@ window.SBDB=(()=>{const LOCAL=new Set(['slips','favs','live','analysis']);let B=
  const sub=(p,coll,cb)=>{const x={p,coll,cb};subs.push(x);if(loaded||LOCAL.has(p.split('/')[0]))setTimeout(()=>{try{cb(coll?snapColl(p):snapDoc(p))}catch(e){console.error(e)}},0);return ()=>{subs=subs.filter(y=>y!==x)}};
  async function pull(){try{const r=await fetch('data/bundle.json',{cache:'no-cache',headers:etag?{'If-None-Match':etag}:{}});
   let ch=false;if(r.status!==304){if(!r.ok)throw new Error(r.status);const j=await r.json();etag=r.headers.get('ETag')||'';B0=j.docs||{};window.SB_UPDATED=j.updated;ch=true}
-  try{const a=await fetch('data/agones.json',{cache:'no-cache',headers:aetag?{'If-None-Match':aetag}:{}});if(a.ok&&a.status!==304){aetag=a.headers.get('ETag')||'';AG=(await a.json()).days||{};ch=true}}catch(e){}
-  if(!ch)return;B={...B0};for(const [d,doc] of Object.entries(AG)){const k='coupons/'+d;if(doc&&doc.matches&&(!B[k]||String(doc.updated||'')>String(B[k].updated||'')))B[k]=doc}loaded=true;
+  try{const a=await fetch('data/cpl.json',{cache:'no-cache',headers:aetag?{'If-None-Match':aetag}:{}});if(a.ok&&a.status!==304){aetag=a.headers.get('ETag')||'';AG=await a.json();ch=true}}catch(e){}
+  if(!ch)return;B={...B0};for(const [d,doc] of Object.entries(AG.coupons||{})){const k='coupons/'+d;if(doc&&doc.matches&&(!B[k]||String(doc.updated||'')>=String(B[k].updated||'')))B[k]=doc}
+  for(const [d,doc] of Object.entries(AG.markets||{})){const k='markets/'+d;B[k]={...(B[k]||{}),...doc,m:{...((B[k]||{}).m||{}),...(doc.m||{})}}}loaded=true;
   for(const x of subs)if(!LOCAL.has(x.p.split('/')[0]))try{x.cb(x.coll?snapColl(x.p):snapDoc(x.p))}catch(e){console.error(e)}}catch(e){console.warn('bundle',e)}}
  pull();setInterval(()=>{if(!document.hidden)pull()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
  const doc=p=>({onSnapshot:(cb)=>sub(p,false,cb),get:async()=>snapDoc(p),
@@ -439,7 +443,7 @@ function renderCoupon(){
  for(const m of ms){
   if(m.l!==last){h+=`<h3 class="lg">${esc(m.l)}</h3>`;last=m.l}
   const th=teamTarget(m.h,m.l),ta=teamTarget(m.a,m.l);
-  h+=`<div class="m" data-m="${m.c}" title="Πατήστε για βαθμολογία και στοιχεία"><div class="k">${m.c}<small>${esc(m.t)}</small></div><div class="tm"><span class="t">${th?'<span class="star">★ </span>':''}${esc(m.h)}</span><span class="t">${ta?'<span class="star">★ </span>':''}${esc(m.a)}</span></div><div class="od">${(m.o||[]).length<3?'<span class="muted">χωρίς αποδόσεις</span>':m.o.map((o,i)=>`<button data-c="${m.c}" data-k="${PICK[i]}" class="${inB(m.c,PICK[i])?'sel':''}" aria-label="${esc(PICK[i]+' '+o)}"><small>${PICK[i]}</small>${f2(o)}${arrow(S.day,m.c,i)}</button>`).join('')}</div>${m.x?`<div class="xm">${mkts(m).slice(3).map(q=>chip(m,q)).join('')}</div>`:''}</div>`;
+  h+=`<div class="m" data-m="${m.c}" title="Πατήστε για βαθμολογία και στοιχεία"><div class="k">${cdx(m.c)}<small>${esc(m.t)}</small></div><div class="tm"><span class="t">${th?'<span class="star">★ </span>':''}${esc(m.h)}</span><span class="t">${ta?'<span class="star">★ </span>':''}${esc(m.a)}</span></div><div class="od">${(m.o||[]).length<3?'<span class="muted">χωρίς αποδόσεις</span>':m.o.map((o,i)=>`<button data-c="${m.c}" data-k="${PICK[i]}" class="${inB(m.c,PICK[i])?'sel':''}" aria-label="${esc(PICK[i]+' '+o)}"><small>${PICK[i]}</small>${f2(o)}${arrow(S.day,m.c,i)}</button>`).join('')}</div>${m.x?`<div class="xm">${mkts(m).slice(3).map(q=>chip(m,q)).join('')}</div>`:''}</div>`;
  }
  $('clist').innerHTML=h||'<div class="empty">Κανένας αγώνας με αυτά τα φίλτρα.</div>';
 }
@@ -527,7 +531,7 @@ function renderPicks(){
   const alts=(a&&a.data&&a.data.alts||[]).filter(x=>x.k!==a.pick);
   const det=a&&a.reasons?`<details class="an"><summary>Ανάλυση${p.st==='play'||p.st==='low'?' · '+esc(a.pick):' · αποφυγή'}${dp?` · στοιχεία ${Math.round(dp*100)}%`:''}</summary>${a.reasons.map(r=>esc(r)).join('<br>')}${alts.length?`<br><b>Άλλες αγορές που στηρίζουν τα στοιχεία:</b><br>${alts.map(x=>`${esc(x.k)}: ${Math.round(x.p*100)}%${x.odd?` @ ${x.est?'≈':''}${f2(x.odd)}`:''}${x.val!=null?` (αξία ${x.val>=0?'+':''}${Math.round(x.val*100)}%)`:''}`).join('<br>')}`:''}${warns.length?`<br><span class="warn">${warns.map(esc).join('<br>')}</span>`:''}${st?`<br><b>Φόρμα</b> (παλαιότερο → πιο πρόσφατο): ${esc(m.h)} ${fmtForm(st.hf)} · ${esc(m.a)} ${fmtForm(st.af)}`:''}${h2l}<br><span class="muted">Πηγή: Agones.gr (σελίδα αγώνα) · ${esc(ago(a.at))}${L?'<br>'+srcLine(L):''}</span></details>`:(a&&a.why?`<div class="an muted">${esc(a.why)}</div>`:'');
   return hd+`<div class="pk" id="pk-${d}-${m.c}" data-m="${m.c}" data-md="${esc(d)}" style="cursor:pointer">${circ}
-  <div><div class="nm"><span class="big2">${m.c}</span> · ${esc(m.t)} · ${esc(m.h)} - ${esc(m.a)}</div>
+  <div><div class="nm"><span class="big2">${cdx(m.c)}</span> · ${esc(m.t)} · ${esc(m.h)} - ${esc(m.a)}</div>
   <div class="why">${esc(m.l)} · <b>${esc(p.t.name)}</b>${p.t2?' και <b>'+esc(p.t2.name)+'</b>':''} ${tagsV2(p.t)}${warns.length?`<br><span class="warn">${warns.map(esc).join(' · ')}</span>`:''}</div></div>
   <div class="go">${(()=>{const R=(S.res[d]||{})[m.c];return R?`<span>${R.s[0]}-${R.s[1]} ${!R.ok?'<span class="res wait">επιβεβαιώνεται</span>':R.res==='won'?'<span class="res won">✓</span>':R.res==='lost'?'<span class="res lost">✗</span>':''}</span>`:''})()}${go}</div>
   <div class="xm">${mkts(m).slice(0,3).map(q=>chipD(m,q,d)).join('')}${p.q&&mkts(m).slice(3).some(q=>q.k===p.q.k)?chipD(m,p.q,d):''}</div>
@@ -610,7 +614,7 @@ function renderTargets(){
  const offTag=L=>L.off?'<span class="tag" style="background:#eef1f5;color:#4a5568">εκτός κουπονιού</span>':'';
  const rec=(x,lbl)=>x?`${lbl} ${x[0]}Ν ${x[1]}Ι ${x[2]}Η`:'';
  const q=fold(S.tq||''),qOn=q.length>=2;const vis=Ls.filter(L=>(L.teams||[]).length||favTeams(L).length||(((S.std||{})[L.l]||{}).total||[]).length).map(L=>{if(!qOn)return {...L,_o:S.openL.has(L.l)};if(fold(L.l).includes(q))return {...L,_o:true};const tm=L.teams.filter(t=>fold(t.name).includes(q));return tm.length?{...L,teams:tm,_o:true}:null}).filter(Boolean);
- $('tlist').innerHTML=(qOn&&!vis.length?`<div class="empty">Δεν βρέθηκε «${esc(S.tq)}» στις ομάδες που παρακολουθούμε.</div>`:'')+vis.map(L=>`<details class="tc lgd" data-lg="${esc(L.l)}"${L._o?' open':''}><summary><h3 style="display:flex;align-items:center;gap:8px;margin:0"><span class="chev">▸</span><span style="flex:1">${esc(L.l)} <span class="muted" style="font-size:14px;font-weight:600">(${L.teams.length} ${L.teams.length===1?'ομάδα':'ομάδες'}${favTeams(L).length?` · <span style="color:#e0a800">★ ${favTeams(L).length}</span>`:''})</span></span>${badge(L)}</h3></summary>${L.off?`<p class="muted" style="font-size:13px;margin:6px 0 0">${offTag(L)} Το πρωτάθλημα δεν έχει αγώνες στο κουπόνι (διακοπή ή τέλος σεζόν). Βαθμολογία από ${esc((L.src||[]).join(' + '))}, ${esc(new Date(L.at).toLocaleDateString('el-GR'))}. Όταν ξαναμπεί στο κουπόνι, περνά στο Agones.</p>`:''}<div style="margin-top:8px">${(()=>{const card=t=>{const nx=nextMatchOf(t.name,L.l);return `<div class="tm2"${nx?` data-m="${nx.m.c}" data-md="${esc(nx.d)}" style="cursor:pointer"`:''}><span><button class="favb" data-fav="${esc(favKey(L.l,t.name))}" aria-label="Αγαπημένη" aria-pressed="${isFav(L.l,t.name)}">${isFav(L.l,t.name)?'★':'☆'}</button> <b>${esc(t.name)}</b> ${t.fav?'<span class="tag" style="background:#fff3c4;color:#7a5b00">★ αγαπημένη</span> ':''}${(t.why||[]).length?tagsV2(t):''}${nx?`<br><span style="font-size:14px">▶ <span class="big2">${nx.m.c}</span> ${esc(dayName(nx.d))} ${esc(nx.m.t)} · ${esc(nx.m.h)} - ${esc(nx.m.a)}${nx.m.o&&nx.m.o.length===3?` · <b>${[0,1,2].map(i=>f2(nx.m.o[i])+arrow(nx.d,nx.m.c,i)).join(' / ')}</b>`:''}</span>`:'<br><span class="muted" style="font-size:13px">Δεν έχει αγώνα στο κουπόνι αυτές τις μέρες</span>'}<br><span class="muted">${t.pos?t.pos+'η θέση':''} · ${t.pts} β. σε ${t.p} αγ. · ${t.w}Ν ${t.d}Ι ${t.l}Η · γκολ ${t.gf}-${t.ga}<br>${rec(t.home,'Εντός')} · ${rec(t.away,'Εκτός')}</span></span><span style="text-align:end">${t.form?fmtForm(t.form):''}</span></div>`};const favs=favTeams(L).filter(t=>!L.teams.some(x=>norm(x.name)===norm(t.name)));const all=(((S.std||{})[L.l]||{}).total||[]).slice().sort((x,y)=>x.pos-y.pos);return favs.map(card).join('')+L.teams.map(t=>card({...t,fav:isFav(L.l,t.name)})).join('')+(all.length?`<details class="an favpick" data-fl="${esc(L.l)}" style="margin:8px 0"${(S.favOpen||new Set()).has(L.l)?' open':''}><summary>☆ Διάλεξε τις δικές σου ομάδες (${all.length})</summary>${all.map(r=>`<div class="tm2"><span>${r.pos}. <b>${esc(r.name)}</b> <span class="muted">${r.pts} β. · ${r.w}Ν ${r.d}Ι ${r.l}Η</span></span><button class="favb" data-fav="${esc(favKey(L.l,r.name))}" aria-pressed="${isFav(L.l,r.name)}">${isFav(L.l,r.name)?'★ αγαπημένη':'☆ ακολούθησε'}</button></div>`).join('')}</details>`:'');})()}<p class="muted" style="font-size:12px">${srcLine(L)} · ${esc(ago(L.at))}</p></div></details>`).join('')
+ $('tlist').innerHTML=(qOn&&!vis.length?`<div class="empty">Δεν βρέθηκε «${esc(S.tq)}» στις ομάδες που παρακολουθούμε.</div>`:'')+vis.map(L=>`<details class="tc lgd" data-lg="${esc(L.l)}"${L._o?' open':''}><summary><h3 style="display:flex;align-items:center;gap:8px;margin:0"><span class="chev">▸</span><span style="flex:1">${esc(L.l)} <span class="muted" style="font-size:14px;font-weight:600">(${L.teams.length} ${L.teams.length===1?'ομάδα':'ομάδες'}${favTeams(L).length?` · <span style="color:#e0a800">★ ${favTeams(L).length}</span>`:''})</span></span>${badge(L)}</h3></summary>${L.off?`<p class="muted" style="font-size:13px;margin:6px 0 0">${offTag(L)} Το πρωτάθλημα δεν έχει αγώνες στο κουπόνι (διακοπή ή τέλος σεζόν). Βαθμολογία από ${esc((L.src||[]).join(' + '))}, ${esc(new Date(L.at).toLocaleDateString('el-GR'))}. Όταν ξαναμπεί στο κουπόνι, περνά στο Agones.</p>`:''}<div style="margin-top:8px">${(()=>{const card=t=>{const nx=nextMatchOf(t.name,L.l);return `<div class="tm2"${nx?` data-m="${nx.m.c}" data-md="${esc(nx.d)}" style="cursor:pointer"`:''}><span><button class="favb" data-fav="${esc(favKey(L.l,t.name))}" aria-label="Αγαπημένη" aria-pressed="${isFav(L.l,t.name)}">${isFav(L.l,t.name)?'★':'☆'}</button> <b>${esc(t.name)}</b> ${t.fav?'<span class="tag" style="background:#fff3c4;color:#7a5b00">★ αγαπημένη</span> ':''}${(t.why||[]).length?tagsV2(t):''}${nx?`<br><span style="font-size:14px">▶ <span class="big2">${cdx(nx.m.c)}</span> ${esc(dayName(nx.d))} ${esc(nx.m.t)} · ${esc(nx.m.h)} - ${esc(nx.m.a)}${nx.m.o&&nx.m.o.length===3?` · <b>${[0,1,2].map(i=>f2(nx.m.o[i])+arrow(nx.d,nx.m.c,i)).join(' / ')}</b>`:''}</span>`:'<br><span class="muted" style="font-size:13px">Δεν έχει αγώνα στο κουπόνι αυτές τις μέρες</span>'}<br><span class="muted">${t.pos?t.pos+'η θέση':''} · ${t.pts} β. σε ${t.p} αγ. · ${t.w}Ν ${t.d}Ι ${t.l}Η · γκολ ${t.gf}-${t.ga}<br>${rec(t.home,'Εντός')} · ${rec(t.away,'Εκτός')}</span></span><span style="text-align:end">${t.form?fmtForm(t.form):''}</span></div>`};const favs=favTeams(L).filter(t=>!L.teams.some(x=>norm(x.name)===norm(t.name)));const all=(((S.std||{})[L.l]||{}).total||[]).slice().sort((x,y)=>x.pos-y.pos);return favs.map(card).join('')+L.teams.map(t=>card({...t,fav:isFav(L.l,t.name)})).join('')+(all.length?`<details class="an favpick" data-fl="${esc(L.l)}" style="margin:8px 0"${(S.favOpen||new Set()).has(L.l)?' open':''}><summary>☆ Διάλεξε τις δικές σου ομάδες (${all.length})</summary>${all.map(r=>`<div class="tm2"><span>${r.pos}. <b>${esc(r.name)}</b> <span class="muted">${r.pts} β. · ${r.w}Ν ${r.d}Ι ${r.l}Η</span></span><button class="favb" data-fav="${esc(favKey(L.l,r.name))}" aria-pressed="${isFav(L.l,r.name)}">${isFav(L.l,r.name)?'★ αγαπημένη':'☆ ακολούθησε'}</button></div>`).join('')}</details>`:'');})()}<p class="muted" style="font-size:12px">${srcLine(L)} · ${esc(ago(L.at))}</p></div></details>`).join('')
  +(bad.length||wait.length?`<div class="tc" style="grid-column:1/-1"><h3 class="warn">Πρωταθλήματα χωρίς επιβεβαιωμένη βαθμολογία ακόμη</h3>${bad.map(L=>`<div class="tm2"><b>${esc(L.l)}</b><span class="muted">${esc(L.check||'')}</span></div>`).join('')}${wait.map(L=>`<div class="tm2"><b>${esc(L.l)}</b><span class="muted">σε αναμονή της επόμενης ενημέρωσης</span></div>`).join('')}<p class="muted">Ξαναδοκιμάζονται αυτόματα κάθε ώρα. Μέχρι να επιβεβαιωθούν, οι ομάδες τους δεν μπαίνουν στη λίστα.</p></div>`:'');
 }
 function coupNames(L){
@@ -738,7 +742,7 @@ function renderGoals(){
   const okO=!!(q&&!q.est&&q.o>=1.3);if(k!=='o15'&&okO&&g.p>=0.65&&g.min>=0.5)V.push(r);else if(okO&&g.p>=need-0.05&&g.min>=0.4)H.push(r)}
  V.sort((a,b)=>b.g.p-a.g.p);H.sort((a,b)=>b.g.p-a.g.p);
  const pc=x=>Math.round(x*100)+'%';
- const kc=m=>`<div class="k" style="text-align:center"><span class="big2">${m.c}</span><small style="display:block;font-size:12px;color:var(--mut)">${esc(dayName(m.d))}<br>${esc(m.t)}</small></div>`;
+ const kc=m=>`<div class="k" style="text-align:center"><span class="big2">${cdx(m.c)}</span><small style="display:block;font-size:12px;color:var(--mut)">${esc(dayName(m.d))}<br>${esc(m.t)}</small></div>`;
  const row=x=>{const m=x.m,g=x.g;
   return `<div class="rk" data-m="${m.c}" data-md="${esc(m.d)}" style="cursor:pointer">${kc(m)}<div><div class="nm">${esc(m.h)} - ${esc(m.a)}</div>
   <div class="sub">Συνέβη στο <b>${pc(g.p)}</b> των αγώνων${g.p>=0.7&&g.min>=0.5?' · <b style="color:var(--up)">πολύ δυνατό</b>':''}</div>
@@ -763,7 +767,7 @@ function renderStats(){
  const pending=upcoming().length-ms.length;document.querySelectorAll('.sinfo').forEach(e=>e.textContent=`Στοιχεία από τις σελίδες αγώνων του Agones.gr (τελευταία ματς πρωταθλήματος και αναμετρήσεις), υπολογισμένα από την εφαρμογή. Έτοιμοι ${ms.length} από ${upcoming().length} ευρωπαϊκούς αγώνες· οι υπόλοιποι συμπληρώνονται στις ωριαίες ενημερώσεις.`);
  const head=n=>`<p class="muted">${n} ${pending?`· ${pending} αγώνες χωρίς στατιστικά ακόμη`:''}</p>`;
  const oddb=(m,k,i)=>`<button class="oddbig ${inB(m.c,k)?'sel':''}" data-c="${m.c}" data-k="${k}" data-day="${esc(m.d)}">${k} · ${f2(m.o[i])}</button>`;
- const kc=m=>`<div class="k" style="text-align:center"><span class="big2">${m.c}</span><small style="display:block;font-size:12px;color:var(--mut)">${esc(dayName(m.d))}<br>${esc(m.t)}</small></div>`;
+ const kc=m=>`<div class="k" style="text-align:center"><span class="big2">${cdx(m.c)}</span><small style="display:block;font-size:12px;color:var(--mut)">${esc(dayName(m.d))}<br>${esc(m.t)}</small></div>`;
  const when=m=>`${esc(m.h)} - ${esc(m.a)}`;
  // form
  const T=[];for(const m of ms){const s=ST[skey(m)],h=fc(s.hf),a=fc(s.af);if(h.n<6||a.n<6)continue;const side=h.ppg>=a.ppg?0:2,r=side===0?h:a,o=side===0?a:h;if(r.ppg-o.ppg<0.75)continue;T.push({m,side,r,o})}
@@ -1046,7 +1050,7 @@ function renderDraft(){
 function alert2(t){$('status').textContent=t}
 function save(){try{localStorage.setItem('kp-b',JSON.stringify({b:S.b,stake:S.stake,ks:S.ks}))}catch(e){}}
 function load(){try{const v=JSON.parse(localStorage.getItem('kp-b')||'null');if(v){S.b=v.b||[];S.stake=v.stake||1;S.ks=v.ks||null}}catch(e){}}
-function route(){const v=(location.hash||'#kouponi').slice(1);const ok0=v==='stoxoi'?'sk':v;const ok=['kouponi','sk','ax','dyn','tips','tziroi','fav','watch','forma','edres','istoria','gkol','xx','sb','apot','deltia'].includes(ok0)?ok0:'kouponi';
+function route(){const v=(location.hash||'#kouponi').slice(1);const ok0=v==='stoxoi'?'sk':v;const ok=['kouponi','sk','ax','dyn','tips','tziroi','fav','watch','forma','edres','istoria','gkol','xx','sb','stats','apot','deltia'].includes(ok0)?ok0:'kouponi';
  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+ok));
  document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.v===ok));
  try{localStorage.setItem('ktab',ok)}catch(e){}if(S._lastTab!==ok){const first=!S._lastTab;S._lastTab=ok;if(first)restoreScroll(ok);else{S._userNav=true;saveLive()}}}
@@ -1065,7 +1069,7 @@ function sysBlock(rows){
  const cols=nCk(N,k),stake=S.stake||1,ev=stake*ek(pk.map((p,i)=>p.q.o*pr[i]),k),mx=stake*ek(pk.map(p=>p.q.o),k);
  return `<div class="tc" style="margin-bottom:12px"><h3>Έτοιμο σύστημα ${k}/${N}</h3>
  <div class="sysb">${[4,5,6,7,8].filter(n=>n<=fut.length).map(n=>`<button data-sysn="${n}" aria-pressed="${n===N}">${n} αγώνες</button>`).join('')}</div>
- ${pk.map((p,i)=>`<div class="tm2"><span><span class="big2">${p.m.c}</span> ${esc(p.m.h)} - ${esc(p.m.a)}<br><span class="muted">${esc(p.q.k)} · στοιχεία ${Math.round(pr[i]*100)}%</span></span><b>${f2(p.q.o)}</b></div>`).join('')}
+ ${pk.map((p,i)=>`<div class="tm2"><span><span class="big2">${cdx(p.m.c)}</span> ${esc(p.m.h)} - ${esc(p.m.a)}<br><span class="muted">${esc(p.q.k)} · στοιχεία ${Math.round(pr[i]*100)}%</span></span><b>${f2(p.q.o)}</b></div>`).join('')}
  <div class="nums"><div><span>Στήλες</span><b>${cols}</b></div><div><span>Κόστος (${eur(stake)}/στήλη)</span><b>${eur(cols*stake)}</b></div><div><span>Μέγιστο κέρδος</span><b>${eur(mx)}</b></div><div><span>Πιάνει ${k}+ (στοιχεία)</span><b>${Math.round(pk2*100)}%</b></div><div><span>Μέση επιστροφή</span><b>${eur(ev)}</b></div></div>
  <p class="muted" style="font-size:12px">Οι πιθανότητες βγαίνουν από τα ποσοστά των πραγματικών αγώνων και θεωρούν τους αγώνες ανεξάρτητους· είναι εκτίμηση, όχι εγγύηση.</p>
  <div class="bar"><button class="btn acc" data-sysadd="${N}">Στο δελτίο (${k}/${N})</button></div></div>`}
@@ -1077,7 +1081,7 @@ function renderAx(){
   const chip=(lbl,v,txt)=>`<span class="tag" style="background:${v>=0.66?'#e6f4ea':v>=0.45?'var(--line)':'#fde8e8'};color:${v>=0.66?'#1e6b34':v>=0.45?'var(--ink)':'#9b1c1c'}">${lbl} ${txt}</span>`;
   const R=(S.res[p.day]||{})[m.c];
   return `<div class="pk" id="ax-${p.day}-${m.c}" data-m="${m.c}" data-md="${esc(p.day)}" style="cursor:pointer"><div class="sc ${pp(p)>=75?'hi':pp(p)<60?'lo':''}" title="Εκτίμηση από τα στοιχεία">${pp(p)}%</div>
-  <div><div class="nm"><span class="big2">${m.c}</span> · ${esc(new Date(p.day+'T12:00').toLocaleDateString('el-GR',{weekday:'short'}))} ${esc(m.t)} · ${esc(m.h)} - ${esc(m.a)}</div>
+  <div><div class="nm"><span class="big2">${cdx(m.c)}</span> · ${esc(new Date(p.day+'T12:00').toLocaleDateString('el-GR',{weekday:'short'}))} ${esc(m.t)} · ${esc(m.h)} - ${esc(m.a)}</div>
   <div class="why">${i+1}. <b>${esc(d.team)}</b> ${side?'εντός':'εκτός'} · ${esc(m.l)}<br>
   ${chip('Φόρμα',x.form,f2(d.ppg[0])+' β./αγ.')} ${chip(side?'Εντός':'Εκτός',x.ven,f2(d.vppg[0]))} ${chip('Αντίπαλος',x.opp,f2(d.ppg[1])+' β./αγ.')} ${chip('Προϊστορία',x.hs,h.n>=3?`${h.w}Ν ${h.d}Ι ${h.l}Η`:'λίγες ('+h.n+')')}${d.p?` <span class="tag" style="background:var(--pitch);color:#fff">${esc(a.pick)}: στοιχεία ${Math.round(d.p*100)}%${d.pm?' · απόδοση '+Math.round(d.pm*100)+'%':''}${d.val!=null?' · αξία '+(d.val>=0?'+':'')+Math.round(d.val*100)+'%':''}</span>`:''}
   ${(a.warns||[]).length?`<br><span class="warn">${a.warns.map(esc).join(' · ')}</span>`:''}${deepHtml(DEEP(p.day,m.c))}</div></div>
@@ -1114,7 +1118,7 @@ function renderMoney(){
  $('ylist').innerHTML=`<p class="muted">${rs.length} αγώνες (από ${rows.length} με τζίρο)</p>`+rs.slice(0,120).map(({d,m,x})=>{
   const bar=i=>{const p=Math.round(x.sh[i]*100),dl=Math.round((x.sh[i]-x.sh0[i])*100);return `<div style="display:grid;grid-template-columns:22px 1fr minmax(170px,auto);gap:6px;align-items:center;font-size:14px${x.flow===i?';font-weight:800':''}"><b>${L[i]}</b><div style="background:var(--line);border-radius:6px;height:12px;overflow:hidden"><div style="width:${p}%;height:100%;background:${x.flow===i?'var(--up)':'var(--acc,#2a6)'}"></div></div><span>${p}% · ${meur(x.v[i])}${x.n>1&&dl?` <span style="color:${dl>0?'var(--up)':'var(--down)'}">${dl>0?'▲':'▼'}${Math.abs(dl)}</span>`:''}${x.imp?` <small class="muted">(απ. ${Math.round(x.imp[i]*100)}%)</small>`:''}</span></div>`};
   const ou=x.ou[0]+x.ou[1];
-  return `<div class="pk" data-m="${m.c}" data-md="${esc(d)}" style="cursor:pointer;display:block"><div class="nm"><span class="big2">${m.c}</span> · ${esc(new Date(d+'T12:00').toLocaleDateString('el-GR',{weekday:'short'}))} ${esc(m.t)} · ${esc(m.h)} - ${esc(m.a)}</div>
+  return `<div class="pk" data-m="${m.c}" data-md="${esc(d)}" style="cursor:pointer;display:block"><div class="nm"><span class="big2">${cdx(m.c)}</span> · ${esc(new Date(d+'T12:00').toLocaleDateString('el-GR',{weekday:'short'}))} ${esc(m.t)} · ${esc(m.h)} - ${esc(m.a)}</div>
   <div class="why">${esc(m.l)} · τζίρος 1-Χ-2 (σύνολο): <b>${meur(x.tot)}</b>${x.flow!=null?` · <span style="color:var(--up);font-weight:800">πάνε τα λεφτά στο ${L[x.flow]}</span>`:''}</div>
   <div style="margin-top:6px;display:grid;gap:4px">${bar(0)}${bar(1)}${bar(2)}</div>
   <div class="why" style="margin-top:6px;font-size:13px">${x.av?`<b>Agones (παγκόσμια):</b> 1 ${meur(x.av[0])} · Χ ${meur(x.av[1])} · 2 ${meur(x.av[2])}`:'<b>Agones:</b> —'}<br>${x.bv?`<b>Matchbook:</b> 1 ${meur(x.bv[0])} · Χ ${meur(x.bv[1])} · 2 ${meur(x.bv[2])}`:'<b>Matchbook:</b> —'}</div>${ou?`<div class="why" style="margin-top:4px">Over ${Math.round(x.ou[0]/ou*100)}% (${meur(x.ou[0])}) · Under ${Math.round(x.ou[1]/ou*100)}% (${meur(x.ou[1])}) <small class="muted">(Agones)</small></div>`:''}
@@ -1141,7 +1145,7 @@ function renderDyn(){const el=$('ldyn');if(!el)return;const R=[];
  for(const m of upcoming()){for(const x of dynOf(ST[skey(m)],m)){const o=m.o&&m.o.length===3?m.o[x.side?2:0]:null,ip=o?(1/o)/m.o.reduce((a,b)=>a+1/b,0):null;
   if(o&&o<1.3)continue;R.push({m,x,o,ip})}}
  R.sort((a,b)=>(b.x.strong-a.x.strong)||b.x.score-a.x.score);
- const kc=m=>`<div class="k" style="text-align:center"><span class="big2">${m.c}</span><small style="display:block;font-size:12px;color:var(--mut)">${esc(dayName(m.d))}<br>${esc(m.t)}</small></div>`;
+ const kc=m=>`<div class="k" style="text-align:center"><span class="big2">${cdx(m.c)}</span><small style="display:block;font-size:12px;color:var(--mut)">${esc(dayName(m.d))}<br>${esc(m.t)}</small></div>`;
  const row=r=>{const m=r.m,x=r.x,k=x.side?'2':'1',dc=x.side?'Χ2':'1Χ',q=mkts(m).find(z=>z.k===k),q2=mkts(m).find(z=>z.k===dc&&z.o>=1.3);const wr=[...String(x.v)].filter(c=>c==='Ν').length/String(x.v).length;
   return `<div class="rk" data-m="${m.c}" data-md="${esc(m.d)}" style="cursor:pointer">${kc(m)}<div><div class="nm">${esc(x.team)} <span class="muted" style="font-weight:400">${x.side?'εκτός':'εντός'} · με ${esc(x.opp)}</span></div>
   <div class="sub">Φόρμα ${fmtForm(x.f)} <b>${f2(x.fp)}</b> β/αγ · ${x.side?'Εκτός':'Εντός'} ${fmtForm(x.v)} <b>${f2(x.vp)}</b> β/αγ</div>
@@ -1202,7 +1206,7 @@ function renderDraws(){
   if(!ours&&!tipX&&!monX)continue;const ip=x&&x.imp?x.imp[1]:(m.o&&m.o.length===3?(1/m.o[1])/m.o.reduce((a,o)=>a+1/o,0):null);
   R.push({m,dp,t,x,ours,tipX,monX,ip,grp:ours&&(tipX||monX)?0:ours?1:tipX?2:3})}
  const sc=r=>(r.dp?r.dp.p:0)+(r.tipX?r.t.w/r.t.n*0.3:0)+(r.monX?0.1:0);R.sort((a,b)=>a.grp-b.grp||sc(b)-sc(a));
- const kc=m=>`<div class="k" style="text-align:center"><span class="big2">${m.c}</span><small style="display:block;font-size:12px;color:var(--mut)">${esc(dayName(m.d))}<br>${esc(m.t)}</small></div>`;
+ const kc=m=>`<div class="k" style="text-align:center"><span class="big2">${cdx(m.c)}</span><small style="display:block;font-size:12px;color:var(--mut)">${esc(dayName(m.d))}<br>${esc(m.t)}</small></div>`;
  const row=r=>{const m=r.m,q=mkts(m).find(z=>z.k==='X'||z.k==='Χ');
   return `<div class="rk" data-m="${m.c}" data-md="${esc(m.d)}" style="cursor:pointer">${kc(m)}<div><div class="nm">${esc(m.h)} - ${esc(m.a)}</div>
   ${r.dp?`<div class="sub"><b>Εκτίμηση Χ ${Math.round(r.dp.p*100)}%</b> · ισοπαλίες ${r.dp.parts.map(p=>`${esc(p[0])} ${p[1]}/${p[2]}`).join(' · ')}</div><div class="sub">Αναμενόμενα γκολ ${f2(r.dp.lam)} · διαφορά δυναμικότητας ${f2(r.dp.diff)}${r.dp.diff<=0.4?' (ισοδύναμες)':''}</div>`:'<div class="sub muted">χωρίς αρκετά στοιχεία ακόμη</div>'}
@@ -1221,7 +1225,7 @@ function renderTips(){
  if(!rows.length){$('tplist').innerHTML='<div class="empty">Δεν υπάρχουν ακόμη προγνωστικά. Έρχονται με την ωριαία ενημέρωση.</div>';return}
  $('tplist').innerHTML=`<p class="muted">${rs.length} αγώνες (από ${rows.length} με 5+ ψήφους)</p>`+rs.map(r=>{const m=r.m,q=mkts(m).find(z=>z.k===r.t.pick);
   return `<div class="pk" data-m="${m.c}" data-md="${esc(r.d)}" style="cursor:pointer"><div class="sc ${r.pc>=0.7?'hi':r.pc<0.5?'lo':''}" title="Ποσοστό tipsters">${Math.round(r.pc*100)}%</div>
-  <div><div class="nm"><span class="big2">${m.c}</span> · ${esc(new Date(r.d+'T12:00').toLocaleDateString('el-GR',{weekday:'short'}))} ${esc(m.t)} · ${esc(m.h)} - ${esc(m.a)}</div>
+  <div><div class="nm"><span class="big2">${cdx(m.c)}</span> · ${esc(new Date(r.d+'T12:00').toLocaleDateString('el-GR',{weekday:'short'}))} ${esc(m.t)} · ${esc(m.h)} - ${esc(m.a)}</div>
   <div class="why">${esc(m.l)} · <b>${esc(r.t.pick)}</b>: ${r.t.w} από ${r.t.n} tipsters${r.ag?`<br><span style="color:${r.ag.ok?'var(--up)':r.ag.ok===false?'var(--down)':'var(--mut)'};font-weight:700">${r.ag.txt}</span>`:''}</div></div>
   <div class="go">${q?`<button class="oddbig ${inB(m.c,q.k)?'sel':''}" data-c="${m.c}" data-k="${esc(q.k)}" data-day="${esc(r.d)}">${esc(q.k)} · ${f2(q.o)}</button>`:''}</div></div>`}).join('');
 }
@@ -1230,7 +1234,7 @@ function openMatch(day,code){
  const m=(S.coupons[day]?.matches||[]).find(x=>x.c===code);if(!m)return;
  const L=S.std[m.l],TL=lgOf(m.l),st=ST[day+'|'+code],p=(S.pk[day]||{})[code],R=(S.res[day]||{})[code];
  const nh=norm(m.h),na=norm(m.a);
- let h=`<h2 style="font-size:22px"><span class="big2">${m.c}</span> · ${esc(m.t)}${m.u&&/^https:\/\/agones\.gr\//.test(m.u)?` <a href="${esc(m.u)}" target="_blank" rel="noopener" style="font-size:16px">Live ↗</a>`:''}</h2><p style="font-size:18px;font-weight:800;margin:2px 0">${esc(m.h)} - ${esc(m.a)}</p><p class="muted">${esc(m.l)}</p>`;
+ let h=`<h2 style="font-size:22px"><span class="big2">${cdx(m.c)}</span> · ${esc(m.t)}${m.u&&/^https:\/\/agones\.gr\//.test(m.u)?` <a href="${esc(m.u)}" target="_blank" rel="noopener" style="font-size:16px">Live ↗</a>`:''}</h2><p style="font-size:18px;font-weight:800;margin:2px 0">${esc(m.h)} - ${esc(m.a)}</p><p class="muted">${esc(m.l)}</p>`;
  {const ms=mkts(m),ko=new Date(day+'T'+m.t+':00');if(ms.length){h+=`<h3 style="margin-top:10px">Αποδόσεις ΟΠΑΠ${ko<new Date()?' <span class="muted" style="font-size:13px">(ο αγώνας έχει ξεκινήσει)</span>':''}</h3><div class="xm">${ms.map((q,i)=>{const b=chipD(m,q,day);const k=['1','Χ','2'].indexOf(q.k);return k>=0?b.replace(/<\/button>$/,arrow(day,m.c,k)+'</button>'):b}).join('')}</div>`;
   const oh=(S.oh[day]||{})[String(m.c)];if(oh&&oh.length>1){const a=oh[0],b=oh[oh.length-1];h+=`<p class="muted" style="font-size:13px">Αρχικές 1-Χ-2: ${f2(a[1])} / ${f2(a[2])} / ${f2(a[3])} → τώρα ${f2(b[1])} / ${f2(b[2])} / ${f2(b[3])}</p>`}}}
  if(R)h+=`<p>Τελικό: <b>${R.s[0]}-${R.s[1]}</b>${R.ok?'':' <span class="muted">(επιβεβαιώνεται)</span>'}</p>`;
@@ -1374,16 +1378,42 @@ function sbMergeSc(quiet){let ch=false;for(const [k,f] of Object.entries(S.fsLiv
 window.SBDBG=()=>({fsAt:S.fsAt,n:Object.keys(S.fsLive||{}).length,err:S.fsErr,sc:S.sc,want:sbAllStarted().map(z=>z.d+"|"+z.m.c+" "+z.m.h+"-"+z.m.a)});
 // ===== SmartBet: η μία ανάλυση (Flashscore + κουπόνι Agones) σε όλες τις καρτέλες =====
 const SBN={};let SBNat='';
+// αγώνες εκτός κουπονιού ΟΠΑΠ: ψευδο-κωδικός 100000+ (δεν παίζονται με κωδικό στο πρακτορείο)
+const cdx=c=>(+c>=100000?'<small style="font-size:11px">εκτός</small>':c);
+const cdl=m=>(m.xo||+m.c>=100000?'εκτός κουπονιού':'κωδ. '+m.c);
+try{S.onlyCp=localStorage.getItem('sb-onlycp')==='1'}catch(e){}
+// Στατιστικά Agones (ομάδες/πρωταθλήματα με τα περισσότερα 1-Χ-2 / Over-Under, Top Facts)
+let SBAG=null;
+async function sbagLoad(){try{const r=await fetch('data/agstats.json',{cache:'no-cache'});if(r.ok){const j=await r.json();if(!SBAG||SBAG.updated!==j.updated){SBAG=j;SBAG._ix=null;try{renderAx();renderDyn();renderGoals();renderDraws();renderPicks()}catch(e){}}}}catch(e){}}
+function sbagIx(){if(!SBAG)return null;if(SBAG._ix)return SBAG._ix;const ix={t:{},l:{}};
+ const addT=(k,lbl,kind)=>{(SBAG.x12[k]||SBAG.ou[k]||[]).forEach((r,i)=>{(ix.t[r[0]]=ix.t[r[0]]||[]).push({k,lbl,kind,pct:r[2],n:r[3],c:r[4],rk:i+1})})};
+ [['wins','Νίκες','1'],['home_wins','Νίκες εντός','1h'],['away_wins','Νίκες εκτός','1a'],['ties','Χ','X'],['home_ties','Χ εντός','Xh'],['away_ties','Χ εκτός','Xa'],['losses','Ήττες','L'],['home_losses','Ήττες εντός','Lh'],['away_losses','Ήττες εκτός','La'],['over_25','Over 2.5','O'],['under_25','Under 2.5','U']].forEach(x=>addT(...x));
+ const addL=(k,lbl,kind)=>{(SBAG.lg[k]||[]).forEach((r,i)=>{(ix.l[r[0]]=ix.l[r[0]]||[]).push({k,lbl,kind,pct:r[2],n:r[3],c:r[4],rk:i+1})})};
+ [['x12_X','Πρωτ. με πολλά Χ','X'],['overl_25','Πρωτ. με πολλά Over','O'],['underl_25','Πρωτ. με πολλά Under','U']].forEach(x=>addL(...x));
+ SBAG._ix=ix;return ix}
+// σήματα για έναν αγώνα: μόνο όσα αφορούν τη σωστή πλευρά (εντός για γηπεδούχο, εκτός για φιλοξενούμενο)
+function sbagChips(m){const ix=sbagIx();if(!ix)return [];const out=[];
+ for(const e of ix.t[m.h]||[])if(['Xh','1h','Lh','O','U','X'].includes(e.kind))out.push({...e,who:m.h});
+ for(const e of ix.t[m.a]||[])if(['Xa','1a','La','O','U','X'].includes(e.kind))out.push({...e,who:m.a});
+ const lgn=String(m.l||'').replace(/\s+/g,' ').trim();for(const [n,L] of Object.entries(ix.l))if(lgn&&(lgn===n||lgn.startsWith(n+':')||n.startsWith(lgn)))for(const e of L)out.push({...e,who:''});
+ return out}
+function sbagFacts(d,m){if(!SBAG||!SBAG.facts)return [];const u=String(m.u||'').replace('https://www.','https://'),o=[];
+ for(const ty of ['1','2','3','4'])for(const f of SBAG.facts[d+'_'+ty]||[])if((u&&f[3]===u)||(f[1]&&f[1]===m.c))o.push({txt:f[4],pt:f[6]});return o}
+const sbagHtml=m=>{const C=sbagChips(m);return C.length?`<div class="nbag">${C.slice(0,3).map(e=>`<span>${e.who?esc(e.who)+': ':''}${esc(e.lbl)} ${Math.round(e.pct)}%</span>`).join('')}</div>`:''};
+const sbagBoost=(m,kinds)=>sbagChips(m).filter(e=>kinds.includes(e.kind)).length;
 const PKN={'1':'Άσσος','Χ':'Ισοπαλία','2':'Διπλό','1Χ':'1Χ','Χ2':'Χ2','Over 2.5':'Over 2.5','GG':'Γκολ-Γκολ'};
 async function sbnLoad(){const ymd=x=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Athens'}).format(x);let ch=false;
  for(const k of [-1,0,1]){const d=ymd(new Date(Date.now()+k*864e5));try{const r=await fetch('data/sb_'+d+'.json',{cache:'no-cache'});if(!r.ok)continue;const j=await r.json();
   if(!SBN[d]||SBN[d].updated!==j.updated){SBN[d]=j;ch=true}}catch(e){}}
  if(ch){try{renderAx();renderDyn();renderGoals();renderDraws();renderPicks();renderFavs();renderWatchToday()}catch(e){console.error(e)}}}
 setInterval(()=>{if(!document.hidden)sbnLoad()},120000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sbnLoad()});
+setInterval(()=>{if(!document.hidden)sbagLoad()},300000);
+function sbStatsTab(){if((location.hash||'')!=='#stats')return;const f=document.getElementById('statsf');if(f&&!f.src)f.src=f.dataset.src}
+window.addEventListener('hashchange',sbStatsTab);setTimeout(sbStatsTab,300);
 const sbnA=(d,c)=>(((SBN[d]||{}).m||{})[String(c)])||null;
 const sbnPP=a=>Math.round(100*((a&&a.pp)||0));
 function sbnRows(fromToday){const out=[],td=today();for(const d of Object.keys(SBN).sort()){if(fromToday&&d<td)continue;const c=S.coupons[d];if(!c)continue;
- for(const m of c.matches||[]){const a=sbnA(d,m.c);if(a)out.push({day:d,m,a,q:a.pick?{k:a.pick,o:a.odd,est:false}:null})}}return out}
+ for(const m of c.matches||[]){if(S.onlyCp&&(m.xo||m.c>=100000))continue;const a=sbnA(d,m.c);if(a)out.push({day:d,m,a,q:a.pick?{k:a.pick,o:a.odd,est:false}:null})}}return out}
 const sbnForm=s=>`<span class="nbf">${[...(s||'')].slice(0,8).map(c=>`<i class="${c==='Ν'?'w':c==='Ι'?'d':'l'}">${c}</i>`).join('')}</span>`;
 function sbnWhy(m,a){const o=[];
  if(a.pick==='1'||a.pick==='2'){const t=a.pick==='1'?m.h:m.a,f=(a.pick==='1'?a.hf:a.af)||'',v=(a.pick==='1'?a.hhf:a.aaf)||'';
@@ -1401,17 +1431,18 @@ function sbnDetail(d,m,a){if(!a||a.lh==null)return `<div class="nbwhy">${esc(a&&
   <div class="nbrow"><span>${esc(m.a)} εκτός</span>${sbnForm(a.aaf)}</div>
   <div class="nbrow"><span>Προϊστορία</span><span>${(a.h2h||[]).slice(0,8).map(esc).join(' · ')||'—'}</span></div>
   <div class="nbrow"><span>Απουσίες</span><span>${esc(m.h)}: <b class="${(a.out?.home||[]).length?'nbred':''}">${(a.out?.home||[]).length}</b>${(a.out?.home||[]).length?' ('+esc(a.out.home.join(', '))+')':''}<br>${esc(m.a)}: <b class="${(a.out?.away||[]).length?'nbred':''}">${(a.out?.away||[]).length}</b>${(a.out?.away||[]).length?' ('+esc(a.out.away.join(', '))+')':''}</span></div>
-  <div class="nbwhy">${sbnWhy(m,a)}</div>`}
+  <div class="nbwhy">${sbnWhy(m,a)}</div>${(()=>{const F=sbagFacts(d,m),C=sbagChips(m);return (C.length||F.length)?`<div class="nbagd"><b>Στατιστικά Agones</b>${C.map(e=>`<div>${e.who?esc(e.who)+' — ':''}${esc(e.lbl)}: ${Math.round(e.pct)}% (${e.c}/${e.n}) · ${e.rk}η θέση</div>`).join('')}${F.map(f=>`<div>• ${esc(f.txt)} <b>[${esc(String(f.pt).replace('X','Χ'))}]</b></div>`).join('')}</div>`:''})()}`}
 function sbnCard(r,opts){const {day:d,m,a}=r,o=opts||{},pp=o.pp!=null?o.pp:sbnPP(a),key=d+'|'+m.c,open=(S.nbo||(S.nbo=new Set())).has(key);
  const v=(S.sc[d]||{})[m.c],sc=v?`<b class="nblive">${v[0]}-${v[1]} ${v[2]==='FT'?'τελ.':esc(v[2])}</b> · `:'';
  const k=o.k||a.pick,odd=o.o!==undefined?o.o:a.odd;
  const add=k&&odd?`<button class="nbadd ${inB(m.c,k)?'sel':''}" data-c="${m.c}" data-k="${esc(k)}" data-day="${esc(d)}">${inB(m.c,k)?'✓ στο δελτίο':'＋ δελτίο'}</button>`:'';
  return `<div class="nbc ${open?'open':''}" data-nb="${esc(key)}"><div class="nbtop"><div class="nbpct ${pp>=75?'':pp>=65?'nbm':'nblo'}">${pp}%</div>
-  <div class="nbmid"><div class="nbnm">${esc(m.h)} – ${esc(m.a)}</div><div class="nbsub">${sc}${d!==today()?esc(dayName(d))+' ':''}${esc(m.t)} · κωδ. ${m.c} · ${esc(m.l)}</div></div>
+  <div class="nbmid"><div class="nbnm">${esc(m.h)} – ${esc(m.a)}</div><div class="nbsub">${sc}${d!==today()?esc(dayName(d))+' ':''}${esc(m.t)} · ${cdl(m)} · ${esc(m.l)}</div>${sbagHtml(m)}</div>
   <div class="nbpick"><b class="nbpk">${esc(o.lbl||PKN[k]||k||'—')}</b><span class="nbod">${odd?'απόδ. '+(+odd).toFixed(2):'—'}</span>${add}</div></div>
   <div class="nbdet">${sbnDetail(d,m,a)}<div class="nblink" role="button" tabindex="0" data-m="${m.c}" data-md="${esc(d)}">Βαθμολογία, αποδόσεις & λεπτομέρειες ›</div></div></div>`}
 function sbnDays(rows){const ds=[...new Set(rows.map(r=>r.day))].sort();if(!S.nbday||!ds.includes(S.nbday))S.nbday=ds[0];
- return ds.length>1?`<div class="nbdays">${ds.map(d=>`<button data-nbday="${d}" aria-pressed="${d===S.nbday}">${esc(dayName(d))}</button>`).join('')}</div>`:''}
+ return `<div class="nbdays">${ds.length>1?ds.map(d=>`<button data-nbday="${d}" aria-pressed="${d===S.nbday}">${esc(dayName(d))}</button>`).join(''):''}<label class="nbcp"><input type="checkbox" class="nbcpchk" ${S.onlyCp?'checked':''}> Μόνο κουπόνι ΟΠΑΠ</label></div>`}
+document.addEventListener('change',e=>{if(!e.target.classList.contains('nbcpchk'))return;S.onlyCp=e.target.checked;try{localStorage.setItem('sb-onlycp',S.onlyCp?'1':'0')}catch(x){}renderAx();renderDyn();renderGoals();renderDraws();renderPicks()},true);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-nbday]');if(!b)return;e.stopPropagation();S.nbday=b.dataset.nbday;renderAx();renderDyn();renderGoals();renderDraws()},true);
 document.addEventListener('click',e=>{const b=e.target.closest('.nbadd');if(!b)return;e.stopPropagation();e.preventDefault();const c=+b.dataset.c,k=b.dataset.k,d=b.dataset.day;
  const m=(S.coupons[d]?.matches||[]).find(x=>x.c===c);if(!m)return;const q=mkts(m).find(x=>x.k===k);if(!q)return;
@@ -1435,17 +1466,19 @@ renderDyn=function(){const el=$('ldyn');if(!el)return;const R=[];const A0=sbnRow
  R.sort((x,y)=>y.p-x.p);
  el.innerHTML=dd+(R.length?`<p class="muted">${R.length} ομάδες με εκτίμηση νίκης 55%+ (πολύ δυνατοί: 70%+). Απόδοση κάτω από 1.30 δεν φαίνεται.</p>`+R.map(x=>sbnCard(x.r,{k:x.k,o:x.o,pp:Math.round(x.p*100),lbl:(x.k==='1'?x.r.m.h:x.r.m.a)+' νίκη'})).join(''):'<div class="empty">Καμία ομάδα με αρκετά δυνατή εκτίμηση νίκης αυτή τη μέρα.</div>')};
 renderGoals=function(){const el=$('lgkol');if(!el)return;const g=S.gk||'o25',K={o25:['Over 2.5',0.60],gg:['GG',0.60],o15:['Over 1.5',0.78]}[g]||['Over 2.5',0.6];
- const mo=(m,k)=>{const q=mkts(m).find(x=>x.k===k);return q?q.o:null};
- const A0=sbnRows(true).filter(sbnUp),dd=sbnDays(A0);const R=A0.filter(r=>r.day===S.nbday).map(r=>({r,p:(r.a.p||{})[K[0]]||0})).filter(x=>x.p>=K[1]).sort((x,y)=>y.p-x.p);
+ const mo=(m,k)=>{if(k==='Over 1.5'){const x=((S.mk||{})[S.nbday]||{})[m.c];if(x&&x.ou15)return x.ou15[0]}const q=mkts(m).find(x=>x.k===k);return q?q.o:null};
+ const A0=sbnRows(true).filter(sbnUp),dd=sbnDays(A0);const R=A0.filter(r=>r.day===S.nbday).map(r=>({r,p:(r.a.p||{})[K[0]]||0,b:sbagBoost(r.m,['O'])-sbagBoost(r.m,['U'])})).filter(x=>x.p>=K[1]).sort((x,y)=>(y.p+0.03*y.b)-(x.p+0.03*x.b));
  el.innerHTML=dd+(R.length?`<p class="muted">${R.length} αγώνες με εκτίμηση ${esc(K[0])} ${Math.round(K[1]*100)}%+.</p>`+R.map(x=>sbnCard(x.r,{k:K[0],o:mo(x.r.m,K[0]),pp:Math.round(x.p*100)})).join(''):`<div class="empty">Κανένας αγώνας με εκτίμηση ${esc(K[0])} ${Math.round(K[1]*100)}%+.</div>`)};
-renderDraws=function(){const el=$('lxx');if(!el)return;const A0=sbnRows(true).filter(sbnUp),dd=sbnDays(A0);const R=A0.filter(r=>r.day===S.nbday).filter(r=>r.a.p).map(r=>({r,p:r.a.p['Χ']||0})).filter(x=>x.p>=0.27).sort((x,y)=>y.p-x.p).slice(0,25);
- el.innerHTML=dd+(R.length?`<p class="muted">Οι αγώνες με τη μεγαλύτερη εκτίμηση ισοπαλίας (27%+). Ακόμη και τα καλύτερα Χ πιάνουν περίπου 1 στις 3.</p>`+R.map(x=>sbnCard(x.r,{k:'Χ',o:x.r.m.o&&x.r.m.o.length===3?x.r.m.o[1]:null,pp:Math.round(x.p*100)})).join(''):'<div class="empty">Δεν υπάρχουν ακόμη αγώνες με ανάλυση.</div>')};
+renderDraws=function(){const el=$('lxx');if(!el)return;const A0=sbnRows(true).filter(sbnUp),dd=sbnDays(A0);const R=A0.filter(r=>r.day===S.nbday).filter(r=>r.a.p).map(r=>({r,p:r.a.p['Χ']||0,b:sbagBoost(r.m,['X','Xh','Xa'])})).filter(x=>x.p>=0.27).sort((x,y)=>(y.p+0.03*y.b)-(x.p+0.03*x.b)).slice(0,25);
+ el.innerHTML=dd+(R.length?`<p class="muted">Οι αγώνες με τη μεγαλύτερη εκτίμηση ισοπαλίας (27%+). Πιο ψηλά όσοι έχουν και στατιστικά Agones για Χ (ομάδα ή πρωτάθλημα με πολλές ισοπαλίες). Ακόμη και τα καλύτερα Χ πιάνουν περίπου 1 στις 3.</p>`+R.map(x=>sbnCard(x.r,{k:'Χ',o:x.r.m.o&&x.r.m.o.length===3?x.r.m.o[1]:null,pp:Math.round(x.p*100)})).join(''):'<div class="empty">Δεν υπάρχουν ακόμη αγώνες με ανάλυση.</div>')};
 renderPicks=function(){const el=$('picks');if(!el)return;const rows=sbnRows(true);
- if(!rows.length){el.innerHTML='<div class="empty">Η ανάλυση ετοιμάζεται.</div>';return}
- let h='',last='';for(const r of rows.sort((x,y)=>x.day.localeCompare(y.day)||tkey(x.m.t).localeCompare(tkey(y.m.t))||x.m.c-y.m.c)){if(r.day!==last){last=r.day;h+=`<h3 class="lg" style="font-size:17px;margin-top:14px">${esc(dayName(r.day))}</h3>`}
-  h+=r.a.pick?sbnCard(r):`<div class="nbsmall"><span class="big2">${r.m.c}</span> ${esc(r.m.t)} · ${esc(r.m.h)} – ${esc(r.m.a)} <span class="muted">· ${r.a.verdict==='avoid'?'χωρίς πρόταση':esc(r.a.why||'αναμονή')}</span></div>`}
+ const cp=`<div class="nbdays"><label class="nbcp"><input type="checkbox" class="nbcpchk" ${S.onlyCp?'checked':''}> Μόνο κουπόνι ΟΠΑΠ</label></div>`;
+ if(!rows.length){el.innerHTML=cp+'<div class="empty">Η ανάλυση ετοιμάζεται.</div>';return}
+ let h=cp,last='';for(const r of rows.sort((x,y)=>x.day.localeCompare(y.day)||tkey(x.m.t).localeCompare(tkey(y.m.t))||x.m.c-y.m.c)){if(r.day!==last){last=r.day;h+=`<h3 class="lg" style="font-size:17px;margin-top:14px">${esc(dayName(r.day))}</h3>`}
+  h+=r.a.pick?sbnCard(r):`<div class="nbsmall"><span class="big2">${cdx(r.m.c)}</span> ${esc(r.m.t)} · ${esc(r.m.h)} – ${esc(r.m.a)} <span class="muted">· ${r.a.verdict==='avoid'?'χωρίς πρόταση':esc(r.a.why||'αναμονή')}</span></div>`}
  el.innerHTML=h};
-sbnLoad();
+sbnLoad();sbagLoad();
+window.SBNDBG=(d,c)=>{const m=((S.coupons[d]||{}).matches||[]).find(x=>x.c===c);return {ag:!!SBAG,chips:m?sbagChips(m):null,a:sbnA(d,c),rows:sbnRows(true).length,m}};
 
 /* ---------- boot ---------- */
 S._t0=Date.now();load();route();renderAll();

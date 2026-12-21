@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """SmartBet – δέκτης κουπονιού Agones. Τα στοιχεία τα στέλνει ο Chrome του χρήστη (από την ίδια τη σελίδα agones.gr).
 Δέχεται μόνο με σωστό κλειδί (ελέγχεται το sha256 του) και μόνο κουπόνι που περνά τους ελέγχους. Γράφει /var/www/smartbet/data/agones.json."""
-import hashlib, json, os, re, time
+import hashlib, json, os, re, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -58,6 +59,51 @@ def save_stats(st):
     json.dump(doc, open(STATS + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(STATS + '.tmp', STATS)
     return {'x12': len(doc['x12']), 'ou': len(doc['ou']), 'lg': len(doc['lg']), 'facts': {k: len(v) for k, v in doc['facts'].items()}}
 
+OPAP = '/var/www/smartbet/data/opap.json'
+
+def _odds(v, n):
+    try: v = [round(float(x), 2) for x in (v or [])]
+    except Exception: return []
+    return v if len(v) == n and all(1.0 < x < 1000 for x in v) else []
+
+def save_opap(days):
+    """Επίσημα δεδομένα ΟΠΑΠ (Pamestoixima) ανά μέρα: κωδικός (ή εκτός κουπονιού), ώρα, ομάδες, όλες οι βασικές αγορές."""
+    try: prev = json.load(open(OPAP, encoding='utf-8')).get('days') or {}
+    except Exception: prev = {}
+    now = ath_now(); res = {}
+    for D, doc in (days or {}).items():
+        if not re.fullmatch(r'\d{4}-\d\d-\d\d', D): continue
+        out, seen = [], set()
+        for e in (doc.get('matches') or [])[:400]:
+            eid = str(e.get('id', ''))[:20]
+            if not eid.isdigit() or eid in seen: continue
+            t = str(e.get('t', ''))
+            if not re.fullmatch(r'\d\d:\d\d', t) or not e.get('h') or not e.get('a'): continue
+            seen.add(eid)
+            c = int(e.get('c') or 0)
+            o = _odds(e.get('o'), 3)
+            if o and not (1.0 < sum(1 / x for x in o) < 1.25): o = []
+            mk = e.get('mk') or {}
+            mk = {'dc': _odds(mk.get('dc'), 3), 'gg': _odds(mk.get('gg'), 2), 'ou': _odds(mk.get('ou'), 2), 'ou15': _odds(mk.get('ou15'), 2),
+                  'ou35': _odds(mk.get('ou35'), 2), 'g': _odds(mk.get('g'), 4), 'ht': _odds(mk.get('ht'), 9)}
+            out.append({'id': eid, 'c': c if 0 < c < 10000 and not e.get('x') else 0, 'x': 1 if e.get('x') or not (0 < c < 10000) else 0,
+                        't': t, 'st': str(e.get('st', ''))[:12], 'l': str(e.get('l', ''))[:80], 'h': str(e['h'])[:80], 'a': str(e['a'])[:80],
+                        'he': str(e.get('he', ''))[:80], 'ae': str(e.get('ae', ''))[:80], 'o': o, 'mk': {k: v for k, v in mk.items() if v}})
+        old = (prev.get(D) or {}).get('matches') or []
+        if old and len(out) < 0.6 * len(old): res[D] = f'λίγοι αγώνες ({len(out)}/{len(old)})'; continue
+        prev[D] = {'date': D, 'updated': now.strftime('%Y-%m-%dT%H:%M:%S+02:00'), 'source': 'ΟΠΑΠ (Pamestoixima)', 'matches': out}
+        res[D] = {'κουπόνι': sum(1 for x in out if not x['x']), 'εκτός': sum(1 for x in out if x['x'])}
+    keep = (now.date() - timedelta(days=1)).isoformat()
+    doc = {'updated': now.strftime('%Y-%m-%dT%H:%M:%S+02:00'), 'days': {k: v for k, v in prev.items() if k >= keep}}
+    json.dump(doc, open(OPAP + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(OPAP + '.tmp', OPAP)
+    return res
+
+def rebuild():
+    try:
+        import cplmerge; cplmerge.build()
+    except Exception as e:
+        print('cpl', e)
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def _send(self, code, msg):
@@ -72,6 +118,9 @@ class H(BaseHTTPRequestHandler):
             if hashlib.sha256(str(body.get('token', '')).encode()).hexdigest() != SHA: return self._send(403, {'err': 'κλειδί'})
             if body.get('stats'):
                 return self._send(200, {'ok': save_stats(body['stats'])})
+            if body.get('opap'):
+                r = save_opap(body['opap']); rebuild()
+                return self._send(200, {'ok': r})
             try: prev = json.load(open(OUT, encoding='utf-8'))
             except Exception: prev = {'days': {}}
             now = ath_now(); res = {}
@@ -91,6 +140,7 @@ class H(BaseHTTPRequestHandler):
             days = {k: v for k, v in days.items() if k >= keep}
             doc = {'updated': now.strftime('%Y-%m-%dT%H:%M:%S+02:00'), 'days': days}
             json.dump(doc, open(OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(OUT + '.tmp', OUT)
+            rebuild()
             self._send(200, {'ok': res})
         except Exception as e:
             self._send(400, {'err': str(e)[:200]})

@@ -99,13 +99,15 @@ def analyse(m, fd, now_ts, mk=None):
     return res
 
 def coupons_merged(B):
-    """Κουπόνι: το πιο πρόσφατο από (α) bundle (ενημέρωση Claude) και (β) agones.json (Chrome του χρήστη)."""
-    out = {k[8:]: v for k, v in B.items() if k.startswith('coupons/')}
-    A = (load(f'{WWW}/data/agones.json', {}) or {}).get('days') or {}
-    for d, doc in A.items():
-        if doc.get('matches') and (d not in out or str(doc.get('updated', '')) > str(out[d].get('updated', ''))):
-            out[d] = doc
-    return out
+    """Κουπόνι ανά μέρα από το ενιαίο cpl.json (ΟΠΑΠ + Agones + bundle)."""
+    import cplmerge
+    try: cplmerge.build()
+    except Exception as e: print('cpl', e)
+    return cplmerge.coupons()[0]
+
+def markets_merged():
+    import cplmerge
+    return cplmerge.coupons()[1]
 
 def run(now=None):
     B = (load(f'{WWW}/data/bundle.json', {}) or {}).get('docs') or {}
@@ -114,11 +116,12 @@ def run(now=None):
     ath = now + timedelta(hours=2)
     out = {}
     CP = coupons_merged(B)
+    MKS = markets_merged()
     for i in (0, 1):
         d = (ath.date() + timedelta(days=i)).isoformat()
         c = CP.get(d)
         if not c: continue
-        MK = (B.get(f'markets/{d}') or {}).get('m') or {}
+        MK = (MKS.get(d) or {}).get('m') or (B.get(f'markets/{d}') or {}).get('m') or {}
         R = {}
         for m in c.get('matches') or []:
             mid = M.get(f"{d}|{m['c']}")

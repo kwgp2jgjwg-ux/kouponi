@@ -37,6 +37,7 @@ def mapping(coupons, live_days, old):
             best, second = None, 0
             for r in rows:
                 sh, sa = E.sim_mb(r['h'], m['h']), E.sim_mb(r['a'], m['a'])
+                if m.get('he'): sh, sa = max(sh, E.sim_mb(r['h'], m['he'])), max(sa, E.sim_mb(r['a'], m.get('ae') or ''))
                 v = min(sh, sa) + (0.15 if r.get('t') == m['t'] else (-0.3 if r.get('t') else 0)); tot = sh + sa
                 k = v + 0.5 * tot
                 if not best or k > best[0]: second = best[0] if best else second; best = (k, v, tot, r)
