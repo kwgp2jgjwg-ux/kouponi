@@ -158,6 +158,12 @@ def loop():
                         time.sleep(3)
                     b.close()
             have = sum(1 for k, v in M.items() if os.path.exists(f'{OUT}/{v}.json'))
+            pairs = []  # για έλεγχο: ελληνικά ονόματα του κουπονιού ↔ τίτλος της σελίδας του Flashscore
+            for d, c in coupons.items():
+                for m in c.get('matches') or []:
+                    mid = M.get(f"{d}|{m['c']}"); v = load(f'{OUT}/{mid}.json', {}) if mid else {}
+                    pairs.append([d, m['c'], m['t'], m['h'] + ' - ' + m['a'], mid, (v or {}).get('title', '')[:60], (v or {}).get('bc', '')[:50]])
+            save(f'{OUT}/pairs.json', pairs)
             total = sum(len(c.get('matches') or []) for c in coupons.values())
             save(f'{OUT}/status.json', {'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'coupon': total, 'mapped': len(M), 'with_data': have,
                                          'this_loop': done, 'waiting': max(0, len(todo) - done), 'errors': errs[-10:]})
