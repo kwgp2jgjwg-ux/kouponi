@@ -184,9 +184,10 @@ function rowsFor(d){
     case 'play': return {R: R.filter(r => r.play && up(r)).sort((x,y) => y.p - x.p), note:'Οι προτάσεις της ανάλυσης για αγώνες που δεν έχουν αρχίσει, από την πιο σίγουρη. Δεν περιλαμβάνουν απόδοση κάτω από 1.30.'};
     case 'win': {const o = []; for (const r of R.filter(up)) if (r.P) for (const k of ['1','2']) {const od = oo(r)[k]; if (r.P[k] >= .55 && !(od && od < MIN_ODD)) o.push({...r, k, p:r.P[k], o:od, low:false, lbl:(k==='1'?r.m.h:r.m.a)})}
       return {R: o.sort((x,y) => y.p - x.p), note:'Ομάδες με εκτίμηση νίκης 55%+ (πολύ δυνατές: 70%+), από φόρμα, έδρα και προϊστορία. Απόδοση κάτω από 1.30 δεν φαίνεται.'}}
-    case 'goals': {const o = []; for (const r of R.filter(up)) if (r.P){const c = [['Over 2.5',.60],['GG',.60],['Over 1.5',.80]].filter(([k,t]) => r.P[k] >= t && !(oo(r)[k] && oo(r)[k] < MIN_ODD)).sort((x,y) => r.P[y[0]] - r.P[x[0]])[0];
-        if (c) o.push({...r, k:c[0], p:r.P[c[0]], o:oo(r)[c[0]], low:false, b:agChips(r.m).filter(e => e.g==='O').length - agChips(r.m).filter(e => e.g==='U').length})}
-      return {R: o.sort((x,y) => (y.p + .03*y.b) - (x.p + .03*x.b)), note:'Over 2.5 ή Γκολ-Γκολ με εκτίμηση 60%+, Over 1.5 με 80%+. Πιο ψηλά όσοι έχουν και στατιστικά για Over.'}}
+    case 'goals': {const o = []; for (const r of R.filter(up)) if (r.P){   // κάθε αγώνας μία φορά, με Over 2.5 και Γκολ-Γκολ μαζί
+        const two = ['Over 2.5','GG'].map(k => {const od = oo(r)[k]; return {k, p:r.P[k], o:od, ok: r.P[k] >= .60 && !(od && od < MIN_ODD)}});
+        if (two.some(x => x.ok)) o.push({...r, two, p:Math.max(...two.filter(x => x.ok).map(x => x.p)), b:agChips(r.m).filter(e => e.g==='O').length - agChips(r.m).filter(e => e.g==='U').length})}
+      return {R: o.sort((x,y) => (y.p + .03*y.b) - (x.p + .03*x.b)), note:'Over 2.5 και Γκολ-Γκολ σε κάθε αγώνα. Μπαίνει όταν ένα από τα δύο έχει 60%+ · το αχνό δεν περνάει.'}}
     case 'x': {const o = R.filter(up).filter(r => r.P && r.P['Χ'] >= .27).map(r => ({...r, k:'Χ', p:r.P['Χ'], o:oo(r)['Χ'], low:false, b:agChips(r.m).filter(e => e.g==='X').length}));
       return {R: o.sort((x,y) => (y.p + .03*y.b) - (x.p + .03*x.b)).slice(0, 25), note:'Οι αγώνες με τη μεγαλύτερη εκτίμηση ισοπαλίας (27%+). Ακόμη και τα καλύτερα Χ πιάνουν περίπου 1 στις 3.'}}
     case 'fav': return {R: R.filter(r => fav(r.m.h) || fav(r.m.a)), note: (S.favs.length ? 'Οι αγώνες των ομάδων που ακολουθείς. Προσθέτεις ομάδα με το ☆ μέσα στον αγώνα.' : 'Δεν ακολουθείς ακόμη ομάδες. Άνοιξε έναν αγώνα και πάτα ☆ δίπλα στην ομάδα.') + (ls.get('favImp', false) ? '' : '<br><button class="btn" data-favimp="1" style="margin-top:8px">⭐ Φέρε τις ομάδες της παλιάς εφαρμογής</button>')};
@@ -206,7 +207,8 @@ function noPick(r){const a = r.a, w = (a && a.why) || '';
   const l = live(r.d, r.m); if (l && l.st !== 'sched') return 'άρχισε χωρίς ανάλυση';
   return a ? 'λίγα στοιχεία για ανάλυση' : 'δεν υπάρχουν στοιχεία'}
 function rowHtml(r){const m = r.m, d = r.d;
-  const right = r.k ? `<div class="pk ${r.low?'low':''}"><b>${esc(r.lbl ? r.lbl + ' νίκη' : PK[r.k]||r.k)}</b><span class="pp ${pclass(r.p)}">${Math.round(r.p*100)}%</span> <span>${r.o ? f2(r.o) : '—'}</span>${r.low ? '<span style="display:block;font-size:11px">κάτω από 1.30</span>' : ''}</div>`
+  const right = r.two ? `<div class="pk">${r.two.map(x => `<div style="${x.ok?'':'opacity:.55'}"><b style="font-size:13.5px;display:inline">${PK[x.k]}</b> <span class="pp ${x.ok?pclass(x.p):'lo'}">${Math.round(x.p*100)}%</span> <span>${x.o ? f2(x.o) : '—'}</span></div>`).join('')}</div>`
+    : r.k ? `<div class="pk ${r.low?'low':''}"><b>${esc(r.lbl ? r.lbl + ' νίκη' : PK[r.k]||r.k)}</b><span class="pp ${pclass(r.p)}">${Math.round(r.p*100)}%</span> <span>${r.o ? f2(r.o) : '—'}</span>${r.low ? '<span style="display:block;font-size:11px">κάτω από 1.30</span>' : ''}</div>`
     : `<div class="pk"><span>${esc(noPick(r))}</span></div>`;
   return `<div class="row" data-open="${d}|${m.c}"><div class="cd">${isX(m) ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${m.c}</b>`}<small>${esc(m.t)}</small></div>
    <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}</div></div>${right}</div>`}
