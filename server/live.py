@@ -105,6 +105,10 @@ def run_once(prev):
             if rows and len(rows) >= 5: ag[d] = rows; ERRS.pop(url, None)
             else:
                 tt = re.search(r'<title[^>]*>(.*?)</title>', page, re.S)
+                i = page.find('ii__match_row')
+                try:
+                    with open(os.path.join(os.path.dirname(OUT), 'ag_sample.txt'), 'w', encoding='utf-8') as f: f.write(page[max(0, i - 300):i + 4000])
+                except Exception: pass
                 ERRS[url] = f'λίγες γραμμές ({len(rows or {})}) μέγεθος {len(page)} τίτλος {(tt.group(1).strip() if tt else "-")[:60]} match_row {page.count("ii__match_row")} {time.strftime("%H:%M")}'
         except Exception as e:
             ERRS[url] = f'{type(e).__name__}: {e} {time.strftime("%H:%M")}'[:240]
