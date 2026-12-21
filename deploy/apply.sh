@@ -23,6 +23,7 @@ cat > /etc/caddy/Caddyfile <<CADDY
 $HOST {
 	root * /var/www/smartbet
 	encode gzip
+	reverse_proxy /in/* 127.0.0.1:8091
 	file_server
 	header Cache-Control "no-cache"
 }
@@ -91,3 +92,21 @@ UNIT
 systemctl daemon-reload; systemctl enable smartbet-fs; systemctl restart smartbet-fs
 free -m | head -2
 echo "apply: δοκιμή flashscore.com OK"
+
+# Δέκτης κουπονιού Agones (στέλνει ο Chrome του χρήστη)
+cat > /etc/systemd/system/smartbet-recv.service <<'UNIT'
+[Unit]
+Description=SmartBet – δέκτης κουπονιού Agones
+After=network-online.target
+[Service]
+User=sbapp
+ExecStart=/usr/bin/python3 /opt/smartbet/server/receiver.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload; systemctl enable smartbet-recv; systemctl restart smartbet-recv
+systemctl reload caddy || systemctl restart caddy
+echo "apply: δέκτης Agones OK"

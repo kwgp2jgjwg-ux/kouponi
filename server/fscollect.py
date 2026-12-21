@@ -128,7 +128,9 @@ def loop():
             now = ath_now().replace(tzinfo=None)
             B = (load(f'{WWW}/data/bundle.json', {}) or {}).get('docs') or {}
             days = [(now.date() + timedelta(days=i)).isoformat() for i in (0, 1)]
-            coupons = {d: B.get(f'coupons/{d}') for d in days if B.get(f'coupons/{d}')}
+            import sbfs
+            CP = sbfs.coupons_merged(B)
+            coupons = {d: CP[d] for d in days if CP.get(d)}
             live = (load(f'{WWW}/live.json', {}) or {}).get('days') or {}
             M = mapping(coupons, live, load(f'{OUT}/map.json', {}) or {})
             M = {k: v for k, v in M.items() if k[:10] >= days[0]}

@@ -98,15 +98,25 @@ def analyse(m, fd, now_ts, mk=None):
         res['verdict'] = 'low' if (res['odd'] and res['odd'] < 1.30) else 'play'
     return res
 
+def coupons_merged(B):
+    """Κουπόνι: το πιο πρόσφατο από (α) bundle (ενημέρωση Claude) και (β) agones.json (Chrome του χρήστη)."""
+    out = {k[8:]: v for k, v in B.items() if k.startswith('coupons/')}
+    A = (load(f'{WWW}/data/agones.json', {}) or {}).get('days') or {}
+    for d, doc in A.items():
+        if doc.get('matches') and (d not in out or str(doc.get('updated', '')) > str(out[d].get('updated', ''))):
+            out[d] = doc
+    return out
+
 def run(now=None):
     B = (load(f'{WWW}/data/bundle.json', {}) or {}).get('docs') or {}
     M = load(f'{WWW}/fsd/map.json', {}) or {}
     now = now or datetime.now(timezone.utc)
     ath = now + timedelta(hours=2)
     out = {}
+    CP = coupons_merged(B)
     for i in (0, 1):
         d = (ath.date() + timedelta(days=i)).isoformat()
-        c = B.get(f'coupons/{d}')
+        c = CP.get(d)
         if not c: continue
         MK = (B.get(f'markets/{d}') or {}).get('m') or {}
         R = {}

@@ -15,7 +15,7 @@ def rep(old, new, count=1):
 SHIM = r'''<script>
 window.SBSRV=true;
 // Βάση SmartBet: διαβάζει το data/bundle.json του server (ενημέρωση κάθε 2 ώρες από το Agones)· δελτία, αγαπημένες και κατάσταση live μένουν στο κινητό.
-window.SBDB=(()=>{const LOCAL=new Set(['slips','favs','live','analysis']);let B={},etag='',subs=[],loaded=false;
+window.SBDB=(()=>{const LOCAL=new Set(['slips','favs','live','analysis']);let B={},B0={},AG={},etag='',aetag='',subs=[],loaded=false;
  const lsk=p=>'sbdb:'+p,lsget=p=>{try{return JSON.parse(localStorage.getItem(lsk(p))||'null')}catch(e){return null}};
  const get=p=>LOCAL.has(p.split('/')[0])?lsget(p):(B[p]??null);
  const ids=c=>{const o=new Set();if(LOCAL.has(c)){for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i)||'';if(k.startsWith('sbdb:'+c+'/'))o.add(k.slice(6+c.length))}}else for(const p of Object.keys(B))if(p.startsWith(c+'/'))o.add(p.slice(c.length+1));return [...o]};
@@ -24,7 +24,9 @@ window.SBDB=(()=>{const LOCAL=new Set(['slips','favs','live','analysis']);let B=
  const fire=(only)=>{for(const x of subs){if(only&&!(x.p===only||only.startsWith(x.p+'/')))continue;try{x.cb(x.coll?snapColl(x.p):snapDoc(x.p))}catch(e){console.error(e)}}};
  const sub=(p,coll,cb)=>{const x={p,coll,cb};subs.push(x);if(loaded||LOCAL.has(p.split('/')[0]))setTimeout(()=>{try{cb(coll?snapColl(p):snapDoc(p))}catch(e){console.error(e)}},0);return ()=>{subs=subs.filter(y=>y!==x)}};
  async function pull(){try{const r=await fetch('data/bundle.json',{cache:'no-cache',headers:etag?{'If-None-Match':etag}:{}});
-  if(r.status===304)return;if(!r.ok)throw new Error(r.status);const j=await r.json();etag=r.headers.get('ETag')||'';B=j.docs||{};window.SB_UPDATED=j.updated;loaded=true;
+  let ch=false;if(r.status!==304){if(!r.ok)throw new Error(r.status);const j=await r.json();etag=r.headers.get('ETag')||'';B0=j.docs||{};window.SB_UPDATED=j.updated;ch=true}
+  try{const a=await fetch('data/agones.json',{cache:'no-cache',headers:aetag?{'If-None-Match':aetag}:{}});if(a.ok&&a.status!==304){aetag=a.headers.get('ETag')||'';AG=(await a.json()).days||{};ch=true}}catch(e){}
+  if(!ch)return;B={...B0};for(const [d,doc] of Object.entries(AG)){const k='coupons/'+d;if(doc&&doc.matches&&(!B[k]||String(doc.updated||'')>String(B[k].updated||'')))B[k]=doc}loaded=true;
   for(const x of subs)if(!LOCAL.has(x.p.split('/')[0]))try{x.cb(x.coll?snapColl(x.p):snapDoc(x.p))}catch(e){console.error(e)}}catch(e){console.warn('bundle',e)}}
  pull();setInterval(()=>{if(!document.hidden)pull()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
  const doc=p=>({onSnapshot:(cb)=>sub(p,false,cb),get:async()=>snapDoc(p),

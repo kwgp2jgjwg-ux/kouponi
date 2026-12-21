@@ -24,7 +24,7 @@ tail = open(log, errors='replace').read()[-1500:] if os.path.exists(log) else ''
 du = shutil.disk_usage('/')
 up = float(open('/proc/uptime').read().split()[0])
 svc = {}
-for s in ('smartbet-agent.timer', 'caddy', 'smartbet-live', 'smartbet-fs'):
+for s in ('smartbet-agent.timer', 'caddy', 'smartbet-live', 'smartbet-fs', 'smartbet-recv'):
     r = subprocess.run(['systemctl', 'is-active', s], capture_output=True, text=True)
     svc[s] = r.stdout.strip()
 out = {'at': time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'commit': commit[:10], 'apply': result, 'uptime_h': round(up / 3600, 1),
