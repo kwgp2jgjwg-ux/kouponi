@@ -97,6 +97,7 @@ input.num{width:90px;border:1px solid var(--line);border-radius:10px;padding:8px
 html.dark{--bg:#0d1813;--card:#15231c;--ink:#e2ebe5;--mut:#98ab9f;--line:#26392f;--acc:#239a62;--acc2:#3cbf7c;--hi:#f2c94c;--l:#ef6b6b;--live:#ff5a5a;--sel:#1d3f2d;
   --okb:#173d28;--okt:#7fe0a6;--nob:#4a1f22;--not:#ffaaaa;color-scheme:dark}
 html.dark .chips button,html.dark .btn.g,html.dark .sh .top .x{background:#22352b;color:var(--ink)}
+html.dark .chips button[aria-pressed=true]{background:var(--acc);color:#fff}
 html.dark .tools input[type=search]{background:var(--card);color:var(--ink)}
 html.dark nav.tabs{background:#111f18}
 html.dark .bars div{background:#1c2d25}html.dark .bars div.sel{background:#1f4a33}
@@ -848,7 +849,7 @@ setInterval(async () => {if (document.hidden || !['games', 'slip', 'lad'].includ
 (function(){const b = document.getElementById('thm'); if (!b) return;
   const set = () => {const dk = document.documentElement.classList.contains('dark'); b.textContent = dk ? '☀️' : '🌙'};
   set(); b.addEventListener('click', ev => {ev.stopPropagation(); const dk = document.documentElement.classList.toggle('dark');
-    try{localStorage.setItem('thm', dk ? 'dark' : 'light')}catch(e){} set()})})();
+    try{localStorage.setItem('thm', dk ? 'dark' : 'light')}catch(e){} set(); const fr = document.querySelector('.stats iframe'); if (fr) fr.contentWindow.location.reload()})})();
 </script>
 </body>
 </html>

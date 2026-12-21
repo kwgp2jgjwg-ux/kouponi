@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light only">
 <title>SmartBet – Στατιστικά (πρόταση εμφάνισης)</title>
+<script>try{if(localStorage.getItem('thm')!=='light')document.documentElement.classList.add('dark')}catch(e){document.documentElement.classList.add('dark')}</script>
 <style>
 :root{--bg:#f3f5f2;--card:#fff;--ink:#14211b;--mut:#5f6f66;--line:#e1e7e3;--acc:#0f6b45;--hi:#ffd447;--w:#1a8f4e;--d:#9a8a2a;--l:#c43c3c;color-scheme:light only}
 *{box-sizing:border-box;min-width:0}
@@ -42,6 +43,9 @@ h2{font-size:15px;color:var(--mut);margin:18px 4px 8px;font-weight:700}
 .note{font-size:12.5px;color:var(--mut);text-align:center;margin:18px 6px}
 .empty{color:var(--mut);padding:20px;text-align:center}
 .more{display:block;width:100%;border:0;background:none;color:var(--acc);font:700 14px system-ui;padding:12px}
+html.dark{--bg:#0d1813;--card:#15231c;--ink:#e2ebe5;--mut:#98ab9f;--line:#26392f;--acc:#3cbf7c;--hi:#f2c94c;--l:#ef6b6b;color-scheme:dark}
+html.dark header{background:#0a2a1f}html.dark .seg{background:#1c2d25}html.dark .seg button[aria-pressed=true]{background:#2c463a;color:var(--ink)}
+html.dark .it.cp{background:#2e2a12}html.dark .bar{background:#1c2d25}html.dark .fact .pt{background:#173d28}
 </style>
 </head>
 <body>
