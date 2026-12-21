@@ -55,3 +55,19 @@ systemctl daemon-reload
 systemctl enable smartbet-live
 systemctl restart smartbet-live
 echo "apply: φάση 1 (ζωντανά σκορ) OK"
+
+# Βήμα 1 (δοκιμή): Chrome χωρίς οθόνη για το flashscore.com
+if [ ! -x /opt/sbvenv/bin/python ]; then
+  apt-get -o DPkg::Lock::Timeout=900 install -y python3-venv
+  python3 -m venv /opt/sbvenv
+fi
+/opt/sbvenv/bin/pip install -q playwright
+export PLAYWRIGHT_BROWSERS_PATH=/opt/pw
+/opt/sbvenv/bin/python -m playwright install --with-deps chromium >/dev/null
+chmod -R a+rX /opt/pw
+install -d -o sbapp -g sbapp /var/www/smartbet/probe
+if [ ! -f /var/www/smartbet/probe/fs_report.json ] || [ "$DIR/server/fsprobe.py" -nt /var/www/smartbet/probe/fs_report.json ]; then
+  sudo -u sbapp env PLAYWRIGHT_BROWSERS_PATH=/opt/pw HOME=/tmp timeout 400 /opt/sbvenv/bin/python "$DIR/server/fsprobe.py" || echo "fsprobe απέτυχε"
+fi
+free -m | head -2
+echo "apply: δοκιμή flashscore.com OK"
