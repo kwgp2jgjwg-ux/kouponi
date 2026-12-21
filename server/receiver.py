@@ -4,7 +4,7 @@
 import hashlib, json, os, re, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from datetime import datetime, timedelta, timezone
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 
 OUT = '/var/www/smartbet/data/agones.json'
 SHA = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'deploy', 'agones_token.sha256')).read().strip()
@@ -210,6 +210,64 @@ def save_aikey(b):
     os.replace(AIKEY + '.tmp', AIKEY)
     return 200, {'set': True, 'last4': new[-4:]}
 
+SCAN_PROMPT = """Αυτή είναι φωτογραφία ή στιγμιότυπο οθόνης από δελτίο στοιχήματος ποδοσφαίρου (οποιασδήποτε εταιρείας: ΟΠΑΠ/Pamestoixima, Stoiximan, Novibet, bet365 κ.λπ.).
+Διάβασε προσεκτικά ΜΟΝΟ ό,τι γράφει το δελτίο και απάντησε ΜΟΝΟ με JSON, χωρίς άλλο κείμενο, σε αυτή τη μορφή:
+{"ok": true, "company": "εταιρεία ή null", "stake": ποσό σε € ή null, "total_odds": συνολική απόδοση ή null, "potential": πιθανό κέρδος ή null,
+ "system": "π.χ. 3/5 αν είναι σύστημα, αλλιώς null",
+ "sel": [{"home": "γηπεδούχος όπως γράφεται", "away": "φιλοξενούμενη όπως γράφεται", "home_gr": "γηπεδούχος στα ελληνικά όπως θα τη έγραφε το κουπόνι του ΟΠΑΠ", "away_gr": "φιλοξενούμενη στα ελληνικά",
+          "code": "κωδικός αγώνα ΟΠΑΠ αν φαίνεται, αλλιώς null", "date": "YYYY-MM-DD αν φαίνεται, αλλιώς null", "time": "HH:MM αν φαίνεται, αλλιώς null",
+          "pick": "η επιλογή όπως γράφεται", "k": "κανονικό σημείο", "odds": απόδοση ή null}]}
+Για το "k" χρησιμοποίησε ακριβώς ένα από: "1","Χ","2","1Χ","Χ2","12","Over 1.5","Under 1.5","Over 2.5","Under 2.5","Over 3.5","Under 3.5","GG","NG","Γκολ 0-1","Γκολ 2-3","Γκολ 4-6","Γκολ 7+".
+Το Χ είναι το ελληνικό κεφαλαίο Χ. «Goal/Goal», «Γκολ-Γκολ», «Both teams to score: Yes» = "GG"· «No Goal»/«Όχι» = "NG"· «Άσσος»/«Home» = "1"· «Ισοπαλία»/«Draw» = "Χ"· «Διπλό»/«Away» = "2"· «Διπλή ευκαιρία 1Χ» = "1Χ".
+Αν η επιλογή δεν είναι κανένα από αυτά (π.χ. σκόρερ, κόρνερ, ημίχρονο, χάντικαπ), βάλε "k": "άλλο".
+Τα μέρη που δεν διαβάζονται καθαρά άφησέ τα null, μην τα μαντεύεις. Αν η εικόνα δεν είναι δελτίο στοιχήματος, απάντησε {"ok": false, "why": "σύντομη εξήγηση στα ελληνικά"}."""
+
+def scan_slip(b):
+    key = aikey()
+    if not key: return 400, {'err': 'Δεν έχει μπει ακόμη το κλειδί της Anthropic (Δελτία → Ανάγνωση δελτίων από φωτογραφία).'}
+    img = str(b.get('img', '')); mt = str(b.get('mt', 'image/jpeg'))
+    if mt not in ('image/jpeg', 'image/png', 'image/webp', 'image/gif') or len(img) < 1000: return 400, {'err': 'Δεν ήρθε εικόνα.'}
+    # όριο ασφαλείας: έως 80 φωτογραφίες τη μέρα
+    cp = '/var/lib/smartbet/scan_count.json'; today = ath_now().date().isoformat()
+    try: cnt = json.load(open(cp, encoding='utf-8'))
+    except Exception: cnt = {}
+    if cnt.get('d') != today: cnt = {'d': today, 'n': 0}
+    if cnt['n'] >= 80: return 429, {'err': 'Έφτασε το όριο των 80 φωτογραφιών για σήμερα.'}
+    cnt['n'] += 1; json.dump(cnt, open(cp, 'w', encoding='utf-8'))
+    import urllib.request, urllib.error
+    payload = {'model': 'claude-sonnet-5-5', 'max_tokens': 2000,
+               'messages': [{'role': 'user', 'content': [{'type': 'image', 'source': {'type': 'base64', 'media_type': mt, 'data': img}},
+                                                         {'type': 'text', 'text': SCAN_PROMPT + f"\nΣημερινή ημερομηνία: {today}."}]}]}
+    req = urllib.request.Request('https://api.anthropic.com/v1/messages', method='POST', data=json.dumps(payload).encode(),
+                                 headers={'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'})
+    try:
+        r = json.loads(urllib.request.urlopen(req, timeout=90).read().decode())
+    except urllib.error.HTTPError as e:
+        try: msg = json.loads(e.read().decode()).get('error', {}).get('message', '')
+        except Exception: msg = ''
+        if e.code in (401, 403): return 502, {'err': 'Η Anthropic δεν δέχεται το κλειδί. Βάλε νέο κλειδί.'}
+        if 'credit' in msg.lower(): return 502, {'err': 'Τελείωσαν οι μονάδες στον λογαριασμό της Anthropic.'}
+        return 502, {'err': f'Η Anthropic απάντησε με σφάλμα ({e.code}). Δοκίμασε ξανά.'}
+    except Exception:
+        return 502, {'err': 'Δεν απάντησε η Anthropic. Δοκίμασε ξανά σε λίγο.'}
+    txt = ''.join(c.get('text', '') for c in r.get('content') or [] if c.get('type') == 'text')
+    m = re.search(r'\{.*\}', txt, re.S)
+    try: out = json.loads(m.group(0)) if m else None
+    except Exception: out = None
+    if not out: return 502, {'err': 'Δεν μπόρεσα να διαβάσω το δελτίο. Δοκίμασε πιο καθαρή φωτογραφία.'}
+    if not out.get('ok'): return 200, {'ok': False, 'why': str(out.get('why') or 'Η εικόνα δεν μοιάζει με δελτίο.')[:200]}
+    sel = []
+    for x in (out.get('sel') or [])[:40]:
+        g = lambda k: (str(x.get(k)).strip()[:80] if x.get(k) not in (None, '') else None)
+        try: od = float(str(x.get('odds')).replace(',', '.')) if x.get('odds') not in (None, '') else None
+        except Exception: od = None
+        sel.append({'home': g('home'), 'away': g('away'), 'home_gr': g('home_gr'), 'away_gr': g('away_gr'), 'code': g('code'),
+                    'date': g('date'), 'time': g('time'), 'pick': g('pick'), 'k': g('k'), 'odds': od})
+    num = lambda v: (float(str(v).replace(',', '.')) if v not in (None, '') and re.fullmatch(r'[\d.,]+', str(v)) else None)
+    return 200, {'ok': True, 'slip': {'company': (str(out.get('company'))[:40] if out.get('company') else None), 'stake': num(out.get('stake')),
+                                      'total_odds': num(out.get('total_odds')), 'potential': num(out.get('potential')),
+                                      'system': (str(out.get('system'))[:20] if out.get('system') else None), 'sel': sel}}
+
 def save_favs(b):
     dev = str(b.get('dev', ''))
     if not re.fullmatch(r'[a-z0-9]{8,32}', dev): raise ValueError('άκυρη συσκευή')
@@ -241,6 +299,10 @@ class H(BaseHTTPRequestHandler):
             if self.path.startswith('/in/aikey'):  # το κλειδί της Anthropic για την ανάγνωση δελτίων από φωτογραφία
                 if n > 4000: return self._send(413, {'err': 'μέγεθος'})
                 code, msg = save_aikey(body)
+                return self._send(code, msg)
+            if self.path.startswith('/in/scan'):  # φωτογραφία δελτίου → επιλογές (διαβάζει η Anthropic με το κλειδί του server)
+                if n > 3_000_000: return self._send(413, {'err': 'Η φωτογραφία είναι πολύ μεγάλη.'})
+                code, msg = scan_slip(body)
                 return self._send(code, msg)
             if self.path.startswith('/in/favs'):  # οι ομάδες που ακολουθεί ένα κινητό, για να βρίσκει ο server το πρόγραμμά τους
                 if n > 40_000: return self._send(413, {'err': 'μέγεθος'})
@@ -282,4 +344,4 @@ class H(BaseHTTPRequestHandler):
         except Exception as e:
             self._send(400, {'err': str(e)[:200]})
 
-HTTPServer(('127.0.0.1', 8091), H).serve_forever()
+ThreadingHTTPServer(('127.0.0.1', 8091), H).serve_forever()

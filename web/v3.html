@@ -385,6 +385,7 @@ function sysTable(sel, stake){const n = sel.length; if (n < 3) return ''; const 
   return `<table class="sys"><tr><th>Σύστημα</th><th>Όλα σωστά</th><th>1 χαμένο</th><th>2 χαμένα</th></tr>${rows.join('')}</table><div class="note">Το ποσό ${f2(stake)}€ μοιράζεται ίσα στις στήλες κάθε συστήματος. Με χαμένα: από τη χειρότερη ως την καλύτερη περίπτωση.</div>`}
 function renderSlip(){
   const sel = S.slip, tot = sel.reduce((x,s) => x*s.o, 1), H = [];
+  H.push(scanBox());
   H.push(`<h2>Νέο δελτίο</h2><div class="sec" style="margin:0">${sel.length ? sel.map((s,i) => `<div class="sl"><div><b>${s.x?'εκτός':s.c}</b> ${esc(s.h)} – ${esc(s.a)}<div class="lg">${esc(dayLbl(s.d))} ${esc(s.t)} · <b>${esc(PK[s.k]||s.k)}</b></div></div><b>${f2(s.o)}</b><button class="rm" data-rm="${i}">✕</button></div>`).join('')
     + `<div class="kv" style="margin-top:8px"><span>Ποσό</span><span><input class="num" id="stake" type="number" min="0.5" step="0.5" value="${S.stake}"> €</span></div><div class="kv"><span>Συνολική απόδοση</span><b>${f2(tot)}</b></div><div class="kv"><span>Πιθανό κέρδος (όλα σωστά)</span><b>${f2(tot*S.stake)} €</b></div>${sysTable(sel, S.stake)}
     <div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="save">Αποθήκευση δελτίου</button><button class="btn g" id="clr">Άδειασμα</button></div>`
@@ -396,7 +397,7 @@ function renderSlip(){
     const st = sl.sel.map(selState), won = st.filter(x => x.st === 'won').length, lost = st.filter(x => x.st === 'lost').length, T = sl.sel.reduce((x,s) => x*s.o, 1);
     const status = lost ? '<span class="lost">Χαμένο</span>' : won === sl.sel.length ? '<span class="won">Κερδισμένο</span>' : st.some(x => x.st === 'live') ? (st.every(x => x.st === 'won' || (x.st === 'live' && x.ok)) ? '<span class="live">Live · κερδίζει τώρα</span>' : '<span class="live">Live</span>') : 'Σε αναμονή';
     H.push(`<div class="sec" style="margin:8px 0"><div class="kv"><b>${esc(sl.name)}</b><span>${status}</span></div>${sl.sel.map((s,j) => {const x = st[j]; return `<div class="sl" style="grid-template-columns:1fr auto auto"><div>${esc(s.h)} – ${esc(s.a)}<div class="lg">${esc(PK[s.k]||s.k)} · ${f2(s.o)}</div></div><span class="${x.st==='won'?'won':x.st==='lost'?'lost':x.st==='live'?'live':''}">${x.sc||esc(s.t)}</span><span>${x.st==='won'?'✔':x.st==='lost'?'✖':x.st==='live'?(x.ok?'✔?':'…'):''}</span></div>`}).join('')}
-      <div class="kv"><span>${f2(sl.stake)}€ × ${f2(T)}</span><b>${f2(sl.stake*T)} €</b></div><button class="btn g" data-del="${i}" style="margin-top:6px">Διαγραφή</button></div>`);
+      ${sl.sys ? `<div class="kv"><span>Σύστημα ${esc(sl.sys)} · ποσό ${f2(sl.stake)}€</span><b>${sl.pot ? 'έως ' + f2(sl.pot) + ' €' : ''}</b></div>` : `<div class="kv"><span>${f2(sl.stake)}€ × ${f2(T)}</span><b>${f2(sl.stake*T)} €</b></div>`}${sl.co ? `<div class="lg">${esc(sl.co)} · από φωτογραφία</div>` : ''}<button class="btn g" data-del="${i}" style="margin-top:6px">Διαγραφή</button></div>`);
   }
   H.push(pushBox());
   H.push(aiBox());
@@ -442,6 +443,53 @@ function pushBox(){
     S.push ? `${[['goals','⚽ Γκολ στους αγώνες των δελτίων μου'],['slips','🎉 Δελτίο που κερδίζει live / κέρδισε / χάθηκε'],['favs','⭐ Γκολ, έναρξη και τελικό των ομάδων μου']].map(([k,l]) => `<label class="kv" style="align-items:center"><span>${l}</span><input type="checkbox" data-pp="${k}" ${P[k]!==false?'checked':''} style="width:22px;height:22px;accent-color:var(--acc2)"></label>`).join('')}<button class="btn g" id="poff" style="margin-top:8px">Απενεργοποίηση</button>`
     : `<div class="why" style="margin-top:0">Γκολ στα δελτία σου, δελτίο που κερδίζει live, και οι ομάδες που ακολουθείς — εσύ διαλέγεις τι θέλεις.</div><button class="btn" id="pon" style="margin-top:8px">Ενεργοποίηση ειδοποιήσεων</button>`}</div>`}
 
+/* ===== Δελτίο από φωτογραφία (κάμερα ή βιβλιοθήκη, οποιαδήποτε εταιρεία) ===== */
+const STOPW = new Set(['fc','fk','sc','ac','cf','cd','afc','sk','nk','united','city','club','εφ','ομιλος','πας','αε','ae']);
+function tsim(a, b){const T = s => nrm(s).split(' ').filter(w => w.length > 1 && !STOPW.has(w)); const A = T(a), B = T(b); let n = 0;
+  for (const w of A) if (B.includes(w)) n += 2; else if (w.length >= 4 && B.some(v => v.length >= 4 && v.slice(0, 4) === w.slice(0, 4))) n += 1; return n}
+function findMatch(x){
+  const ds = Object.keys(D.cp).filter(d => d >= ymd(-1)); let best = null, second = 0;
+  for (const d of ds) for (const m of D.cp[d].matches || []){
+    const sh = Math.max(0, ...[x.home, x.home_gr].filter(Boolean).map(n => Math.max(0, ...[m.h, m.he].filter(Boolean).map(t => tsim(n, t)))));
+    const sa = Math.max(0, ...[x.away, x.away_gr].filter(Boolean).map(n => Math.max(0, ...[m.a, m.ae].filter(Boolean).map(t => tsim(n, t)))));
+    const code = x.code && !isX(m) && String(m.c) === String(+x.code);
+    // και οι δύο ομάδες ταιριάζουν· ή η μία ταιριάζει ολόκληρη και συμφωνεί η ημέρα/ώρα (οι μεταγραφές ονομάτων διαφέρουν ανά εταιρεία)
+    const when = (x.date === d) + (!!x.time && x.time === m.t);
+    if (!code && !(sh && sa) && !(Math.max(sh, sa) >= 2 && when >= 1 && (x.time ? x.time === m.t : true))) continue;
+    const sc = sh + sa + (code ? 6 : 0) + (x.date === d ? 2 : 0) + (x.time && x.time === m.t ? 1 : 0) - (d < ymd(0) ? .5 : 0) - (code && !x.date ? .3 * ds.indexOf(d) : 0);
+    if (!best || sc > best.sc){second = best ? best.sc : second; best = {d, m, sc}} else if (sc > second) second = sc;
+  }
+  return best && (best.sc - second >= 1 || (x.code && String(best.m.c) === String(+x.code) && best.sc > second)) ? best : null}
+function scanRows(slip){return (slip.sel || []).map(x => {const f = findMatch(x); return {x, f, k: x.k && x.k !== 'άλλο' ? x.k : null}})}
+function scanBox(){const sc = S.scan;
+  if (!S.ai || !S.ai.set) return '';
+  let H = `<h2>Δελτίο από φωτογραφία</h2><div class="sec" style="margin:0"><input id="scanf" type="file" accept="image/*" style="display:none">`;
+  if (!sc) H += `<div class="why" style="margin-top:0">Φωτογράφισε ένα δελτίο ή διάλεξε στιγμιότυπο από τη βιβλιοθήκη, από οποιαδήποτε εταιρεία. Το διαβάζω και το βάζω στα δελτία σου για παρακολούθηση.</div><button class="btn" id="scango">📷 Ανέβασμα δελτίου</button>`;
+  else if (sc.busy) H += `<div class="why" style="margin-top:0">⏳ Διαβάζω το δελτίο… (10–20 δευτερόλεπτα)</div>`;
+  else if (sc.err) H += `<div class="why" style="margin-top:0">⚠️ ${esc(sc.err)}</div><button class="btn" id="scango">📷 Ξανά</button> <button class="btn g" id="scanx">Άκυρο</button>`;
+  else {const sl = sc.slip, R = sc.rows, ok = R.filter(r => r.f).length;
+    H += `<div class="why" style="margin-top:0">${esc(sl.company || 'Δελτίο')}${sl.system ? ' · Σύστημα ' + esc(sl.system) : ''}${sl.stake ? ' · ποσό ' + f2(sl.stake) + ' €' : ''}${sl.potential ? ' · πιθανό κέρδος ' + f2(sl.potential) + ' €' : ''}<br>Βρέθηκαν ${ok} από ${R.length} αγώνες στο κουπόνι.</div>`;
+    R.forEach((r, i) => {const x = r.x, f = r.f;
+      H += `<div class="sl" style="grid-template-columns:1fr auto"><div>${f ? `✓ <b>${isX(f.m) ? 'εκτός' : f.m.c}</b> ${esc(f.m.h)} – ${esc(f.m.a)}<div class="lg">${esc(dayLbl(f.d))} ${esc(f.m.t)} · <b>${esc(r.k ? (PK[r.k] || r.k) : (x.pick || '—'))}</b>${r.k ? '' : ' · δεν παρακολουθείται αυτόματα'}</div>`
+        : `⚠️ ${esc(x.home || '?')} – ${esc(x.away || '?')}<div class="lg">${esc(x.pick || '')} · δεν βρέθηκε στο κουπόνι. Κωδικός: <input class="num" data-scode="${i}" inputmode="numeric" style="width:70px"></div>`}</div><b>${x.odds ? f2(x.odds) : f && r.k && odds(f.d, f.m)[r.k] ? f2(odds(f.d, f.m)[r.k]) : '—'}</b></div>`});
+    H += `<div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="scansave">Αποθήκευση στα δελτία μου</button><button class="btn g" id="scanx">Άκυρο</button></div>`}
+  return H + '</div>'}
+function shrink(file){return new Promise((ok, no) => {const im = new Image(); im.onload = () => {const k = Math.min(1, 1800 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+  c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(im.src); ok(c.toDataURL('image/jpeg', .85).split(',')[1])};
+  im.onerror = () => no(new Error('img')); im.src = URL.createObjectURL(file)})}
+async function scanFile(file){S.scan = {busy:1}; renderSlip();
+  try{const img = await shrink(file); const r = await fetch('in/scan', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({img, mt:'image/jpeg'})}); const j = await r.json();
+    if (!r.ok) S.scan = {err: j.err || 'Δεν διαβάστηκε.'}; else if (!j.ok) S.scan = {err: j.why || 'Η εικόνα δεν μοιάζει με δελτίο.'}; else S.scan = {slip: j.slip, rows: scanRows(j.slip)}}
+  catch(e){S.scan = {err: 'Δεν στάλθηκε η φωτογραφία. Έλεγξε τη σύνδεση και δοκίμασε ξανά.'}}
+  if (S.tab === 'slip') renderSlip()}
+function scanSave(){const sc = S.scan; if (!sc || !sc.rows) return; const sl = sc.slip;
+  const sel = sc.rows.map(r => {const x = r.x, f = r.f, k = r.k || x.pick || 'άλλο';
+    if (f){const o = x.odds || odds(f.d, f.m)[k] || 1; return {d:f.d, c:f.m.c, k, o, h:f.m.h, a:f.m.a, t:f.m.t, x:isX(f.m) ? 1 : 0}}
+    return {d:null, c:null, k: x.pick ? x.pick : k, o: x.odds || 1, h: x.home || '?', a: x.away || '?', t: x.time || ''}});
+  S.slips.unshift({name: (sl.company ? sl.company + ' ' : 'Δελτίο ') + new Date().toLocaleString('el-GR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}), at: Date.now(),
+    stake: sl.stake || S.stake, sel, sys: sl.system || null, pot: sl.potential || null, co: sl.company || 'φωτογραφία'});
+  ls.set('slips', S.slips); S.scan = null; pushSync(); toast('Το δελτίο αποθηκεύτηκε'); render()}
+
 /* ===== Κλειδί για ανάγνωση δελτίων από φωτογραφία (μένει μόνο στον server) ===== */
 function aiBox(){const a = S.ai;
   return `<h2>Ανάγνωση δελτίων από φωτογραφία</h2><div class="sec" style="margin:0">${a && a.set
@@ -470,6 +518,9 @@ document.addEventListener('click', e => {
   if (b.dataset.day){S.day = b.dataset.day; return render()}
   if (b.dataset.flt){S.flt = b.dataset.flt; return renderGames()}
   if (b.id === 'aiSave') return aiSave();
+  if (b.id === 'scango'){const f = $('scanf'); f.value = ''; return f.click()}
+  if (b.id === 'scanx'){S.scan = null; return renderSlip()}
+  if (b.id === 'scansave') return scanSave();
   if (b.dataset.xv){S.xView = b.dataset.xv; return renderGames()}
   if (b.dataset.xday){const all = days().filter(d => d >= ymd(0)); let sel = S.xDays || all; sel = sel.includes(b.dataset.xday) ? sel.filter(d => d !== b.dataset.xday) : [...sel, b.dataset.xday]; S.xDays = sel.length ? sel : all; return renderGames()}
   if (b.dataset.favv){S.favView = b.dataset.favv; return renderGames()}
@@ -492,7 +543,10 @@ document.addEventListener('input', e => {
   if (e.target.id === 'q'){S.q = e.target.value; const p = e.target.selectionStart; renderGames(); const q = $('q'); q.focus(); q.setSelectionRange(p, p)}
   if (e.target.id === 'stake'){S.stake = Math.max(0.5, +e.target.value || 0.5); ls.set('stake', S.stake); const p = e.target.selectionStart; renderSlip(); const s = $('stake'); s.focus()}
 });
-document.addEventListener('change', e => {if (e.target.id === 'xN'){S.xN = +e.target.value; return renderGames()}
+document.addEventListener('change', e => {if (e.target.id === 'scanf' && e.target.files && e.target.files[0]) return scanFile(e.target.files[0]);
+  if (e.target.dataset && e.target.dataset.scode !== undefined && S.scan && S.scan.rows){const r = S.scan.rows[+e.target.dataset.scode]; const f = findMatch({...r.x, code: e.target.value.trim(), home: null, home_gr: null, away: null, away_gr: null});
+    if (f){r.f = f; renderSlip()} else toast('Δεν βρέθηκε αυτός ο κωδικός'); return}
+  if (e.target.id === 'xN'){S.xN = +e.target.value; return renderGames()}
   if (e.target.id === 'xStake'){const v = Math.max(0.1, +e.target.value || 0.1); ls.set('xStake', v); return renderGames()}
   if (e.target.id === 'onlyCp'){S.onlyCp = e.target.checked; ls.set('onlyCp', S.onlyCp); render()}
   if (e.target.dataset.pp){S.pushP[e.target.dataset.pp] = e.target.checked; ls.set('pushP', S.pushP); pushSync()}});
