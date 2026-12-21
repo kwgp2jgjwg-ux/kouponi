@@ -67,16 +67,17 @@ JS_ABSENT = r"""() => {
  for (const lab of ['Will not play', 'Questionable']) {
   const el = [...document.querySelectorAll('div,span')].find(e => e.childElementCount === 0 && e.textContent.trim() === lab);
   if (!el) continue;
-  const box = el.parentElement && el.parentElement.parentElement;
-  const cols = box ? [...box.children].filter(c => c !== el.parentElement) : [];
-  const take = col => [...col.querySelectorAll('a[href*="/player/"]')].map(a => {
-     const row = a.closest('div').parentElement; const t = (row ? row.innerText : a.textContent).split('\n').map(s => s.trim()).filter(Boolean);
-     return {n: a.textContent.trim(), why: t.filter(s => s !== a.textContent.trim()).join(' ')} });
-  const lists = box ? [...(box.querySelector('div') ? box.children : [])] : [];
-  // στήλες: γηπεδούχος | φιλοξενούμενος (όταν υπάρχουν δύο)
-  const holder = el.parentElement.nextElementSibling || (el.nextElementSibling);
-  const sides = holder ? [...holder.children] : [];
-  out[lab] = {cols: sides.map(c => ({cls: c.className, p: take(c)})), all: holder ? take(holder) : []};
+  let box = el.parentElement;
+  while (box && !box.querySelector('a[href*="/player/"]')) box = box.parentElement;
+  if (!box) continue;
+  const r = box.getBoundingClientRect(), mid = r.left + r.width / 2, res = {home: [], away: []};
+  for (const a of box.querySelectorAll('a[href*="/player/"]')) {
+   const n = a.textContent.trim(); if (!n) continue;
+   let row = a; for (let i = 0; i < 3 && row.parentElement && row.parentElement !== box; i++) row = row.parentElement;
+   const why = row.innerText.split('\n').map(s => s.trim()).filter(s => s && s !== n).join(' ');
+   const x = a.getBoundingClientRect(); (x.left + x.width / 2 < mid ? res.home : res.away).push({n, why});
+  }
+  out[lab === 'Will not play' ? 'out' : 'doubt'] = res;
  }
  const bc = document.querySelector('nav[aria-label="Breadcrumbs"]');
  const art = document.querySelector('article');
