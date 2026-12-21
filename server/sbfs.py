@@ -14,6 +14,66 @@ DAY = 86400
 
 TIER_UP, TIER_DOWN = 1.25, 0.70  # μεγάλη / μικρή κατηγορία σε μπαράζ
 
+# ---------- δεύτερη πηγή: βαθμολογίες και στατιστικά Agones ----------
+AG = {'st': {}, 'facts': {}}
+CUR = {'d': ''}
+def _nz(x):
+    import unicodedata
+    x = unicodedata.normalize('NFD', str(x or '')).lower()
+    return re.sub(r'[^a-z0-9α-ω]+', '', ''.join(ch for ch in x if unicodedata.category(ch) != 'Mn'))
+
+def ag_load():
+    X = load(f'{WWW}/data/agextra.json', {}) or {}; S = load(f'{WWW}/data/agstats.json', {}) or {}
+    AG['st'] = {_nz(k): v for k, v in (X.get('st') or {}).items()}
+    F = {}
+    for k, rows in (S.get('facts') or {}).items():
+        d = k.split('_')[0]
+        for r in rows or []:
+            if r[1]: F.setdefault((d, int(r[1])), []).append(str(r[6] or ''))
+    AG['facts'] = F
+
+def _find(rows, name):
+    n = _nz(name)
+    for r in rows:
+        if _nz(r[1]) == n: return r
+    c = [r for r in rows if n and (_nz(r[1]).startswith(n) or n.startswith(_nz(r[1])))]
+    return c[0] if len(c) == 1 else None
+
+def ag_rec(m):
+    """Πλήρης βαθμολογία του πρωταθλήματος από το Agones (όλες οι ομάδες) σε μορφή rec του μοντέλου."""
+    L = AG['st'].get(_nz(m.get('l')))
+    if not L or not L.get('total'): return None
+    th, ta = _find(L['total'], m['h']), _find(L['total'], m['a'])
+    if not th or not ta: return None
+    ren = lambda nm: m['h'] if nm == th[1] else m['a'] if nm == ta[1] else nm
+    rec = {'total': [{'name': ren(r[1]), 'p': r[2], 'gf': r[7], 'ga': r[8]} for r in L['total']],
+           'home': {ren(r[1]): [r[4], r[5], r[6], r[7], r[8]] for r in L.get('home') or []},
+           'away': {ren(r[1]): [r[4], r[5], r[6], r[7], r[8]] for r in L.get('away') or []}}
+    return rec if rec['home'] and rec['away'] else None
+
+def repick(res, lh, la):
+    P = C.sb_probs(lh, la)
+    cands = sorted([(0, -P[k], k) for k in ('1', '2') if P[k] >= C.SB_NEED['win']] +
+                   [(1, -P[k], k) for k in ('Over 2.5', 'GG') if P[k] >= C.SB_NEED['goals']] +
+                   [(2, -P[k], k) for k in ('1Χ', 'Χ2') if P[k] >= C.SB_NEED['dc']])
+    k = cands[0][2] if cands else None
+    res.update(lh=round(lh, 2), la=round(la, 2), top='%d-%d' % P['top'], p={x: round(P[x], 3) for x in ('1', 'Χ', '2', 'Over 2.5', 'GG')},
+               pick=k, pp=round(P[k], 3) if k else None, verdict='play' if k else 'avoid')
+    return res
+
+# αντίθετα σημεία: αν τα στατιστικά του αγώνα δείχνουν το αντίθετο από την πρόταση
+_AGAINST = {'1': {'2', 'Χ2'}, '2': {'1', '1Χ'}, '1Χ': {'2'}, 'Χ2': {'1'}, 'Over 2.5': {'Under'}, 'GG': {'NoGoal', 'NG', 'Under'}}
+_FOR = {'1': {'1', '1Χ'}, '2': {'2', 'Χ2'}, '1Χ': {'1', '1Χ', 'Χ'}, 'Χ2': {'2', 'Χ2', 'Χ'}, 'Over 2.5': {'Over', 'Goal'}, 'GG': {'Goal', 'Over'}}
+def facts_check(d, m, res):
+    tags = [t.replace('X', 'Χ').replace(' ', '') for t in AG['facts'].get((d, int(m.get('c') or 0)), [])]
+    k = res.get('pick')
+    if not tags or not k: return
+    sup = sum(t in _FOR.get(k, ()) for t in tags); con = sum(t in _AGAINST.get(k, ()) for t in tags)
+    res['agx'] = [sup, con]
+    if con >= 2 and con > sup:
+        res.update(pick=None, pp=None, odd=None, tops=None, fav=None, verdict='avoid',
+                   nopick='Η ανάλυση έβγαζε ' + k + ', αλλά τα στατιστικά του αγώνα δείχνουν το αντίθετο. Δεν δίνεται πρόταση.')
+
 def load(p, d=None):
     try: return json.load(open(p, encoding='utf-8'))
     except Exception: return d
@@ -95,6 +155,13 @@ def analyse(m, fd, now_ts, mk=None):
           'afg': [sum(r['gf'] for r in f8a), sum(r['ga'] for r in f8a)],
           'hhl': [(r['gf'], r['ga']) for r in hl], 'ahl': [(r['gf'], r['ga']) for r in al], 'h2hs': h2hs}
     res = C.sb_predict(m, st, rec, None)
+    # δεύτερη πηγή: η πλήρης βαθμολογία του πρωταθλήματος (όλες οι ομάδες → σωστοί μέσοι όροι γκολ εντός/εκτός)
+    agr = ag_rec(m) if not basis else None
+    if agr:
+        r2 = C.sb_predict(m, st, agr, None)
+        if 'lh' in res and 'lh' in r2:
+            repick(res, (res['lh'] + r2['lh']) / 2, (res['la'] + r2['la']) / 2); res['src2'] = 1
+        elif 'lh' in r2: res = r2; res['src2'] = 1
     if 'lh' in res:
         M0 = C.sb_matrix(res['lh'], res['la'])
         res['p']['Over 1.5'] = round(sum(M0[i][j] for i in range(len(M0)) for j in range(len(M0)) if i + j >= 2), 3)
@@ -152,6 +219,7 @@ def analyse(m, fd, now_ts, mk=None):
                    tier=m['h'] if top == 'h' else m['a'], odd=None, pick=k, pp=round(P[k], 3) if k else None,
                    verdict='avoid' if not k else 'play',
                    tops=[f'{i}-{j}' for _, i, j in sorted(((M[i][j], i, j) for i in range(n) for j in range(n) if C.sb_grade(k, i, j)), reverse=True)[:3]] if k else None)
+    facts_check(CUR['d'], m, res)
     # αποδόσεις: ΜΟΝΟ για να κρυφτεί ό,τι είναι κάτω από 1.30 (ο άσσος/διπλός από το κουπόνι)
     if res.get('pick'):
         res['odd'] = C.sb_odd_of(m, mk, res['pick'])  # 1/Χ/2 από το κουπόνι, 1Χ/Χ2/Over/GG από τις αγορές του Agones
@@ -198,6 +266,7 @@ def run(now=None):
     out = {}
     CP = coupons_merged(B)
     MKS = markets_merged()
+    ag_load()
     yd = (ath.date() - timedelta(days=1)).isoformat()
     if CP.get(yd):  # χθεσινοί αγώνες που τελείωσαν μετά τα μεσάνυχτα
         try: archive(yd, CP[yd], (load(f'{WWW}/data/sb_{yd}.json', {}) or {}).get('m') or {}, M, now)
@@ -207,7 +276,7 @@ def run(now=None):
         c = CP.get(d)
         if not c: continue
         MK = (MKS.get(d) or {}).get('m') or (B.get(f'markets/{d}') or {}).get('m') or {}
-        R = {}
+        R = {}; CUR['d'] = d
         for m in c.get('matches') or []:
             mid = M.get(f"{d}|{m['c']}")
             fd = load(f'{WWW}/fsd/{mid}.json') if mid else None

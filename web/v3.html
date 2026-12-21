@@ -182,24 +182,25 @@ function rowsFor(d){
       return {R: o.sort((x,y) => y.p - x.p), note:'Ομάδες με εκτίμηση νίκης 55%+ (πολύ δυνατές: 70%+), από φόρμα, έδρα και προϊστορία. Απόδοση κάτω από 1.30 δεν φαίνεται.'}}
     case 'goals': {const o = []; for (const r of R.filter(up)) if (r.P){const c = [['Over 2.5',.60],['GG',.60],['Over 1.5',.80]].filter(([k,t]) => r.P[k] >= t && !(oo(r)[k] && oo(r)[k] < MIN_ODD)).sort((x,y) => r.P[y[0]] - r.P[x[0]])[0];
         if (c) o.push({...r, k:c[0], p:r.P[c[0]], o:oo(r)[c[0]], low:false, b:agChips(r.m).filter(e => e.g==='O').length - agChips(r.m).filter(e => e.g==='U').length})}
-      return {R: o.sort((x,y) => (y.p + .03*y.b) - (x.p + .03*x.b)), note:'Over 2.5 ή Γκολ-Γκολ με εκτίμηση 60%+, Over 1.5 με 80%+. Πιο ψηλά όσοι έχουν και στατιστικά Agones για Over.'}}
+      return {R: o.sort((x,y) => (y.p + .03*y.b) - (x.p + .03*x.b)), note:'Over 2.5 ή Γκολ-Γκολ με εκτίμηση 60%+, Over 1.5 με 80%+. Πιο ψηλά όσοι έχουν και στατιστικά για Over.'}}
     case 'x': {const o = R.filter(up).filter(r => r.P && r.P['Χ'] >= .27).map(r => ({...r, k:'Χ', p:r.P['Χ'], o:oo(r)['Χ'], low:false, b:agChips(r.m).filter(e => e.g==='X').length}));
       return {R: o.sort((x,y) => (y.p + .03*y.b) - (x.p + .03*x.b)).slice(0, 25), note:'Οι αγώνες με τη μεγαλύτερη εκτίμηση ισοπαλίας (27%+). Ακόμη και τα καλύτερα Χ πιάνουν περίπου 1 στις 3.'}}
     case 'fav': return {R: R.filter(r => fav(r.m.h) || fav(r.m.a)), note: S.favs.length ? 'Οι αγώνες των ομάδων που ακολουθείς. Προσθέτεις ομάδα με το ☆ μέσα στον αγώνα.' : 'Δεν ακολουθείς ακόμη ομάδες. Άνοιξε έναν αγώνα και πάτα ☆ δίπλα στην ομάδα.'};
-    case 'live': return {R: R.filter(r => {const l = live(d, r.m); return l && (l.st === 'live' || l.st === 'ht')}), note:'Αγώνες σε εξέλιξη (Flashscore, ενημέρωση κάθε λεπτό).'};
+    case 'live': return {R: R.filter(r => {const l = live(d, r.m); return l && (l.st === 'live' || l.st === 'ht')}), note:'Αγώνες σε εξέλιξη (ενημέρωση κάθε λεπτό).'};
     default: return {R: R.sort((x,y) => x.m.t.localeCompare(y.m.t) || (isX(x.m) - isX(y.m)) || x.m.c - y.m.c), note:''};
   }
 }
 function scoreHtml(d, m){const l = live(d, m); if (!l || l.st === 'sched') return ''; const s = `${l.hg}-${l.ag}`;
   return l.st === 'fin' ? ` <span class="ft">${s} τελ.</span>` : ` <span class="live">${s} ${l.st==='ht'?'ημ.':esc(mn(l.min))}</span>`}
+function whyTxt(w){return String(w||'').replace(/ στο Flashscore/g,'').replace('δεν υπάρχει','δεν υπάρχουν στοιχεία για τον αγώνα').replace('το Flashscore δεν έχει','δεν υπάρχει')}
 function noPick(r){const a = r.a, w = (a && a.why) || '';
   if (a && a.verdict === 'avoid') return 'χωρίς πρόταση';
-  if (/Flashscore/.test(w) && /δεν υπάρχει/.test(w)) return 'δεν υπάρχει στο Flashscore';
+  if (/δεν υπάρχει στο Flashscore/.test(w)) return 'δεν υπάρχουν στοιχεία';
   if (/μαζεύονται/.test(w)) return 'ανάλυση σε λίγα λεπτά';
   if (/λίγοι αγώνες/.test(w)) return 'λίγοι αγώνες για ανάλυση';
   if (/δεν υπάρχουν αγώνες/.test(w)) return 'δεν υπάρχουν αγώνες των ομάδων';
   const l = live(r.d, r.m); if (l && l.st !== 'sched') return 'άρχισε χωρίς ανάλυση';
-  return a ? 'λίγα στοιχεία για ανάλυση' : 'δεν υπάρχει στο Flashscore'}
+  return a ? 'λίγα στοιχεία για ανάλυση' : 'δεν υπάρχουν στοιχεία'}
 function rowHtml(r){const m = r.m, d = r.d;
   const right = r.k ? `<div class="pk ${r.low?'low':''}"><b>${esc(r.lbl ? r.lbl + ' νίκη' : PK[r.k]||r.k)}</b><span class="pp ${pclass(r.p)}">${Math.round(r.p*100)}%</span> <span>${r.o ? f2(r.o) : '—'}</span>${r.low ? '<span style="display:block;font-size:11px">κάτω από 1.30</span>' : ''}</div>`
     : `<div class="pk"><span>${esc(noPick(r))}</span></div>`;
@@ -228,7 +229,7 @@ function openMatch(d, c, keep){
     H.push(`<div class="sec"><h4>Πρόταση SmartBet</h4>${r.k ? `<div class="big"><div class="c ${pclass(r.p)}">${Math.round(r.p*100)}%</div><div><b>${esc(PK[r.k]||r.k)}</b><span>${r.o ? 'απόδοση ΟΠΑΠ ' + f2(r.o) : 'χωρίς απόδοση ΟΠΑΠ'}${r.low ? ' · κάτω από 1.30, δεν προτείνεται' : ''}</span></div></div>` : `<div class="why">${esc(a.nopick || 'Χωρίς πρόταση: κανένα σημείο δεν είναι αρκετά σίγουρο.')}</div>`}
      <div class="bars">${keys.map(k => `<div class="${k===r.k?'sel':''}">${k.replace(' 1.5',' 1.5').replace('Over','O')}<b>${Math.round((P[k]||0)*100)}%</b></div>`).join('')}</div>
      <div class="why">${why(m, a)}</div></div>`);
-  } else H.push(`<div class="sec"><h4>Πρόταση SmartBet</h4><div class="why">${esc(a && a.why || 'Δεν βρέθηκαν ακόμη στοιχεία στο Flashscore για αυτόν τον αγώνα.')}</div></div>`);
+  } else H.push(`<div class="sec"><h4>Πρόταση SmartBet</h4><div class="why">${esc(whyTxt(a && a.why) || 'Δεν βρέθηκαν ακόμη στοιχεία για αυτόν τον αγώνα.')}</div></div>`);
   // 3. αποδόσεις ΟΠΑΠ (πατάς για δελτίο)
   const grp = [['Τελικό αποτέλεσμα',['1','Χ','2']],['Διπλή ευκαιρία',['1Χ','12','Χ2']],['Γκολ',['Over 1.5','Under 1.5','Over 2.5','Under 2.5','Over 3.5','Under 3.5','GG','NG']],['Σύνολο γκολ',['Γκολ 0-1','Γκολ 2-3','Γκολ 4-6','Γκολ 7+']],['Ημίχρονο/Τελικό',['Η/Τ 1/1','Η/Τ 1/Χ','Η/Τ 1/2','Η/Τ Χ/1','Η/Τ Χ/Χ','Η/Τ Χ/2','Η/Τ 2/1','Η/Τ 2/Χ','Η/Τ 2/2']]];
   const og = grp.map(([t,K]) => {const k2 = K.filter(k => O[k]); return k2.length ? `<div class="og">${t}</div><div class="odds">${k2.map(k => `<button class="${inS(k)?'in':''} ${k===r.k?'pick':''}" data-add="${k}">${esc(k.replace('Γκολ ','').replace('Η/Τ ',''))}<b>${f2(O[k])}</b></button>`).join('')}</div>` : ''}).join('');
@@ -257,11 +258,11 @@ function openMatch(d, c, keep){
   // 8. Agones
   const tz = !isX(m) && D.ex && ((D.ex.tz||{})[d]||{})[m.c], tp = !isX(m) && D.ex && ((D.ex.tips||{})[d]||{})[m.c];
   if (tz && tz.some(x => x[0])){const tot = tz[0][0] + tz[1][0] + tz[2][0];
-    H.push(`<div class="sec"><h4>Τζίροι (Agones)</h4><div class="bars" style="grid-template-columns:repeat(5,1fr);margin:0">${['1','Χ','2','Over','Under'].map((k,i) => `<div>${k}<b>${Math.round(tz[i][1])}%</b></div>`).join('')}</div><div class="note" style="margin:6px 0 0">Σύνολο 1-Χ-2: ${tot.toLocaleString('el-GR')} € — πού παίζει ο κόσμος, όχι πρόβλεψη.</div></div>`)}
+    H.push(`<div class="sec"><h4>Τζίροι</h4><div class="bars" style="grid-template-columns:repeat(5,1fr);margin:0">${['1','Χ','2','Over','Under'].map((k,i) => `<div>${k}<b>${Math.round(tz[i][1])}%</b></div>`).join('')}</div><div class="note" style="margin:6px 0 0">Σύνολο 1-Χ-2: ${tot.toLocaleString('el-GR')} € — πού παίζει ο κόσμος, όχι πρόβλεψη.</div></div>`)}
   if (tp && tp.length){const cnt = {}; tp.forEach(t => {const k = tipk(t[2]); cnt[k] = (cnt[k]||0) + 1});
-    H.push(`<div class="sec"><h4>Tipsters (Agones)</h4><div class="why" style="margin:0 0 6px">${Object.entries(cnt).sort((a,b) => b[1]-a[1]).map(([k,n]) => `<b>${esc(k)}</b> ${n}`).join(' · ')}</div>${tp.map(t => `<div class="fr"><span>${esc(t[0])} <small style="color:var(--mut)">(${Math.round(t[1])})</small></span><span><b>${esc(tipk(t[2]))}</b> ${t[3] ? f2(t[3]) : ''}</span></div>`).join('')}</div>`)}
+    H.push(`<div class="sec"><h4>Tipsters</h4><div class="why" style="margin:0 0 6px">${Object.entries(cnt).sort((a,b) => b[1]-a[1]).map(([k,n]) => `<b>${esc(k)}</b> ${n}`).join(' · ')}</div>${tp.map(t => `<div class="fr"><span>${esc(t[0])} <small style="color:var(--mut)">(${Math.round(t[1])})</small></span><span><b>${esc(tipk(t[2]))}</b> ${t[3] ? f2(t[3]) : ''}</span></div>`).join('')}</div>`)}
   const ch = agChips(m), fc = agFacts(d, m);
-  if (ch.length || fc.length) H.push(`<div class="sec"><h4>Στατιστικά Agones</h4>${ch.map(e => `<div class="fact">${e.who ? esc(e.who)+' — ' : ''}${esc(e.l)}: <b>${Math.round(e.pct)}%</b> (${e.c}/${e.n}) · ${e.rk}η θέση</div>`).join('')}${fc.map(f => `<div class="fact">${esc(f.t)} <b>[${esc(String(f.p).replace('X','Χ'))}]</b></div>`).join('')}</div>`);
+  if (ch.length || fc.length) H.push(`<div class="sec"><h4>Στατιστικά</h4>${ch.map(e => `<div class="fact">${e.who ? esc(e.who)+' — ' : ''}${esc(e.l)}: <b>${Math.round(e.pct)}%</b> (${e.c}/${e.n}) · ${e.rk}η θέση</div>`).join('')}${fc.map(f => `<div class="fact">${esc(f.t)} <b>[${esc(String(f.p).replace('X','Χ'))}]</b></div>`).join('')}</div>`);
   const pn = $('pn'), y = keep ? pn.scrollTop : 0; pn.innerHTML = H.join(''); pn.scrollTop = y; $('sheet').classList.add('on'); document.body.style.overflow = 'hidden';
 }
 function why(m, a){const o = [];

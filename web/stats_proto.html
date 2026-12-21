@@ -151,7 +151,7 @@ document.addEventListener('change', e => { if (e.target.id === 'onlyCp') { S.onl
   const t0 = athDay(-1); for (const d of Object.keys(CP)) if (d < t0) delete CP[d];
   IX = cpIndex();
   try { const r = await fetch('data/agstats.json', {cache:'no-cache'}); if (r.ok) ST = await r.json(); } catch (e) {}
-  document.getElementById('upd').textContent = ST ? 'Agones.gr · ενημέρωση ' + new Date(ST.updated).toLocaleString('el-GR', {timeZone:'Europe/Athens', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : 'Χωρίς δεδομένα';
+  document.getElementById('upd').textContent = ST ? 'Ενημέρωση ' + new Date(ST.updated).toLocaleString('el-GR', {timeZone:'Europe/Athens', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : 'Χωρίς δεδομένα';
   render();
 })();
 </script>
