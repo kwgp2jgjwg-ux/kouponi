@@ -27,14 +27,24 @@ def settle(k, h, a):
          'GG': h > 0 and a > 0, 'NG': not (h > 0 and a > 0), 'Γκολ 0-1': t <= 1, 'Γκολ 2-3': 2 <= t <= 3, 'Γκολ 4-6': 4 <= t <= 6, 'Γκολ 7+': t >= 7}
     return M.get(k)
 
+SENT = []   # οι τελευταίες αποστολές (χωρίς στοιχεία συσκευών), για έλεγχο στο notify_meta.json
 def send(sub, title, body, tag, dead):
+    # Urgency: high → η Google/Apple τις παραδίδουν αμέσως και όταν το κινητό είναι αφημένο (Doze), όχι στο επόμενο «ξύπνημα»
+    res = 'ok'
     try:
         webpush(subscription_info=sub['sub'], data=json.dumps({'title': title, 'body': body, 'tag': tag}, ensure_ascii=False),
-                vapid_private_key=KEY, vapid_claims={'sub': 'mailto:smartbet@users.noreply.github.com'}, ttl=600)
+                vapid_private_key=KEY, vapid_claims={'sub': 'mailto:smartbet@users.noreply.github.com'}, ttl=1800,
+                headers={'Urgency': 'high'})
     except WebPushException as e:
+        res = f'err {e.response.status_code if e.response is not None else "?"}'
         if e.response is not None and e.response.status_code in (404, 410): dead.add(sub['id'])
     except Exception as e:
-        print('push', e)
+        res = 'err'; print('push', e)
+    SENT.append({'at': time.strftime('%Y-%m-%dT%H:%M:%S'), 't': title, 'b': body[:60], 'r': res})
+    del SENT[:-30]
+    try:
+        json.dump({'sent': SENT}, open(f'{WWW}/notify_meta.json.tmp', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(f'{WWW}/notify_meta.json.tmp', f'{WWW}/notify_meta.json')
+    except Exception: pass
 
 def loop():
     live = load(f'{WWW}/live.json', {}) or {}
