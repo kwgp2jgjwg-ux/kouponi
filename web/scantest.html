@@ -1,9 +1,0 @@
-<!doctype html><meta charset="utf-8"><body style="font:14px sans-serif"><canvas id="c" width="700" height="620"></canvas><pre id="o">…</pre><script>
-const c=document.getElementById('c'),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,700,620);x.fillStyle='#0a3';x.fillRect(0,0,700,60);
-x.fillStyle='#fff';x.font='bold 30px sans-serif';x.fillText('Stoiximan  —  Το δελτίο μου',20,42);x.fillStyle='#111';x.font='20px sans-serif';
-const L=[['Κόνιασπορ - Ουμρανίγιεσπορ','Τελικό αποτέλεσμα: 1','1.85','22/12 13:30'],['Μπράγκα - Ακαδημαϊκός Βιζέου','Over/Under 2.5: Over','1.72','22/12 20:45'],['Λεϊρία - Φελγκέιρας','Τελικό αποτέλεσμα: Χ','3.10','22/12 20:00']];
-let y=110;for(const l of L){x.font='bold 21px sans-serif';x.fillText(l[0],20,y);x.font='19px sans-serif';x.fillText(l[1]+'   '+l[3],20,y+30);x.font='bold 22px sans-serif';x.fillText(l[2],600,y+15);y+=110}
-x.font='bold 22px sans-serif';x.fillText('Πολλαπλό (3)   Ποσό: 2,00 €',20,y+20);x.fillText('Συνολική απόδοση: 9,86   Πιθανά κέρδη: 19,73 €',20,y+60);
-const img=c.toDataURL('image/jpeg',.9).split(',')[1];
-fetch('in/scan',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({img,mt:'image/jpeg'})}).then(r=>r.text()).then(t=>document.getElementById('o').textContent=t).catch(e=>document.getElementById('o').textContent='ERR '+e);
-</script>
