@@ -443,6 +443,7 @@ function openMatch(d, c, keep){
   const pn = $('pn'), y = keep ? pn.scrollTop : 0; pn.innerHTML = H.join(''); pn.scrollTop = y; $('sheet').classList.add('on'); document.body.style.overflow = 'hidden';
 }
 function why(m, a){const o = [];
+  if (a.fmt) o.push(`<b>Μορφή αγώνα:</b> ${esc(a.fmt)}`);
   if (a.leg1) o.push(`<b>Επαναληπτικός:</b> 1ος αγώνας ${esc(a.leg1.d)} ${esc(a.leg1.h)} <b>${esc(a.leg1.s)}</b> ${esc(a.leg1.a)}.`);
   if (a.basis) o.push(`<b>Κύπελλο / μπαράζ:</b> η φόρμα κάθε ομάδας μετριέται στο δικό της πρωτάθλημα (${esc(a.basis[0])} · ${esc(a.basis[1])}).`);
   if (a.tier) o.push(`Η ${esc(a.tier)} παίζει σε μεγαλύτερη κατηγορία, οπότε τα γκολ και οι νίκες της άλλης ομάδας στη μικρότερη κατηγορία μετράνε λιγότερο.`);
