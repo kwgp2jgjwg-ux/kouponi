@@ -27,6 +27,15 @@ def settle(k, h, a):
          'GG': h > 0 and a > 0, 'NG': not (h > 0 and a > 0), 'Γκολ 0-1': t <= 1, 'Γκολ 2-3': 2 <= t <= 3, 'Γκολ 4-6': 4 <= t <= 6, 'Γκολ 7+': t >= 7}
     return M.get(k)
 
+RESV = re.compile(r"( (β|b|ii|ιι|νεοι|u\d\d|υ\d\d)$)|(^(jong|γιονγκ) )")
+def isfavt(name, favs):
+    """Ομάδα που ακολουθεί ο χρήστης: ίδιο όνομα, ή «Σπόρτινγκ» = «Σπόρτινγκ Λισαβόνας» (όχι όμως η Β' ομάδα)."""
+    x = nrm(name)
+    if not x: return False
+    if x in favs: return True
+    if RESV.search(x): return False
+    return any(min(len(f), len(x)) > 4 and (x.startswith(f + ' ') or f.startswith(x + ' ')) for f in favs)
+
 SENT = []   # οι τελευταίες αποστολές (χωρίς στοιχεία συσκευών), για έλεγχο στο notify_meta.json
 def send(sub, title, body, tag, dead):
     # Urgency: high → η Google/Apple τις παραδίδουν αμέσως και όταν το κινητό είναι αφημένο (Doze), όχι στο επόμενο «ξύπνημα»
@@ -93,7 +102,7 @@ def loop():
             d, r = rows[mid]; h, a = (team.get(mid) or (r['h'], r['a']))[:2]
             if not h: continue
             sc = f"{h} {r.get('hg')}-{r.get('ag')} {a}"; mn = f" ({str(r.get('min')).rstrip(chr(39)+'′')}′)" if r.get('st') == 'live' and r.get('min') else ''
-            inslip = mid in mids; isfav = nrm(h) in favs or nrm(a) in favs
+            inslip = mid in mids; isfav = isfavt(h, favs) or isfavt(a, favs)
             if 'goal' in E and ((inslip and pr.get('goals', True)) or (isfav and pr.get('favs', True))):
                 extra = ''
                 if inslip:
