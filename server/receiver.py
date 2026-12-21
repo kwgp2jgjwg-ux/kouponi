@@ -280,7 +280,7 @@ AI_PROMPT = """Είσαι αναλυτής ποδοσφαίρου. Σου δίν
 - Αν τα στοιχεία δεν δείχνουν τίποτα καθαρό, βάλε σημείο «καμία» (δεν παίζεται).
 - Η "pc" είναι η πιθανότητα (0-100) που δίνεις εσύ στο σημείο σου να βγει.
 - Το "why" είναι 2-3 σύντομες προτάσεις στα ελληνικά με τα πιο σημαντικά στοιχεία. Μην αναφέρεις πηγές, αποδόσεις ή ότι είσαι AI.
-Δώσε την απάντηση με το εργαλείο «prognosi»."""
+Δώσε την απάντηση ΠΑΝΤΑ καλώντας το εργαλείο «prognosi» (χωρίς άλλο κείμενο)."""
 AI_TOOL = {'name': 'prognosi', 'description': 'Η πρόβλεψη για τον αγώνα.',
            'input_schema': {'type': 'object', 'required': ['k', 'pc', 'why'], 'properties': {
                'k': {'type': 'string', 'enum': AI_KEYS + ['καμία'], 'description': 'το σημείο, ή «καμία» αν δεν παίζεται'},
@@ -338,7 +338,7 @@ def ai_pick(b):
         cnt['n'] += 1; json.dump(cnt, open(cp, 'w', encoding='utf-8'))
         import urllib.request, urllib.error
         payload = {'model': 'claude-sonnet-5-5', 'max_tokens': 800, 'system': AI_PROMPT, 'messages': [{'role': 'user', 'content': txt}],
-                   'tools': [AI_TOOL], 'tool_choice': {'type': 'tool', 'name': 'prognosi'}}
+                   'tools': [AI_TOOL], 'tool_choice': {'type': 'auto'}}
         req = urllib.request.Request('https://api.anthropic.com/v1/messages', method='POST', data=json.dumps(payload).encode(),
                                      headers={'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'})
         try: r = json.loads(urllib.request.urlopen(req, timeout=90).read().decode())
@@ -349,7 +349,13 @@ def ai_pick(b):
             return 502, {'err': f'Η Anthropic απάντησε με σφάλμα ({e.code}). Δοκίμασε ξανά.', 'detail': msg[:300]}
         except Exception: return 502, {'err': 'Δεν απάντησε η Anthropic. Δοκίμασε ξανά σε λίγο.'}
         j = next((x.get('input') for x in r.get('content') or [] if x.get('type') == 'tool_use'), None)
-        if not isinstance(j, dict):
+        if not isinstance(j, dict):   # χωρίς εργαλείο: JSON μέσα στο κείμενο
+            out = ''.join(x.get('text', '') for x in r.get('content') or [] if x.get('type') == 'text')
+            for cand in re.findall(r'\{[^{}]*\}', out, re.S)[::-1]:
+                try: j = json.loads(cand.replace('“', '"').replace('”', '"')); break
+                except Exception: j = None
+            if isinstance(j, dict) and j.get('k') is None and 'k' in j: j['k'] = 'καμία'
+        if not isinstance(j, dict) or 'k' not in j:
             try: open('/var/lib/smartbet/ai_last_error.json', 'w', encoding='utf-8').write(json.dumps(r, ensure_ascii=False)[:20000])
             except Exception: pass
             return 502, {'err': 'Η απάντηση δεν διαβάστηκε. Δοκίμασε ξανά.'}
