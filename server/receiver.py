@@ -369,7 +369,7 @@ def ai_pick(b):
         k = j.get('k'); k = k if k in AI_KEYS else None
         try: pc = max(0, min(100, int(round(float(j.get('pc') or 0)))))
         except Exception: pc = None
-        e = {'k': k, 'pc': pc if k else None, 'why': str(j.get('why') or '')[:600], 'news': str(j.get('news') or '')[:400], 'h': D['h'], 'a': D['a'], 't': D['t'],
+        e = {'k': k, 'pc': pc if k else None, 'why': str(j.get('why') or '')[:600], 'news': str(j.get('news') or '')[:400], 'h': D['h'], 'a': D['a'], 't': D['t'], 'l': D.get('league', ''),
              'at': now.strftime('%Y-%m-%dT%H:%M')}
         ALL.setdefault(d, {})[c] = e
         keep = (now.date() - timedelta(days=60)).isoformat()
@@ -385,7 +385,7 @@ def claude_call(system, text, tool, max_tokens=1200, search=0):
     if not key: return None, 'Δεν έχει μπει το κλειδί της Anthropic.'
     def call(msgs, use_search):
         tools = [tool] + ([{'type': 'web_search_20250305', 'name': 'web_search', 'max_uses': search}] if use_search else [])
-        payload = {'model': 'claude-sonnet-5-5', 'max_tokens': max_tokens, 'system': system + (NEWS_RULES if use_search else ''),
+        payload = {'model': 'claude-sonnet-5-5', 'max_tokens': max_tokens, 'system': system + (NEWS_RULES if use_search else '') + (lessons_text() if tool['name'] != 'mathimata' else ''),
                    'messages': msgs, 'tools': tools, 'tool_choice': {'type': 'auto'}}
         req = urllib.request.Request('https://api.anthropic.com/v1/messages', method='POST', data=json.dumps(payload).encode(),
                                      headers={'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'})
@@ -525,7 +525,7 @@ def ai_fav(b):
         def row(x, need_k):
             c = str(x.get('c', ''))
             if c not in M: return None
-            e = {'c': int(c), 'h': M[c]['h'], 'a': M[c]['a'], 't': M[c]['t'], 'why': str(x.get('why') or '')[:300], 'news': str(x.get('news') or '')[:400]}
+            e = {'c': int(c), 'h': M[c]['h'], 'a': M[c]['a'], 't': M[c]['t'], 'l': M[c].get('league', ''), 'why': str(x.get('why') or '')[:300], 'news': str(x.get('news') or '')[:400]}
             if need_k:
                 if x.get('k') not in AI_KEYS: return None
                 try: e['pc'] = max(0, min(100, int(x.get('pc') or 0)))
@@ -638,5 +638,97 @@ class H(BaseHTTPRequestHandler):
         except Exception as e:
             self._send(400, {'err': str(e)[:200]})
 
+# ===== Το AI μαθαίνει από τα αποτελέσματά του =====
+LESSONS = '/var/www/smartbet/data/ai_lessons.json'
+def settle(k, h, a):
+    t = h + a; R = '1' if h > a else '2' if h < a else 'Χ'
+    M = {'1': R == '1', 'Χ': R == 'Χ', '2': R == '2', '1Χ': R != '2', 'Χ2': R != '1', 'Over 1.5': t > 1, 'Under 1.5': t < 2,
+         'Over 2.5': t > 2, 'Under 2.5': t < 3, 'Over 3.5': t > 3, 'Under 3.5': t < 4, 'GG': h > 0 and a > 0, 'NG': not (h > 0 and a > 0)}
+    return M.get(k)
+
+def ai_graded():
+    """Όλες οι γνώμες του AI που έχουν κριθεί (μία ανά αγώνα), με το αποτέλεσμα."""
+    def J(p):
+        try: return json.load(open(p, encoding='utf-8')) or {}
+        except Exception: return {}
+    A, F, RS = J(AI_OUT), J(FAV_OUT), J('/var/www/smartbet/data/ai_res.json')
+    out = {}
+    for d, G in A.items():
+        for c, e in G.items():
+            if e.get('k'): out[f'{d}|{c}'] = (d, c, e)
+    for d, G in F.items():
+        for e in G.get('play') or []:
+            out.setdefault(f"{d}|{e['c']}", (d, str(e['c']), e))
+    rows = []
+    for key, (d, c, e) in sorted(out.items()):
+        sc = (RS.get(d) or {}).get(c)
+        if not sc: continue
+        ok = settle(e['k'], sc[0], sc[1])
+        if ok is None: continue
+        rows.append({'d': d, 'c': c, 'h': e.get('h', ''), 'a': e.get('a', ''), 'l': e.get('l', ''), 'k': e['k'], 'pc': e.get('pc') or 0,
+                     'why': (e.get('why') or '')[:160], 'news': (e.get('news') or '')[:120], 'sc': sc, 'ok': ok})
+    return rows
+
+def ai_stats(rows):
+    """Μετρήσεις που βγάζουμε εμείς από τα αποτελέσματα (όχι εκτιμήσεις του AI)."""
+    grp = {'Νίκη (1/2)': ('1', '2'), 'Διπλή ευκαιρία': ('1Χ', 'Χ2'), 'Ισοπαλία (Χ)': ('Χ',), 'Over': ('Over 1.5', 'Over 2.5', 'Over 3.5'),
+           'Under': ('Under 1.5', 'Under 2.5', 'Under 3.5'), 'GG/NG': ('GG', 'NG')}
+    st = {'n': len(rows), 'ok': sum(r['ok'] for r in rows), 'markets': [], 'buckets': []}
+    for name, ks in grp.items():
+        R = [r for r in rows if r['k'] in ks]
+        if R: st['markets'].append({'m': name, 'n': len(R), 'ok': sum(r['ok'] for r in R)})
+    for lo, hi in ((0, 64), (65, 74), (75, 84), (85, 100)):
+        R = [r for r in rows if lo <= r['pc'] <= hi]
+        if R: st['buckets'].append({'b': f'{lo}-{hi}%', 'n': len(R), 'said': round(sum(r['pc'] for r in R) / len(R)), 'ok': sum(r['ok'] for r in R)})
+    return st
+
+LEARN_PROMPT = """Είσαι αναλυτής ποδοσφαίρου και ελέγχεις τις δικές σου προηγούμενες προβλέψεις, που έχουν πια κριθεί, για να βελτιωθείς.
+Σου δίνω μετρήσεις (πόσες βγήκαν ανά είδος σημείου και ανά ποσοστό σιγουριάς) και τη λίστα των προβλέψεων με το σκεπτικό και το αποτέλεσμα.
+Γράψε έως 8 σύντομα, συγκεκριμένα «μαθήματα» για τις επόμενες προβλέψεις σου. Κανόνες:
+- Κάθε μάθημα να στηρίζεται σε αριθμούς από τα δεδομένα (π.χ. «Over 2.5 σε αγώνες με ομάδες U21: 5/6 σωστά»). Ποτέ σε 1-2 περιπτώσεις μόνο· χρειάζονται τουλάχιστον 4 όμοιες.
+- Επισήμανε τι λειτουργεί (να το κρατήσεις) και τι αποτυγχάνει (να το αποφεύγεις ή να βάζεις χαμηλότερο ποσοστό).
+- Για τη βαθμονόμηση: αν τα ποσοστά που δίνεις είναι πιο ψηλά ή πιο χαμηλά από όσα βγαίνουν, γράψ' το με αριθμούς.
+- Όχι γενικόλογα («να είμαι προσεκτικός»). Όχι αποδόσεις. Στα ελληνικά, μία πρόταση το καθένα.
+Δώσε την απάντηση ΠΑΝΤΑ καλώντας το εργαλείο «mathimata» (χωρίς άλλο κείμενο)."""
+LEARN_TOOL = {'name': 'mathimata', 'description': 'Τα μαθήματα από τα αποτελέσματα.',
+              'input_schema': {'type': 'object', 'required': ['lessons'], 'properties': {
+                  'lessons': {'type': 'array', 'items': {'type': 'string'}, 'maxItems': 8},
+                  'calibration': {'type': 'string', 'description': 'μία πρόταση για το αν τα ποσοστά σου είναι σωστά, με αριθμούς'}}}}
+
+def lessons_text():
+    try: L = json.load(open(LESSONS, encoding='utf-8'))
+    except Exception: return ''
+    if not L or L.get('n', 0) < 15 or not L.get('lessons'): return ''
+    st = L.get('stats') or {}
+    b = '; '.join(f"όταν λες {x['b']} (μέσος όρος {x['said']}%) βγαίνει {round(100 * x['ok'] / x['n'])}% ({x['ok']}/{x['n']})" for x in st.get('buckets') or [] if x['n'] >= 4)
+    return ("\n\nΜαθήματα από τα αποτελέσματα των προηγούμενων προβλέψεών σου (" + str(L['n']) + " κριμένες, " + str(L.get('ok')) + " σωστές). Λάβε τα υπόψη στις ΝΕΕΣ προβλέψεις:\n- "
+            + '\n- '.join(L['lessons']) + (f"\nΒαθμονόμηση: {b}. Προσάρμοσε ανάλογα το «pc»." if b else ''))
+
+def ai_learn(force=False):
+    """Μία φορά όταν έχουν κριθεί αρκετές νέες προβλέψεις: το AI ξαναδιαβάζει τα αποτελέσματά του και γράφει μαθήματα."""
+    rows = ai_graded()
+    try: old = json.load(open(LESSONS, encoding='utf-8'))
+    except Exception: old = {}
+    if len(rows) < 10: return None
+    if not force and len(rows) - (old.get('n') or 0) < 5 and old.get('lessons'): return None
+    st = ai_stats(rows)
+    lines = [f"Σύνολο: {st['ok']}/{st['n']} σωστές."] + [f"{x['m']}: {x['ok']}/{x['n']}" for x in st['markets']] + \
+            [f"Σιγουριά {x['b']} (μέσος όρος {x['said']}%): βγήκαν {x['ok']}/{x['n']}" for x in st['buckets']]
+    lst = [f"{r['d']} {r['h']} – {r['a']} ({r['l']}): {r['k']} {r['pc']}% → {r['sc'][0]}-{r['sc'][1]} {'ΣΩΣΤΟ' if r['ok'] else 'ΛΑΘΟΣ'} · {r['why']}" + (f" · νέα: {r['news']}" if r['news'] else '') for r in rows[-120:]]
+    if not ai_budget(): return None
+    j, err = claude_call(LEARN_PROMPT, 'Μετρήσεις:\n' + '\n'.join(lines) + '\n\nΠροβλέψεις:\n' + '\n'.join(lst), LEARN_TOOL, 1500)
+    if err: return None
+    out = {'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'n': st['n'], 'ok': st['ok'], 'stats': st,
+           'lessons': [str(x)[:240] for x in (j.get('lessons') or [])[:8] if str(x).strip()], 'calibration': str(j.get('calibration') or '')[:300]}
+    json.dump(out, open(LESSONS + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(LESSONS + '.tmp', LESSONS)
+    return out
+
+def learn_loop():
+    while True:
+        try: ai_learn()
+        except Exception as e: print('learn', e)
+        time.sleep(1800)
+
 if __name__ == '__main__':
+    threading.Thread(target=learn_loop, daemon=True).start()
     ThreadingHTTPServer(('127.0.0.1', 8091), H).serve_forever()

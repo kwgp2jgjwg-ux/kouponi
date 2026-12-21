@@ -129,9 +129,9 @@ const MIN_ODD = 1.30;
 
 async function getJ(u){try{const r = await fetch(u, {cache:'no-cache'}); return r.ok ? await r.json() : null}catch(e){return null}}
 async function load(first){
-  const [cpl, live, map, ag, ex, arch, ai, air, aifav] = await Promise.all([getJ('data/cpl.json'), getJ('live.json'), getJ('fsd/map.json'), getJ('data/agstats.json'), getJ('data/agextra.json'), getJ('data/arch.json'), getJ('data/ai.json'), getJ('data/ai_res.json'), getJ('data/aifav.json')]);
+  const [cpl, live, map, ag, ex, arch, ai, air, aifav, ailes] = await Promise.all([getJ('data/cpl.json'), getJ('live.json'), getJ('fsd/map.json'), getJ('data/agstats.json'), getJ('data/agextra.json'), getJ('data/arch.json'), getJ('data/ai.json'), getJ('data/ai_res.json'), getJ('data/aifav.json'), getJ('data/ai_lessons.json')]);
   if (cpl){ D.cp = cpl.coupons || {}; D.mk = cpl.markets || {}; D.upd = cpl.updated }
-  if (live) D.live = live; if (map) D.map = map; if (ag){ D.ag = ag; D.agIx = null }; if (ex) D.ex = ex; if (arch) D.arch = arch; if (ai) D.ai = {...ai, ...Object.fromEntries(Object.entries(D.ai || {}).map(([d, v]) => [d, {...(ai[d] || {}), ...v}]))}; if (air) D.air = air; if (aifav) D.aifav = {...aifav, ...(D.aifavMine || {})};
+  if (live) D.live = live; if (map) D.map = map; if (ag){ D.ag = ag; D.agIx = null }; if (ex) D.ex = ex; if (arch) D.arch = arch; if (ai) D.ai = {...ai, ...Object.fromEntries(Object.entries(D.ai || {}).map(([d, v]) => [d, {...(ai[d] || {}), ...v}]))}; if (air) D.air = air; if (ailes) D.ailes = ailes; if (aifav) D.aifav = {...aifav, ...(D.aifavMine || {})};
   await Promise.all(Object.keys(D.cp).filter(d => d >= ymd(-1)).map(async d => { const j = await getJ('data/sb_'+d+'.json'); if (j) D.sb[d] = j.m || {} }));
   if (Date.now() - D.fxAt > 30*60000){D.fxAt = Date.now(); Promise.all([getJ('data/fx.json'), D.of ? D.of : getJ('old_favs.json')]).then(([f, o]) => {if (f) D.fx = f; if (o) D.of = o; if (S.flt === 'fav' && S.tab === 'games') renderGames()})}
   if (first && S.favs.length && ls.get('favPost', '') !== ymd(0)) postFavs();
@@ -630,6 +630,12 @@ async function favAiAsk(d){S.favAiBusy = d; S.favAiErr = null; renderGames();
   catch(e){S.favAiErr = {d, t: 'Δεν υπάρχει σύνδεση. Δοκίμασε ξανά.'}}
   S.favAiBusy = null; if (S.tab === 'games') renderGames()}
 function favAiMap(){const o = {}; for (const [d, F] of Object.entries(D.aifav || {})) for (const e of F.play || []) (o[d] = o[d] || {})[e.c] = e; return o}
+function aiLearnBox(){const L = D.ailes;
+  if (!L || !L.lessons || !L.lessons.length) return `<div class="sec" style="margin:0 0 8px"><h4>📚 Τι μαθαίνει το AI</h4><div class="why" style="margin-top:0">Κάθε φορά που κρίνονται οι γνώμες του, το AI ξαναδιαβάζει τι βγήκε και τι όχι και γράφει «μαθήματα» που λαμβάνει υπόψη στις επόμενες. Τα πρώτα γράφονται όταν κριθούν 10 γνώμες.</div></div>`;
+  const B = (L.stats && L.stats.buckets || []).filter(x => x.n >= 3);
+  return `<div class="sec" style="margin:0 0 8px"><h4>📚 Τι μαθαίνει το AI</h4><div class="lg">Από ${L.n} κριμένες γνώμες (${L.ok} σωστές) · ενημέρωση ${esc(L.at.slice(8, 10) + '/' + L.at.slice(5, 7) + ' ' + L.at.slice(11))}</div>`
+    + (B.length ? `<table class="st" style="margin-top:6px"><tr><th>Λέει</th><th>Βγαίνει</th><th>Αγώνες</th></tr>${B.map(x => `<tr><td>${x.said}%</td><td><b>${Math.round(100 * x.ok / x.n)}%</b></td><td>${x.ok}/${x.n}</td></tr>`).join('')}</table>` : '')
+    + `<ul style="margin:8px 0 0 18px;padding:0">${L.lessons.map(x => `<li style="margin:3px 0">${esc(x)}</li>`).join('')}</ul></div>`}
 function renderResAI(SRC){
   SRC = SRC || D.ai || {}; const ds = Object.keys(SRC).sort().reverse(), H = []; let W = 0, N = 0, P = 0;
   for (const d of ds){
@@ -650,8 +656,8 @@ function renderRes(){
     H.push(`<h2>${esc(dayLbl(d))}: ${w}/${fin.length} σωστές${fin.length ? ' (' + Math.round(100*w/fin.length) + '%)' : ''}${R.length - fin.length ? ' · ' + (R.length - fin.length) + ' σε αναμονή' : ''}</h2><div class="list">${R.sort((x,y) => x.e.t.localeCompare(y.e.t)).map(x => `<div class="row" ${D.cp[d] ? `data-open="${d}|${x.c}"` : ''}><div class="cd">${x.c >= 100000 ? '<div class="x">εκτός</div>' : `<b>${x.c}</b>`}<small>${esc(x.e.t)}</small></div><div><div class="tm">${esc(x.e.h)} – ${esc(x.e.a)}</div><div class="lg">${esc(PK[x.e.k]||x.e.k)} ${Math.round((x.e.p||0)*100)}% · ${x.e.o ? f2(x.e.o) : '—'}</div></div><div class="pk">${x.ok === null ? '<span>αναμονή</span>' : `<b class="${x.ok?'won':'lost'}">${x.e.s[0]}-${x.e.s[1]} ${x.ok?'✔':'✖'}</b>`}</div></div>`).join('')}</div>`);
   }
   const tabs = `<div class="chips" style="margin-bottom:8px"><button data-resv="sb" aria-pressed="${S.resV !== 'ai' && S.resV !== 'aifav'}">SmartBet</button><button data-resv="ai" aria-pressed="${S.resV === 'ai'}">🤖 AI</button><button data-resv="aifav" aria-pressed="${S.resV === 'aifav'}">⭐ AI ομάδες</button></div>`;
-  if (S.resV === 'ai') return $('main').innerHTML = tabs + renderResAI();
-  if (S.resV === 'aifav') return $('main').innerHTML = tabs + `<div class="note">Οι «Παίξ' το» του AI από τις ομάδες σου.</div>` + renderResAI(favAiMap());
+  if (S.resV === 'ai') return $('main').innerHTML = tabs + aiLearnBox() + renderResAI();
+  if (S.resV === 'aifav') return $('main').innerHTML = tabs + `<div class="note">Οι «Παίξ' το» του AI από τις ομάδες σου.</div>` + aiLearnBox() + renderResAI(favAiMap());
   $('main').innerHTML = tabs + `<div class="tools"><label class="tog"><input type="checkbox" id="onlyCp" ${S.onlyCp?'checked':''}>Μόνο κουπόνι</label></div>` + (N ? `<div class="sec" style="margin:0 0 8px"><div class="big"><div class="c ${pclass(W/N)}">${Math.round(100*W/N)}%</div><div><b>${W} από ${N} σωστές</b><span>όλες οι προτάσεις που παίχτηκαν (χωρίς τις κάτω από 1.30)</span></div></div></div>` : '') + (H.join('') || '<div class="empty">Δεν υπάρχουν ακόμη αποτελέσματα. Το αρχείο γεμίζει μόνο του από εδώ και πέρα.</div>');
 }
 
