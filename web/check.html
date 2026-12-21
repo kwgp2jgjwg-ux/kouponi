@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SmartBet · Έλεγχος</title>
+<style>
+body{font:14px/1.45 -apple-system,system-ui,sans-serif;background:#0f1512;color:#e6ece8;margin:0;padding:14px}
+h1{font-size:18px;margin:0 0 4px}.s{color:#9bb0a4;font-size:12px;margin-bottom:12px}
+.r{padding:8px 10px;border-radius:10px;margin:6px 0;background:#18211c}.r b{display:inline-block;min-width:22px}
+.ok b{color:#3ecf7a}.bad{background:#3a1717}.bad b{color:#ff6b6b}.warn b{color:#f0c040}
+.r small{display:block;color:#9bb0a4;margin-top:2px;white-space:pre-wrap}
+iframe{position:absolute;left:-9999px;width:400px;height:800px;border:0}
+</style></head><body>
+<h1>SmartBet · Πλήρης έλεγχος</h1><div class="s" id="sum">Τρέχει…</div><div id="out"></div>
+<iframe id="app" src="v3.html?check=1"></iframe>
+<script>
+const out = document.getElementById('out'), R = [];
+function add(st, t, det){R.push(st); out.insertAdjacentHTML('beforeend', `<div class="r ${st}"><b>${st==='ok'?'✓':st==='warn'?'!':'✗'}</b>${t}${det?`<small>${String(det).replace(/</g,'&lt;')}</small>`:''}</div>`)}
+const chk = (cond, t, det) => add(cond ? 'ok' : 'bad', t, cond ? '' : det);
+async function J(u){try{const r = await fetch(u, {cache:'no-cache'}); return r.ok ? r.json() : null}catch(e){return null}}
+const mins = s => s ? (Date.now() - new Date(s).getTime()) / 6e4 : 1e9;
+
+async function run(){
+  const W = document.getElementById('app').contentWindow;
+  const g = n => {try{return W.eval(n)}catch(e){return null}};
+  for (let i = 0; i < 60 && !(g('D') && Object.keys(g('D').cp).length && Object.keys(g('D').sb).length); i++) await new Promise(r => setTimeout(r, 500));
+  await new Promise(r => setTimeout(r, 1500)); const D = g('D'), S = g('S'), f = n => W.eval(n);
+  const days = Object.keys(D.cp).filter(d => d >= f('ymd(0)') && d <= f('ymd(1)'));
+
+  /* 1. Server */
+  const st = await J('status.json');
+  chk(st && st.apply === 'ok' && Object.values(st.services || {}).every(v => v === 'active'), 'Server: όλες οι υπηρεσίες ενεργές', JSON.stringify(st && st.services));
+  const live = await J('live.json');
+  chk(live && mins(live.updated) < 10, 'Ζωντανά σκορ ενημερωμένα (τελευταία ' + (live ? Math.round(mins(live.updated)) : '?') + ' λεπτά)', 'live.json παλιό');
+  const cpm = mins(D.upd);
+  add(cpm < 180 ? 'ok' : 'warn', 'Κουπόνι ΟΠΑΠ από τον υπολογιστή: ' + (D.upd ? 'τελευταία ενημέρωση πριν από ' + Math.round(cpm/60) + ' ώρες' : 'άγνωστο'), cpm < 180 ? '' : 'Η επέκταση στον υπολογιστή δεν έστειλε πρόσφατα. Χρειάζεται ανοιχτός υπολογιστής με Chrome και ξαναφόρτωμα της v1.4.');
+
+  /* 2. Ανάλυση για κάθε αγώνα */
+  let miss = [], pend = [];
+  for (const d of days) for (const m of D.cp[d].matches || []){ if (f('started')(d, m)) continue; const a = (D.sb[d] || {})[m.c];
+    if (!a) miss.push(d + ' ' + m.c + ' ' + m.h + '–' + m.a); else if (a.verdict === 'pending' && /μαζεύονται/.test(a.why || '')) pend.push(m.c + ' ' + m.h) }
+  chk(!miss.length, 'Κάθε αγώνας κουπονιού (σήμερα, αύριο) έχει ανάλυση', miss.slice(0, 15).join('\n'));
+  add(pend.length < 15 ? 'ok' : 'warn', 'Αναλύσεις σε εκκρεμότητα: ' + pend.length, pend.slice(0, 10).join('\n'));
+
+  /* 3. Κανόνες επιλογών */
+  const bad13 = [], badDC = [], badOdds = [];
+  for (const d of days) for (const m of D.cp[d].matches || []){ const p = f('pick')(d, m), a = p.a; if (!a || !a.pick) continue; const P = f('probs')(a);
+    if (p.play && p.o && p.o < 1.30) bad13.push(m.c + ' ' + m.h + ' ' + p.k + ' ' + p.o);
+    if (['1Χ','Χ2','12'].includes(a.pick) && P && Math.max(P['1'], P['2']) >= .70) badDC.push(m.c + ' ' + m.h + '–' + m.a + ' ' + a.pick + ' (νίκη ' + Math.round(Math.max(P['1'],P['2'])*100) + '%)') }
+  chk(!bad13.length, 'Καμία πρόταση με απόδοση κάτω από 1.30', bad13.join('\n'));
+  chk(!badDC.length, 'Καθαρό φαβορί (70%+) παίρνει νίκη, όχι διπλή ευκαιρία', badDC.join('\n'));
+
+  /* 4. Καρτέλες λίστας */
+  const save = {flt: S.flt, gView: S.gView, onlyCp: S.onlyCp, q: S.q, day: S.day}; S.onlyCp = false; S.q = '';
+  const tabs = [['play'], ['win'], ['goals','over'], ['goals','gg'], ['x']];
+  for (const d of days){ S.day = d;
+    for (const [flt, gv] of tabs){ S.flt = flt; S.gView = gv; const {R: rows} = f('rowsFor')(d); const e = [];
+      for (const r of rows){ if (f('started')(d, r.m)) e.push(r.m.c + ' έχει αρχίσει');
+        if (r.two){ if (r.two.length !== 1 || r.two[0].k !== (gv === 'gg' ? 'GG' : 'Over 2.5')) e.push(r.m.c + ' λάθος σημείο'); if (!r.two.some(x => x.ok)) e.push(r.m.c + ' κάτω από όριο') }
+        else { if (r.o && r.o < 1.30 && flt !== 'x') e.push(r.m.c + ' απόδοση ' + r.o) }
+        if (flt === 'x' && !r.xr) e.push(r.m.c + ' Χ χωρίς κανόνα') }
+      const name = {play:'Προτάσεις', win:'Νίκες', x:'Χ'}[flt] || (gv === 'gg' ? 'Γκολ › Γκολ-Γκολ' : 'Γκολ › Over 2.5');
+      chk(!e.length, `${d} · ${name}: ${rows.length} αγώνες, όλοι σωστοί`, e.join('\n')) }}
+  Object.assign(S, save);
+
+  /* 5. Χ: κανόνας ομάδων και προϊστορίας */
+  const XR = f('XR'), xe = [];
+  for (const d of days) for (const m of D.cp[d].matches || []){ const r = f('xRule')((D.sb[d] || {})[m.c]); if (r && (r.th < XR.team || r.ta < XR.team || r.h2 < XR.h2)) xe.push(m.c) }
+  chk(!xe.length, `Χ: και οι δύο ομάδες ${XR.team*100}%+ ισοπαλίες και Χ μεταξύ τους (${XR.h2*100}%+, από ${XR.h2n}+ ματς)`, xe.join(', '));
+
+  /* 6. Κύπελλα */
+  const ce = [], cw = [];
+  for (const d of days) for (const m of D.cp[d].matches || []){ const a = (D.sb[d] || {})[m.c]; if (!a || !a.cup || f('started')(d, m)) continue; const ci = ((D.cup || {})[d] || {})[m.c];
+    if (!ci) cw.push(d + ' ' + m.c + ' ' + m.h + '–' + m.a + ' (ψάχνεται)'); else if (ci.confirmed && !ci.txt) ce.push(m.c + ' χωρίς κείμενο μορφής'); else if (!ci.confirmed) cw.push(m.c + ' ' + m.h + ': φάση όχι επιβεβαιωμένη') }
+  chk(!ce.length, 'Κύπελλα: φάση και μορφή γραμμένες σωστά', ce.join('\n'));
+  add(!cw.length ? 'ok' : 'warn', 'Κύπελλα: όλα έχουν διπλοελεγμένη φάση και μορφή' + (cw.length ? ` (εκκρεμούν ${cw.length})` : ''), cw.join('\n'));
+
+  /* 7. AI */
+  const ae = [];
+  for (const d of days){ const A = (D.ai || {})[d] || {};
+    for (const [c, e] of Object.entries(A)){ if (!e || e.err) continue; const a = (D.sb[d] || {})[c]; const m = (D.cp[d].matches || []).find(x => String(x.c) === c);
+      if (!m || f('started')(d, m)) continue;
+      if ((e.v || 0) < 2) ae.push(c + ' παλιά έκδοση γνώμης (θα ξαναζητηθεί)'); else if (a && a.cup && !('fmt' in e)) ae.push(c + ' κύπελλο χωρίς μορφή') }}
+  add(!ae.length ? 'ok' : 'warn', 'AI ανά αγώνα: όλες οι γνώμες με τα νέα κριτήρια', ae.join('\n'));
+  const fe = [];
+  for (const d of days){ const F = (D.aifav || {})[d]; if (!F) continue;
+    for (const e of F.play || []) if ((e.v || 0) < 2) fe.push(d + ' ' + e.c + ' παλιά γνώμη');
+    const pc = (F.play || []).map(e => String(e.c));
+    for (const c of (F.slip || {}).cs || []) if (!pc.includes(String(c))) fe.push(d + ' δελτίο: ' + c + ' δεν είναι στο Παίξ\' το');
+    S.day = d; const all = f('favAiLegs')(d, true); if ((F.slip || {}).note && !f('noteOk')(F.slip.note, all)) fe.push(d + ' σχόλιο δελτίου αναφέρει άλλο σημείο (κρύβεται)') }
+  S.day = save.day;
+  chk(!fe.length, 'AI ομάδων μου: γνώμες, δελτίο και σχόλιο συμφωνούν', fe.join('\n'));
+
+  /* 8. Καμία αναφορά πηγών στη σελίδα */
+  const src = /flashscore|agones|pamestoixima|soccerstats/i, se = [];
+  for (const flt of ['all','play','win','goals','x','fav','live']){ S.flt = flt; S.favView = 'day'; try{ f('renderGames')() }catch(e){ se.push(flt + ': σφάλμα ' + e.message) }
+    const t = W.document.querySelector('main').innerText; if (src.test(t)) se.push('λίστα ' + flt + ': ' + t.match(src)[0]) }
+  let opened = 0;
+  for (const d of days) for (const m of (D.cp[d].matches || []).slice(0, 40)){ try{ f('openMatch')(d, m.c, true); opened++ }catch(e){ se.push('καρτέλα ' + m.c + ': σφάλμα ' + e.message); continue }
+    const t = W.document.getElementById('sheet').innerText; if (src.test(t)) se.push('καρτέλα ' + m.c + ': ' + t.match(src)[0]) }
+  Object.assign(S, save); try{ f('renderGames')() }catch(e){}
+  chk(!se.length, `Καμία αναφορά πηγών και κανένα σφάλμα (λίστες και ${opened} καρτέλες αγώνων)`, se.slice(0, 15).join('\n'));
+
+  /* 9. Σφάλματα JS */
+  chk(!(W.__errs || []).length, 'Κανένα σφάλμα κώδικα στη σελίδα', (W.__errs || []).join('\n'));
+
+  const b = R.filter(x => x === 'bad').length, w = R.filter(x => x === 'warn').length;
+  document.getElementById('sum').textContent = `${new Date().toLocaleString('el-GR', {timeZone:'Europe/Athens'})} · ${R.length} έλεγχοι · ${b ? b + ' λάθη' : 'κανένα λάθος'}${w ? ' · ' + w + ' προειδοποιήσεις' : ''}`;
+  document.title = b ? 'ΛΑΘΗ ' + b : 'OK';
+}
+document.getElementById('app').addEventListener('load', () => {const W = document.getElementById('app').contentWindow; W.__errs = []; W.addEventListener('error', e => W.__errs.push(e.message)); run().catch(e => add('bad', 'Ο έλεγχος σταμάτησε: ' + e.message))});
+</script></body></html>
