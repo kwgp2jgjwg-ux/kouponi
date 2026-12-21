@@ -473,11 +473,14 @@ function renderLad(){ladTick(); const L = S.lad, H = [];
       const sel = all.filter(c => S.ladSel.keys.includes(key(c))), so = sel.reduce((x, c) => x * c.o, 1), sp = sel.reduce((x, c) => x * c.p, 1);
       const n2 = sel.length ? Math.max(1, Math.ceil(Math.log(L.target / L.bank) / Math.log(Math.max(so, 1.01)))) : 0;
       S.ladB = sel.length && so >= L.minO ? {g: sel, o: so, p: sp} : null;
-      H.push(`<h2>Βήμα ${L.steps.length + 1}: το δελτίο σου</h2><div class="sec" style="margin:0">${sel.length ? sel.map(c => `<div class="sl"><div><b>${c.m.c}</b> ${esc(c.m.h)} – ${esc(c.m.a)}<div class="lg">${esc(dayLbl(c.d))} ${esc(c.m.t)} · <b>${esc(PK[c.k] || c.k)}</b> · μοντέλο ${Math.round(c.p * 100)}%</div></div><b>${f2(c.o)}</b><button class="rm" data-ladpick="${key(c)}">✕</button></div>`).join('')
+      const ak = sel.map(key).sort().join(';'), AI = S.ladAI && S.ladAI.key === ak ? S.ladAI : null, AR = AI && AI.res;
+      H.push(`<h2>Βήμα ${L.steps.length + 1}: το δελτίο σου</h2><div class="sec" style="margin:0">${sel.length ? sel.map(c => {const v = AR && AR.legs.find(x => String(x.c) === String(c.m.c));
+          return `<div class="sl"><div><b>${c.m.c}</b> ${esc(c.m.h)} – ${esc(c.m.a)}<div class="lg">${esc(dayLbl(c.d))} ${esc(c.m.t)} · <b>${esc(PK[c.k] || c.k)}</b> · μοντέλο ${Math.round(c.p * 100)}%</div>${v ? `<div class="lg" style="color:${v.keep ? 'var(--acc)' : '#b45309'}">🤖 ${v.keep ? '✅ το κρατάει' : '⚠️ ρίσκο'} · ${v.pc}% · ${esc(v.why)}</div>` : ''}</div><b>${f2(c.o)}</b><button class="rm" data-ladpick="${key(c)}">✕</button></div>`}).join('')
           + `<div class="kv" style="margin-top:8px"><span>Ποσό (όλο)</span><b>${f2(L.bank)} €</b></div><div class="kv"><span>Απόδοση</span><b>${f2(so)}</b></div><div class="kv"><span>Αν βγει</span><b>${f2(L.bank * so)} €</b></div>`
           + (so >= L.minO ? `<div class="why">Πιθανότητα να βγει αυτό το δελτίο: <b>${Math.round(sp * 100)}%</b>. Πιθανότητα να φτάσεις τα ${f2(L.target)} € από εδώ, αν όλα τα βήματα είναι σαν αυτό: <b>${Math.round(Math.pow(sp, n2) * 100)}%</b>.</div>` : `<div class="why">Η απόδοση πρέπει να φτάσει τουλάχιστον ${f2(L.minO)}: πρόσθεσε κι άλλη επιλογή από κάτω.</div>`)
           : '<div class="why" style="margin-top:0">Διάλεξε επιλογές από τη λίστα από κάτω.</div>'}
-        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="ladPlay" ${S.ladB ? '' : 'style="opacity:.45"'}>Το έπαιξα</button>${B ? '<button class="btn g" id="ladAuto">Η πρόταση SmartBet</button>' : ''}${L.steps.length ? '<button class="btn g" id="ladStop">Σταματάω εδώ</button>' : ''}</div></div>`);
+        ${AR ? `<div class="why"><b>🤖 Γνώμη AI:</b> ${esc(AR.overall)}</div>` : AI && AI.busy ? '<div class="why">⏳ Το AI εξετάζει το δελτίο… (15–30 δευτερόλεπτα)</div>' : AI && AI.err ? `<div class="why">⚠️ ${esc(AI.err)}</div>` : ''}
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="ladPlay" ${S.ladB ? '' : 'style="opacity:.45"'}>Το έπαιξα</button>${sel.length && !AR && !(AI && AI.busy) ? '<button class="btn g" id="ladAI">🤖 Ρώτα το AI</button>' : ''}${B ? '<button class="btn g" id="ladAuto">Η πρόταση SmartBet</button>' : ''}${L.steps.length ? '<button class="btn g" id="ladStop">Σταματάω εδώ</button>' : ''}</div></div>`);
       H.push(`<h2>Διάλεξε ματς (${all.length})</h2><div class="chips" style="padding-top:0"><button id="ladFav" aria-pressed="${!!L.fav}">⭐ Μόνο οι ομάδες μου</button><button id="ladAll" aria-pressed="${!L.fav}">Όλες οι ομάδες</button></div>`
         + (all.length ? `<div class="list">${all.map(c => {const on = S.ladSel.keys.includes(key(c)); return `<div class="row" data-ladpick="${key(c)}" style="cursor:pointer${on ? ';background:var(--sel,#e8f3ec)' : ''}"><div class="cd"><b>${c.m.c}</b><small>${esc(c.m.t)}</small></div><div><div class="tm">${on ? '✓ ' : ''}${esc(c.m.h)} – ${esc(c.m.a)}</div><div class="lg">${esc(dayLbl(c.d))} · ${esc(c.m.l || '')}</div></div><div class="pk"><b>${esc(PK[c.k] || c.k)}</b><span class="pp ${pclass(c.p)}">${Math.round(c.p * 100)}%</span> <span>${f2(c.o)}</span>${c.strong ? '' : '<small style="display:block;color:var(--mut)">λιγότερο σίγουρο</small>'}</div></div>`}).join('')}</div>`
           : `<div class="empty">Δεν υπάρχει τώρα φαβορί${L.fav ? ' από τις ομάδες σου' : ''} με διπλή ευκαιρία ή χαμηλή απόδοση νίκης στο κουπόνι.${L.fav ? ' Πάτα «Όλες οι ομάδες».' : ''}</div>`));
@@ -498,6 +501,12 @@ function ladAct(id){const L = S.lad;
     L.steps.push({sel, stake: L.bank, o: Math.round(B.o * 100) / 100, p: B.p, at: Date.now()});
     S.slips.unshift({name: `🪜 Σκάλα · βήμα ${L.steps.length}`, at: Date.now(), stake: L.bank, sel}); ls.set('slips', S.slips); ls.set('lad', L); pushSync(); toast('Μπήκε και στα δελτία σου για παρακολούθηση'); return renderLad()}
   if (id === 'ladAuto'){S.ladSel = null; return renderLad()}
+  if (id === 'ladAI'){const keys = [...(S.ladSel || {}).keys || []].sort(); if (!keys.length) return; const ak = keys.join(';');
+    S.ladAI = {key: ak, busy: 1}; renderLad();
+    fetch('in/aicheck', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({legs: keys.map(k => {const [d, c, kk] = k.split('|'); return {d, c, k: kk}})})})
+      .then(r => r.json().then(j => ({r, j}))).then(({r, j}) => {S.ladAI = r.ok && j.check ? {key: ak, res: j.check} : {key: ak, err: j.err || 'Δεν απάντησε.'}})
+      .catch(() => {S.ladAI = {key: ak, err: 'Δεν υπάρχει σύνδεση. Δοκίμασε ξανά.'}}).then(() => {if (S.tab === 'lad') renderLad()});
+    return}
   if (id === 'ladFav' || id === 'ladAll'){L.fav = id === 'ladFav'; ls.set('lad', L); S.ladSel = null; return renderLad()}
   if (id === 'ladStop'){L.done = 'stop'; ls.set('lad', L); ladArchive(); return renderLad()}
   if (id === 'ladX'){if (!confirm('Ακύρωση της σκάλας;')) return; L.done = 'cancel'; if (L.steps.length) ladArchive(); S.lad = null; ls.set('lad', null); return renderLad()}}
@@ -644,7 +653,7 @@ document.addEventListener('click', e => {
   if (b.dataset.flt){S.flt = b.dataset.flt; return renderGames()}
   if (b.id === 'aiSave') return aiSave();
   if (b.dataset.aiask) return aiAsk(b.dataset.aiask);
-  if (/^lad(Go|Play|Stop|X|Auto|Fav|All)$/.test(b.id)) return ladAct(b.id);
+  if (/^lad(Go|Play|Stop|X|Auto|Fav|All|AI)$/.test(b.id)) return ladAct(b.id);
   if (b.dataset.resv){S.resV = b.dataset.resv; return renderRes()}
   if (b.id === 'scango'){const f = $('scanf'); f.value = ''; return f.click()}
   if (b.id === 'scanx'){S.scan = null; return renderSlip()}

@@ -371,6 +371,82 @@ def ai_pick(b):
         json.dump(ALL, open(AI_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(AI_OUT + '.tmp', AI_OUT)
         return 200, {'ok': True, 'ai': e}
 
+def claude_call(system, text, tool, max_tokens=1200):
+    """Κλήση στην Anthropic με εργαλείο (απάντηση JSON)· επιστρέφει (dict ή None, σφάλμα ή None)."""
+    import urllib.request, urllib.error
+    key = aikey()
+    if not key: return None, 'Δεν έχει μπει το κλειδί της Anthropic.'
+    payload = {'model': 'claude-sonnet-5-5', 'max_tokens': max_tokens, 'system': system, 'messages': [{'role': 'user', 'content': text}],
+               'tools': [tool], 'tool_choice': {'type': 'auto'}}
+    req = urllib.request.Request('https://api.anthropic.com/v1/messages', method='POST', data=json.dumps(payload).encode(),
+                                 headers={'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'})
+    try: r = json.loads(urllib.request.urlopen(req, timeout=120).read().decode())
+    except urllib.error.HTTPError as e:
+        try: msg = json.loads(e.read().decode()).get('error', {}).get('message', '')
+        except Exception: msg = ''
+        if 'credit' in msg.lower(): return None, 'Τελείωσαν οι μονάδες στον λογαριασμό της Anthropic.'
+        return None, f'Η Anthropic απάντησε με σφάλμα ({e.code}). Δοκίμασε ξανά.'
+    except Exception: return None, 'Δεν απάντησε η Anthropic. Δοκίμασε ξανά σε λίγο.'
+    j = next((x.get('input') for x in r.get('content') or [] if x.get('type') == 'tool_use'), None)
+    if not isinstance(j, dict):
+        out = ''.join(x.get('text', '') for x in r.get('content') or [] if x.get('type') == 'text')
+        m = re.search(r'\{.*\}', out, re.S)
+        try: j = json.loads(m.group(0)) if m else None
+        except Exception: j = None
+    return (j, None) if isinstance(j, dict) else (None, 'Η απάντηση δεν διαβάστηκε. Δοκίμασε ξανά.')
+
+def ai_budget():
+    """Κοινό ημερήσιο όριο ερωτήσεων AI (60)."""
+    cp = '/var/lib/smartbet/ai_count.json'; today = ath_now().date().isoformat()
+    try: cnt = json.load(open(cp, encoding='utf-8'))
+    except Exception: cnt = {}
+    if cnt.get('d') != today: cnt = {'d': today, 'n': 0}
+    if cnt['n'] >= 60: return False
+    cnt['n'] += 1; json.dump(cnt, open(cp, 'w', encoding='utf-8')); return True
+
+CHECK_PROMPT = """Είσαι αναλυτής ποδοσφαίρου. Ο χρήστης παίζει «σκάλα»: βάζει όλο του το ποσό σε ένα δελτίο χαμηλής απόδοσης (περίπου 1.25) με σχεδόν σίγουρες επιλογές, και αν χαθεί έστω μία επιλογή τα χάνει όλα.
+Σου δίνω τις επιλογές του δελτίου και τα στοιχεία κάθε αγώνα (φόρμα με σκορ, ρεκόρ σεζόν, εντός/εκτός, βαθμολογία, προϊστορία, απουσίες).
+Για ΚΑΘΕ επιλογή κρίνε πόσο ασφαλής είναι, με τη δική σου πιθανότητα (0-100) να βγει, και πες αν θα την κρατούσες. Επισήμανε κινδύνους (π.χ. απουσίες, κακή φόρμα, ματς χωρίς κίνητρο, ντέρμπι).
+Στο τέλος δώσε συνολική γνώμη για το δελτίο. Γράψε στα ελληνικά, σύντομα. Μην αναφέρεις πηγές ή ότι είσαι AI.
+Απάντησε καλώντας το εργαλείο «elegxos» (χωρίς άλλο κείμενο)."""
+CHECK_TOOL = {'name': 'elegxos', 'description': 'Κρίση για κάθε επιλογή και για όλο το δελτίο.',
+              'input_schema': {'type': 'object', 'required': ['legs', 'overall'], 'properties': {
+                  'legs': {'type': 'array', 'items': {'type': 'object', 'required': ['c', 'keep', 'pc', 'why'], 'properties': {
+                      'c': {'type': 'integer', 'description': 'ο κωδικός του αγώνα'},
+                      'keep': {'type': 'boolean', 'description': 'θα την κρατούσες στη σκάλα;'},
+                      'pc': {'type': 'integer', 'minimum': 0, 'maximum': 100},
+                      'why': {'type': 'string', 'description': '1-2 σύντομες προτάσεις'}}}},
+                  'overall': {'type': 'string', 'description': '1-2 προτάσεις για όλο το δελτίο'}}}}
+
+def ai_check(b):
+    legs = []
+    for x in (b.get('legs') or [])[:5]:
+        d, c, k = str(x.get('d', '')), str(x.get('c', '')), str(x.get('k', ''))
+        if re.fullmatch(r'\d{4}-\d\d-\d\d', d) and c.isdigit() and k in AI_KEYS: legs.append((d, c, k))
+    if not legs: return 400, {'err': 'Δεν υπάρχουν επιλογές στο δελτίο.'}
+    ck = '/var/lib/smartbet/aicheck.json'; key = ';'.join(sorted('|'.join(l) for l in legs))
+    try: CA = json.load(open(ck, encoding='utf-8'))
+    except Exception: CA = {}
+    if key in CA: return 200, {'ok': True, 'check': CA[key]}
+    parts = []
+    for d, c, k in legs:
+        try: D, txt = ai_dossier(d, c)
+        except Exception: D, txt = None, None
+        if not D: return 400, {'err': f'Δεν υπάρχουν ακόμη αρκετά στοιχεία για τον αγώνα {c}.'}
+        parts.append(f"=== Επιλογή: κωδικός {c}, σημείο «{k}» ({D['h']} – {D['a']}) ===\n{txt}")
+    if not ai_budget(): return 429, {'err': 'Έφτασε το όριο των 60 ερωτήσεων AI για σήμερα.'}
+    with AI_LOCK: pass
+    j, err = claude_call(CHECK_PROMPT, '\n\n'.join(parts), CHECK_TOOL, 1500)
+    if err: return 502, {'err': err}
+    out = {'legs': [], 'overall': str(j.get('overall') or '')[:500], 'at': ath_now().strftime('%Y-%m-%dT%H:%M')}
+    for x in j.get('legs') or []:
+        try: out['legs'].append({'c': int(x.get('c')), 'keep': bool(x.get('keep')), 'pc': max(0, min(100, int(x.get('pc') or 0))), 'why': str(x.get('why') or '')[:300]})
+        except Exception: pass
+    CA[key] = out
+    CA = dict(list(CA.items())[-300:])
+    json.dump(CA, open(ck + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(ck + '.tmp', ck)
+    return 200, {'ok': True, 'check': out}
+
 def save_favs(b):
     dev = str(b.get('dev', ''))
     if not re.fullmatch(r'[a-z0-9]{8,32}', dev): raise ValueError('άκυρη συσκευή')
@@ -406,6 +482,9 @@ class H(BaseHTTPRequestHandler):
             if self.path.startswith('/in/scan'):  # φωτογραφία δελτίου → επιλογές (διαβάζει η Anthropic με το κλειδί του server)
                 if n > 3_000_000: return self._send(413, {'err': 'Η φωτογραφία είναι πολύ μεγάλη.'})
                 code, msg = scan_slip(body)
+                return self._send(code, msg)
+            if self.path.startswith('/in/aicheck'):  # το AI κρίνει ένα δελτίο της Σκάλας
+                code, msg = ai_check(body)
                 return self._send(code, msg)
             if self.path.startswith('/in/ai'):  # «Γνώμη AI» για έναν αγώνα (με κουμπί)
                 code, msg = ai_pick(body)
