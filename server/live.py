@@ -62,8 +62,8 @@ def run_once(prev):
     today = now.date().isoformat()
     jobs = [(today, 'https://www.flashscore.mobi/')]
     global TICK
-    TICK += 1
-    if TICK % 15 == 1:  # αύριο: κάθε ~15 λεπτά (για να βρίσκει ο server τη σελίδα κάθε αγώνα από πριν)
+    if time.time() - TICK > 900:  # αύριο: κάθε ~15 λεπτά (για να βρίσκει ο server τη σελίδα κάθε αγώνα από πριν)
+        TICK = time.time()
         jobs.append(((now + timedelta(days=1)).date().isoformat(), 'https://www.flashscore.mobi/?d=1'))
     if now.hour < 8:  # μετά τα μεσάνυχτα: και οι χθεσινοί (αγώνες που τελείωσαν αργά)
         jobs.append(((now - timedelta(days=1)).date().isoformat(), 'https://www.flashscore.mobi/?d=-1'))
@@ -77,7 +77,7 @@ def run_once(prev):
             err = f'{type(e).__name__}: {e}'[:200]
     keep = (now - timedelta(days=2)).date().isoformat()
     days = {k: v for k, v in days.items() if k >= keep}
-    doc = {'updated': now.strftime('%Y-%m-%dT%H:%M:%S'), 'tz': 'Europe/Athens', 'src': 'flashscore.mobi', 'err': err, 'days': days}
+    doc = {'updated': now.strftime('%Y-%m-%dT%H:%M:%S'), 'tz': 'Europe/Athens', 'src': 'flashscore.mobi', 'err': err, 'jobs': [u for _, u in jobs], 'days': days}
     tmp = OUT + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f: json.dump(doc, f, ensure_ascii=False, separators=(',', ':'))
     os.replace(tmp, OUT)
