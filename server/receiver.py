@@ -386,7 +386,15 @@ def ai_pick(b):
     with AI_LOCK:
         try: ALL = json.load(open(AI_OUT, encoding='utf-8'))
         except Exception: ALL = {}
-        if c in (ALL.get(d) or {}): return 200, {'ok': True, 'ai': ALL[d][c]}
+        if c in (ALL.get(d) or {}):
+            old = ALL[d][c]; stale = False
+            if 'tier' not in old and old.get('src') != 'fav':
+                # γνώμη που δόθηκε πριν το σύστημα ξέρει τη διαφορά κατηγορίας (κύπελλο): ξανακρίνεται μία φορά με τα πλήρη στοιχεία
+                try: D0, _ = ai_dossier(d, c)
+                except Exception: D0 = None
+                stale = bool(D0 and D0.get('tier'))
+            if not stale: return 200, {'ok': True, 'ai': old}
+            if b.get('peek'): return 200, {'ok': True, 'ai': None, 'redo': 1}
         if b.get('peek'): return 200, {'ok': True, 'ai': None}
         try:   # αν το AI έχει ήδη κρίνει τον αγώνα στις «ομάδες μου», δίνει την ίδια γνώμη (όχι δεύτερη, διαφορετική)
             F = next((e for e in ((json.load(open(FAV_OUT, encoding='utf-8')) or {}).get(d) or {}).get('play') or [] if str(e['c']) == c), None)
@@ -418,7 +426,7 @@ def ai_pick(b):
         try: pc = max(0, min(100, int(round(float(j.get('pc') or 0)))))
         except Exception: pc = None
         e = {'k': k, 'pc': pc if k else None, 'why': str(j.get('why') or '')[:600], 'news': str(j.get('news') or '')[:400], 'crit': crit_clean(j.get('crit')) if k else None, 'h': D['h'], 'a': D['a'], 't': D['t'], 'l': D.get('league', ''),
-             'at': now.strftime('%Y-%m-%dT%H:%M')}
+             'tier': D.get('tier'), 'at': now.strftime('%Y-%m-%dT%H:%M')}
         ALL.setdefault(d, {})[c] = e
         keep = (now.date() - timedelta(days=60)).isoformat()
         ALL = {k2: v for k2, v in ALL.items() if k2 >= keep}
