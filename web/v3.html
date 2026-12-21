@@ -651,13 +651,16 @@ function favAiBox(d){
     H += `<h4 style="margin-top:12px">🎫 Έτοιμο δελτίο</h4><div class="why" style="margin-top:0">${all.map(l => `<label style="display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer"><input type="checkbox" data-favleg="${d}|${l.c}" ${on(l) ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--acc2)"><span>${esc(l.h)} – ${esc(l.a)}: <b>${esc(PK[l.k] || l.k)}</b> ${f2(l.o)}${l.low ? ' <small style="color:var(--mut)">· κάτω από 1.30</small>' : ''}</span></label>`).join('')}`
       + (legs.length ? `Συνολική απόδοση <b>${f2(legs.reduce((x, l) => x * l.o, 1))}</b>${legs.length === 1 ? ' (μονό)' : ''}` : 'Διάλεξε τουλάχιστον μία επιλογή.')
       + (drop.length ? '<br><small style="color:var(--mut)">Δεν παίζονται: ' + drop.join(' · ') + '</small>' : '')
-      + (F.slip.note && all.every(on) ? '<br>' + esc(F.slip.note) : '')
+      + (F.slip.note && all.every(on) && noteOk(F.slip.note, all) ? '<br>' + esc(F.slip.note) : '')
       + `</div>${legs.length ? `<button class="btn" data-favslip="${d}" style="margin-top:8px">Βάλ' το στα Δελτία (${legs.length} ${legs.length === 1 ? 'επιλογή' : 'επιλογές'})</button>` : ''}`;
   } else if (drop.length) H += `<h4 style="margin-top:12px">🎫 Έτοιμο δελτίο</h4><div class="why" style="margin-top:0">Δεν μένει δελτίο να παιχτεί: ${drop.join(' · ')}</div>`;
   const miss = up.filter(m => !(F.cs || []).map(String).includes(String(m.c)));
   const oldv = (F.play || []).some(e => (e.v || 0) < 2 && up.some(m => String(m.c) === String(e.c)));
   H += `<div class="lg" style="margin-top:10px">Γνώμη AI στις ${esc(F.at.slice(11))}${miss.length ? ` · ${miss.length} νέοι αγώνες δεν έχουν κριθεί` : ''}${oldv ? ' · κάποιες γνώμες είναι από παλιότερη έκδοση του AI' : ''}</div>` + (miss.length || oldv ? btn(oldv ? '🤖 Ξανά, με τα νέα κριτήρια' : '🤖 Ξανά, μαζί με τους νέους') : '');
   return H + '</div>'}
+// το σχόλιο του AI δείχνεται μόνο αν δεν αναφέρει αγορά που δεν είναι στο δελτίο (π.χ. παλιό «Over 1.5» ενώ τώρα είναι Over 2.5)
+function noteOk(t, legs){const ks = legs.map(l => l.k), m = String(t).match(/(Over|Under) ?\d\.5|GG|NG|1Χ|Χ2|1X|X2/g) || [];
+  return m.every(x => ks.some(k => k.replace(/X/g, 'Χ') === x.replace(/X/g, 'Χ').replace(/(Over|Under)(\d)/, '$1 $2')))}
 function favAiLegs(d, all){const F = (D.aifav || {})[d]; if (!F) return [];
   const L = (F.slip.cs || []).map(c => {const e = F.play.find(x => String(x.c) === String(c)), m = (D.cp[d]?.matches || []).find(x => String(x.c) === String(c)); if (!e || !m || started(d, m)) return null; const o = odds(d, m)[e.k]; return o ? {c: m.c, k: e.k, o, h: m.h, a: m.a, low: o < 1.30} : null}).filter(Boolean);
   if (all) return L;
