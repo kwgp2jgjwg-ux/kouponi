@@ -120,6 +120,11 @@ def analyse(m, fd, now_ts, mk=None):
                 'doubt': {s: [p['n'] for p in (ab.get('doubt') or {}).get(s, [])] for s in ('home', 'away')},
                 'season': [len(sH), len(sA)], 'mid': fd.get('mid'), 'at': fd.get('at')})
     if basis: res['basis'] = basis
+    if basis and basis[0] != basis[1]:
+        # ομάδες από διαφορετική κατηγορία: η φόρμα δεν συγκρίνεται (νίκες στη 2η κατηγορία ≠ νίκες στην 1η) → καμία πρόταση
+        res.update(pick=None, pp=None, verdict='avoid', tops=None, fav=None,
+                   nopick='Οι ομάδες παίζουν σε διαφορετική κατηγορία, οπότε η φόρμα τους δεν συγκρίνεται σωστά. Δεν δίνεται πρόταση.')
+        return res
     # αποδόσεις: ΜΟΝΟ για να κρυφτεί ό,τι είναι κάτω από 1.30 (ο άσσος/διπλός από το κουπόνι)
     if res.get('pick'):
         res['odd'] = C.sb_odd_of(m, mk, res['pick'])  # 1/Χ/2 από το κουπόνι, 1Χ/Χ2/Over/GG από τις αγορές του Agones
