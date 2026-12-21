@@ -14,6 +14,7 @@ OUT = f'{WWW}/data/fx.json'
 LIB = '/var/lib/smartbet'
 SEED = json.load(open(os.path.join(HERE, 'fxseed.json'), encoding='utf-8'))
 REFRESH_H = 12
+FXV = 2  # αλλάζει όταν αλλάζει ο τρόπος ανάγνωσης, για να ξαναδιαβαστούν όλες
 
 def nrm(s):
     s = ''.join(c for c in unicodedata.normalize('NFD', str(s or '')) if not unicodedata.combining(c)).lower().replace('ς', 'σ')
@@ -135,7 +136,7 @@ def step(budget_s=150, browser_factory=None):
     T = db.get('teams') or {}
     want = wanted()
     todo_res = [n for n in want if n not in T or (not T[n].get('id') and time.time() - T[n].get('tried', 0) > 6 * 3600)]
-    todo_fx = sorted([n for n in want if T.get(n, {}).get('id') and time.time() - T[n].get('at', 0) > REFRESH_H * 3600], key=lambda n: T[n].get('at', 0))
+    todo_fx = sorted([n for n in want if T.get(n, {}).get('id') and (T[n].get('v') != FXV or time.time() - T[n].get('at', 0) > REFRESH_H * 3600)], key=lambda n: T[n].get('at', 0))
     if not todo_res and not todo_fx: return {'teams': len(want), 'done': 0}
     from playwright.sync_api import sync_playwright
     done = 0; errs = []
@@ -157,13 +158,13 @@ def step(budget_s=150, browser_factory=None):
             except Exception as ex:
                 errs.append(f'{n}: {str(ex)[:100]}')
             time.sleep(1)
-        for n in todo_fx + [n for n in todo_res if T.get(n, {}).get('id') and not T[n].get('at')]:
+        for n in [n for n in todo_res if T.get(n, {}).get('id') and not T[n].get('at')] + todo_fx:
             if time.time() - t0 > budget_s: break
             e = T[n]
             try:
                 name, fx = fixtures(pg, e['url'], e['id'])
                 if name: e['n'] = name
-                e['fx'] = fx; e['at'] = int(time.time()); done += 1
+                e['fx'] = fx; e['at'] = int(time.time()); e['v'] = FXV; done += 1
             except Exception as ex:
                 errs.append(f'{n}: {str(ex)[:100]}')
             time.sleep(2)
