@@ -6,7 +6,10 @@ DIR=/opt/smartbet
 export DEBIAN_FRONTEND=noninteractive
 HOST=136-144-254-191.sslip.io   # δωρεάν όνομα που δείχνει στην IP του σέρβερ· με αυτό παίρνει πιστοποιητικό https
 
-install -o sbapp -g sbapp -m 0644 "$DIR/web/index.html" /var/www/smartbet/index.html
+install -o sbapp -g sbapp -m 0644 "$DIR/web/app.html" /var/www/smartbet/index.html
+install -o sbapp -g sbapp -m 0644 "$DIR/web/index.html" /var/www/smartbet/live.html
+install -d -o sbapp -g sbapp /var/www/smartbet/data
+[ -f "$DIR/data/bundle.json" ] && install -o sbapp -g sbapp -m 0644 "$DIR/data/bundle.json" /var/www/smartbet/data/bundle.json
 install -o sbapp -g sbapp -m 0644 "$DIR/web/manifest.json" /var/www/smartbet/manifest.json
 
 # Η παλιά απλή σελίδα (http, python) σταματά: τη θύρα 80/443 την παίρνει ο Caddy (https αυτόματα, Let's Encrypt)
@@ -18,8 +21,9 @@ command -v caddy >/dev/null || apt-get -o DPkg::Lock::Timeout=900 install -y cad
 cat > /etc/caddy/Caddyfile <<CADDY
 $HOST {
 	root * /var/www/smartbet
+	encode gzip
 	file_server
-	header Cache-Control "no-store"
+	header Cache-Control "no-cache"
 }
 CADDY
 systemctl enable caddy
