@@ -139,6 +139,11 @@ def step(budget_s=150, browser_factory=None):
     bad = lambda n: n in SEED and len(SEED[n]) > 2 and T[n].get('en') != SEED[n][2]  # η λίστα ζητά συγκεκριμένη ομάδα
     todo_res = [n for n in want if n not in T or bad(n) or (not T[n].get('id') and time.time() - T[n].get('tried', 0) > 6 * 3600)]
     todo_fx = sorted([n for n in want if T.get(n, {}).get('id') and (T[n].get('v') != FXV or time.time() - T[n].get('at', 0) > REFRESH_H * 3600)], key=lambda n: T[n].get('at', 0))
+    ccx = 0
+    for n in want:   # χώρα της ομάδας (για ομαδοποίηση ανά πρωτάθλημα στην εφαρμογή)
+        if n in T and n in SEED and T[n].get('cc') != SEED[n][1]: T[n]['cc'] = SEED[n][1]; ccx += 1
+    if ccx and not todo_res and not todo_fx:
+        db['teams'] = T; save(OUT, db)
     if not todo_res and not todo_fx: return {'teams': len(want), 'done': 0, 'check': {n: [v.get('en', ''), v.get('n', ''), len(v.get('fx') or [])] for n, v in T.items() if n in set(want)}}
     from playwright.sync_api import sync_playwright
     done = 0; errs = []
