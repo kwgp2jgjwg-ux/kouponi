@@ -67,8 +67,26 @@ export PLAYWRIGHT_BROWSERS_PATH=/opt/pw
 /opt/sbvenv/bin/python -m playwright install --with-deps chromium >/dev/null
 chmod -R a+rX /opt/pw
 install -d -o sbapp -g sbapp /var/www/smartbet/probe
-if [ ! -f /var/www/smartbet/probe/fs_report.json ] || [ "$DIR/server/fsprobe.py" -nt /var/www/smartbet/probe/fs_report.json ]; then
-  sudo -u sbapp env PLAYWRIGHT_BROWSERS_PATH=/opt/pw HOME=/tmp timeout 400 /opt/sbvenv/bin/python "$DIR/server/fsprobe.py" || echo "fsprobe απέτυχε"
-fi
+rm -rf /var/www/smartbet/probe
+install -d -o sbapp -g sbapp /var/www/smartbet/fsd
+sudo -u sbapp env PLAYWRIGHT_BROWSERS_PATH=/opt/pw HOME=/tmp timeout 120 /opt/sbvenv/bin/python "$DIR/server/fscollect.py" one nuQVhdGN 2>&1 | tail -3 || echo "fscollect one απέτυχε"
+cat > /etc/systemd/system/smartbet-fs.service <<'UNIT'
+[Unit]
+Description=SmartBet – στοιχεία αγώνων από flashscore.com
+After=network-online.target
+Wants=network-online.target
+[Service]
+User=sbapp
+Environment=PLAYWRIGHT_BROWSERS_PATH=/opt/pw
+Environment=HOME=/tmp
+ExecStart=/opt/sbvenv/bin/python /opt/smartbet/server/fscollect.py
+Restart=always
+RestartSec=60
+MemoryMax=1100M
+Nice=10
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload; systemctl enable smartbet-fs; systemctl restart smartbet-fs
 free -m | head -2
 echo "apply: δοκιμή flashscore.com OK"

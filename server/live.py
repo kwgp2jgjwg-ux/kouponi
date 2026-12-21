@@ -54,11 +54,17 @@ def parse(page):
         out.append({'id': mid, 'comp': comp, 't': t, 'h': h.strip(), 'a': a.strip(), 'st': st, 'min': mnt, 'hg': hg, 'ag': ag})
     return out
 
+TICK = 0
+
 def run_once(prev):
     now = athens_now()
     days = dict(prev.get('days') or {})
     today = now.date().isoformat()
     jobs = [(today, 'https://www.flashscore.mobi/')]
+    global TICK
+    TICK += 1
+    if TICK % 15 == 1:  # αύριο: κάθε ~15 λεπτά (για να βρίσκει ο server τη σελίδα κάθε αγώνα από πριν)
+        jobs.append(((now + timedelta(days=1)).date().isoformat(), 'https://www.flashscore.mobi/?d=1'))
     if now.hour < 8:  # μετά τα μεσάνυχτα: και οι χθεσινοί (αγώνες που τελείωσαν αργά)
         jobs.append(((now - timedelta(days=1)).date().isoformat(), 'https://www.flashscore.mobi/?d=-1'))
     err = None
