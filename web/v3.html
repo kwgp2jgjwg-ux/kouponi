@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light only">
-<meta name="theme-color" content="#0f3d2e">
+<meta name="theme-color" content="#0a2a1f">
+<script>try{if(localStorage.getItem('thm')!=='light')document.documentElement.classList.add('dark')}catch(e){document.documentElement.classList.add('dark')}</script>
 <title>SmartBet</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SmartBet">
 <style>
@@ -91,11 +92,26 @@ input.num{width:90px;border:1px solid var(--line);border-radius:10px;padding:8px
 .sys{font-size:13.5px;margin-top:8px}.sys td{padding:3px 6px}
 .stats iframe{width:100%;height:calc(100vh - 190px);border:0;border-radius:14px;background:var(--bg)}
 .toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#14211b;color:#fff;border-radius:12px;padding:10px 14px;font-size:14px;z-index:60;display:none}
+
+/* σκούρο θέμα (προεπιλογή): ξεκουράζει τα μάτια */
+html.dark{--bg:#0d1813;--card:#15231c;--ink:#e2ebe5;--mut:#98ab9f;--line:#26392f;--acc:#239a62;--acc2:#3cbf7c;--hi:#f2c94c;--l:#ef6b6b;--live:#ff5a5a;--sel:#1d3f2d;
+  --okb:#173d28;--okt:#7fe0a6;--nob:#4a1f22;--not:#ffaaaa;color-scheme:dark}
+html.dark .chips button,html.dark .btn.g,html.dark .sh .top .x{background:#22352b;color:var(--ink)}
+html.dark .tools input[type=search]{background:var(--card);color:var(--ink)}
+html.dark nav.tabs{background:#111f18}
+html.dark .bars div{background:#1c2d25}html.dark .bars div.sel{background:#1f4a33}
+html.dark .odds button{background:#1a2b23}
+html.dark .ag span,html.dark table.st tr.me td{background:#3b3212;color:#f3d878}
+html.dark .sl .rm{background:#4a2323}
+html.dark .pk .pp.lo,html.dark .pk.low .pp,html.dark .big .c.lo{background:#4f6458}
+html.dark .toast{background:#e2ebe5;color:#0d1813}
+html.dark header{background:#0a2a1f}
+.thm{border:0;background:rgba(255,255,255,.13);color:#fff;border-radius:999px;width:34px;height:34px;font-size:16px;flex:none}
 </style>
 </head>
 <body>
 <header>
- <div class="hrow"><h1>SmartBet<i>.</i></h1><div class="upd" id="upd">Φόρτωση…</div></div>
+ <div class="hrow"><h1>SmartBet<i>.</i></h1><div class="upd" id="upd">Φόρτωση…</div><button class="thm" id="thm" aria-label="Φωτεινό / σκούρο">☀️</button></div>
  <div class="days" id="days"></div>
 </header>
 <main id="main"><div class="empty">Φόρτωση…</div></main>
@@ -641,7 +657,7 @@ async function favAiAsk(d){S.favAiBusy = d; S.favAiErr = null; renderGames();
   S.favAiBusy = null; if (S.tab === 'games') renderGames()}
 function favAiMap(){const o = {}; for (const [d, F] of Object.entries(D.aifav || {})) for (const e of F.play || []) (o[d] = o[d] || {})[e.c] = e; return o}
 const CRITN = {dyn:'Δυναμική', forma:'Φόρμα', edra:'Έδρα', h2h:'Προϊστορία', apous:'Απουσίες', plaisio:'Πλαίσιο', gkol:'Γκολ'};
-const critHtml = c => c ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">${Object.entries(CRITN).map(([k, n]) => {const v = c[k] || 0; return `<span style="font-size:11.5px;border-radius:8px;padding:2px 7px;background:${v > 0 ? '#dcf3e4' : v < 0 ? '#fde2e2' : 'var(--line)'};color:${v > 0 ? '#166534' : v < 0 ? '#991b1b' : 'var(--mut)'}">${v > 0 ? '✓' : v < 0 ? '✗' : '–'} ${n}</span>`}).join('')}</div>` : '';
+const critHtml = c => c ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">${Object.entries(CRITN).map(([k, n]) => {const v = c[k] || 0; return `<span style="font-size:11.5px;border-radius:8px;padding:2px 7px;background:${v > 0 ? 'var(--okb,#dcf3e4)' : v < 0 ? 'var(--nob,#fde2e2)' : 'var(--line)'};color:${v > 0 ? 'var(--okt,#166534)' : v < 0 ? 'var(--not,#991b1b)' : 'var(--mut)'}">${v > 0 ? '✓' : v < 0 ? '✗' : '–'} ${n}</span>`}).join('')}</div>` : '';
 function aiLearnBox(){const L = D.ailes;
   if (!L || !L.lessons || !L.lessons.length) return `<div class="sec" style="margin:0 0 8px"><h4>📚 Τι μαθαίνει το AI</h4><div class="why" style="margin-top:0">Κάθε φορά που κρίνονται οι γνώμες του, το AI ξαναδιαβάζει τι βγήκε και τι όχι και γράφει «μαθήματα» που λαμβάνει υπόψη στις επόμενες. Τα πρώτα γράφονται όταν κριθούν 10 γνώμες.</div></div>`;
   const B = (L.stats && L.stats.buckets || []).filter(x => x.n >= 3);
@@ -828,6 +844,11 @@ load(true); setInterval(() => {if (!document.hidden) load()}, 60000);
 // ζωντανά σκορ κάθε 15'' (μόνο το live.json)
 setInterval(async () => {if (document.hidden || !['games', 'slip', 'lad'].includes(S.tab)) return; const l = await getJ('live.json'); if (!l || l.updated === (D.live || {}).updated) return;
   D.live = l; if ($('sheet').classList.contains('on') && S.open) openMatch(S.open.d, S.open.c, true); else if (!(document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))) render()}, 15000); document.addEventListener('visibilitychange', () => {if (!document.hidden) load()});
+
+(function(){const b = document.getElementById('thm'); if (!b) return;
+  const set = () => {const dk = document.documentElement.classList.contains('dark'); b.textContent = dk ? '☀️' : '🌙'};
+  set(); b.addEventListener('click', ev => {ev.stopPropagation(); const dk = document.documentElement.classList.toggle('dark');
+    try{localStorage.setItem('thm', dk ? 'dark' : 'light')}catch(e){} set()})})();
 </script>
 </body>
 </html>
