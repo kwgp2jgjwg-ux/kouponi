@@ -454,10 +454,11 @@ def ai_pick(b):
             for x in list(FD.get('play') or []):
                 if str(x['c']) != c: continue
                 ch = True
+                if k and x.get('k') != k and c in [str(y) for y in (FD.get('slip') or {}).get('cs') or []]: FD['slip']['note'] = ''   # το σημείο άλλαξε: το παλιό σχόλιο του δελτίου δεν ισχύει
                 if k: x.update(k=k, pc=e['pc'], why=e['why'], news=e['news'], crit=e['crit'], v=AIV)
                 else:
                     FD['play'].remove(x); FD.setdefault('trap', []).append({**{kk: x[kk] for kk in ('c', 'h', 'a', 't', 'l') if kk in x}, 'why': e['why'], 'news': e['news']})
-                    FD['slip']['cs'] = [y for y in (FD.get('slip') or {}).get('cs') or [] if str(y) != c]
+                    FD['slip']['cs'] = [y for y in (FD.get('slip') or {}).get('cs') or [] if str(y) != c]; FD['slip']['note'] = ''
             if ch: json.dump(FA, open(FAV_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(FAV_OUT + '.tmp', FAV_OUT)
         except Exception as ex: print('aifav sync', ex)
         return 200, {'ok': True, 'ai': e}
@@ -573,7 +574,7 @@ FAV_PROMPT = """Είσαι αναλυτής ποδοσφαίρου και βοη
 - «play»: οι πιο καθαροί, το πολύ 5. Για τον καθένα ΕΝΑ σημείο από: 1, Χ, 2, 1Χ, Χ2, Over 1.5, Under 1.5, Over 2.5, Under 2.5, Over 3.5, Under 3.5, GG, NG. Όταν μια ομάδα είναι καθαρό φαβορί διάλεξε τη νίκη της, όχι διπλή ευκαιρία. Βάλε μόνο ό,τι πιστεύεις πραγματικά (pc 60+). Μη διαλέγεις κάτι σχεδόν σίγουρο και άχρηστο (π.χ. Over 1.5 σε ομάδες με πολλά γκολ) όταν ένα πιο συγκεκριμένο σημείο είναι πιθανό.
 - «trap»: αγώνες που φαίνονται εύκολοι (συνήθως φαβορί) αλλά έχουν κίνδυνο: απουσίες βασικών, κακή φόρμα, δύσκολη έδρα, κούραση, προϊστορία που δεν ταιριάζει. Πες σύντομα γιατί.
 - Οι υπόλοιποι δεν χρειάζεται να αναφερθούν.
-- «slip»: 2 ή 3 από τους «play» με τη μεγαλύτερη σιγουριά για ένα μικρό δελτίο, με μία πρόταση σχολίου.
+- «slip»: 2 ή 3 από τους «play» με τη μεγαλύτερη σιγουριά για ένα μικρό δελτίο, με μία πρόταση σχολίου. Το σχόλιο αναφέρει ΜΟΝΟ τα σημεία που έβαλες στο «play» γι' αυτούς τους αγώνες, ακριβώς όπως τα έγραψες.
 Τα κείμενα στα ελληνικά, σύντομα (1-2 προτάσεις), χωρίς πηγές, αποδόσεις ή αναφορά ότι είσαι AI. Χρησιμοποίησε τους κωδικούς των αγώνων.
 Δώσε την απάντηση ΠΑΝΤΑ καλώντας το εργαλείο «epiloges» (χωρίς άλλο κείμενο).""" + CRITERIA
 FAV_TOOL = {'name': 'epiloges', 'description': 'Τι παίζεται από τους αγώνες.',
