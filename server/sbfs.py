@@ -76,6 +76,9 @@ def analyse(m, fd, now_ts, mk=None):
           'afg': [sum(r['gf'] for r in f8a), sum(r['ga'] for r in f8a)],
           'hhl': [(r['gf'], r['ga']) for r in hl], 'ahl': [(r['gf'], r['ga']) for r in al], 'h2hs': h2hs}
     res = C.sb_predict(m, st, rec, None)
+    if 'lh' in res:
+        M0 = C.sb_matrix(res['lh'], res['la'])
+        res['p']['Over 1.5'] = round(sum(M0[i][j] for i in range(len(M0)) for j in range(len(M0)) if i + j >= 2), 3)
     if res.get('pick') and 'lh' in res:
         # πιθανότερο σκορ ΜΕΣΑ στην πρόταση (π.χ. για Over 2.5 μόνο σκορ με 3+ γκολ), ώστε να μη δείχνει 1-1 δίπλα σε Over
         M = C.sb_matrix(res['lh'], res['la']); n = len(M)

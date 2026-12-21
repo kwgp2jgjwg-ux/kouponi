@@ -66,5 +66,35 @@ rep("</head>", '<link rel="manifest" href="manifest.json"><meta name="theme-colo
 rep('<h1>Κουπόνι<span>.</span></h1>', '<h1>SmartBet<span>.</span></h1>')
 import re
 s = re.sub(r'<title>[^<]*</title>', '<title>SmartBet</title>', s, count=1)
+import os as _os
+SBNEW = open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'sbnew.js'), encoding='utf-8').read()
+rep("/* ---------- boot ---------- */", SBNEW + "\n/* ---------- boot ---------- */")
+rep('<a href="#sb" data-v="sb">🆚 SmartBet</a>', '')
+rep('<div class="sub">Πρόταση: <b>${ours}</b> · SmartBet: <b>${sbt}</b>', '<div class="sub">Πρόταση: <b>${sbnTxt(d,m)}</b>', 2)
+rep("""if(p&&(p.verdict==='play'||p.verdict==='avoid'))h+=`<p>${p.verdict==='play'?'Πρόταση: <b>'+esc(p.pick)+'</b>':'<span class="warn">Αποφυγή</span>'} <button class="lnk" data-goto="${esc(day)}|${m.c}">Ανάλυση ›</button></p>`;""", "h+=sbnBlock(day,m);")
+rep("for(const p of picksAll())if(p.st==='play'&&", "for(const p of sbnRows(true).filter(sbnUp).map(r=>({...r,st:r.a.verdict==='play'&&r.q&&r.q.o?'play':'x'})))if(p.st==='play'&&")
+def hero(sec, new, keep_tail):
+    global s
+    a = s.index(f'<section class="view" id="{sec}">'); b = s.index(keep_tail, a)
+    s = s[:a] + f'<section class="view" id="{sec}">\n' + new + s[b:]
+hero('v-ax', ' <div class="hero"><h2>Αξίζουν</h2><p class="muted">Η ανάλυση SmartBet για όλους τους αγώνες του κουπονιού που δεν έχουν αρχίσει, με σειρά από την πιο σίγουρη. Στοιχεία Flashscore: φόρμα 8 τελευταίων αγώνων πρωταθλήματος, 8 εντός/εκτός, σεζόν, προϊστορία και απουσίες. Οι αποδόσεις δεν κρίνουν την πρόβλεψη· κρύβουν μόνο ό,τι είναι κάτω από 1.30. Πατήστε έναν αγώνα για λεπτομέρειες.</p></div>\n ', '<div id="axlist">')
+hero('v-dyn', ' <div class="hero"><h2>🔥 Δυνατοί</h2><p class="muted">Οι ομάδες με εκτίμηση νίκης 55% και πάνω από την ανάλυση SmartBet (πολύ δυνατοί: 70%+). Απόδοση κάτω από 1.30 δεν φαίνεται.</p></div>\n ', '<div id="ldyn">')
+hero('v-xx', ' <div class="hero"><h2>Ισοπαλίες (Χ)</h2><p class="muted">Οι αγώνες με τη μεγαλύτερη εκτίμηση ισοπαλίας από την ανάλυση SmartBet.</p></div>\n ', '<div id="lxx">')
+hero('v-gkol', ' <div class="hero"><h2>Γκολ</h2><p class="muted">Αγώνες με μεγάλη εκτίμηση γκολ από την ανάλυση SmartBet (αναμενόμενα γκολ από φόρμα, εντός/εκτός, σεζόν και προϊστορία).</p>\n ', '<div class="sbar" id="gsel">')
+hero('v-sk', ' <div class="hero">\n  <h2>Αγώνες</h2>\n  <p class="muted">Όλοι οι αγώνες του κουπονιού με την πρόταση SmartBet, με σειρά ημέρας και ώρας.</p>\n  ', '<div class="bar"><button class="btn ghost" id="addAll">')
+rep('<a href="#sk" data-v="sk">Αγώνες ΣΚ</a>', '<a href="#sk" data-v="sk">Αγώνες</a>')
+CSS = """.nbc{background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;margin:8px 0;overflow:hidden}
+.nbtop{display:grid;grid-template-columns:54px 1fr auto;gap:10px;align-items:center;padding:11px;cursor:pointer}
+.nbpct{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font:800 16px system-ui;color:#fff;background:#0f6b45}.nbpct.m{background:#3f8a63}.nbpct.lo{background:#8aa596}
+.nbnm{font-weight:800;font-size:16px}.nbsub{font-size:13px;color:var(--mut,#666)}.nblive{color:#d62828}
+.nbpick{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
+.nbdet{display:none;border-top:1px solid var(--line);padding:10px 12px 12px;font-size:14px}.nbc.open .nbdet{display:block}
+.nbbars{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:2px 0 6px}.nbbars div{background:#eef3f0;border-radius:8px;padding:6px 2px;text-align:center;font-size:12px;color:#5f6f66}
+.nbbars div b{display:block;font-size:15px;color:#14211b}.nbbars div.sel{background:#d9f0e2;outline:2px solid #0f6b45}
+.nbrow{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line)}.nbrow>span:first-child{color:#5f6f66;flex:none}
+.nbf{display:inline-flex;gap:3px}.nbf i{font-style:normal;width:20px;height:20px;border-radius:5px;display:inline-grid;place-items:center;font-size:12px;font-weight:800;color:#fff}.nbf .w{background:#1a8f4e}.nbf .d{background:#9a8a2a}.nbf .l{background:#c43c3c}
+.nbred{color:#c43c3c}.nbwhy{background:#f6f8f6;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13.5px}.nbsmall{padding:6px 4px;font-size:14px;border-bottom:1px solid var(--line)}
+"""
+s = s.replace('</head>', '<style>' + CSS + '</style></head>', 1)
 open(out, 'w', encoding='utf-8').write(s)
 print('ok', len(s))

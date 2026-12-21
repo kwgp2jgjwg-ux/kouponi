@@ -29,7 +29,18 @@ input,select{min-height:44px;border:1.5px solid var(--line);border-radius:10px;b
 .rfrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px}.rfbtn{font:inherit;font-weight:700;padding:9px 14px;border-radius:10px;border:1px solid var(--line,#ccc);background:#fff;cursor:pointer}.rfbtn:disabled{opacity:.55;cursor:default}
 </style>
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0f3d2e">
-</head>
+<style>.nbc{background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;margin:8px 0;overflow:hidden}
+.nbtop{display:grid;grid-template-columns:54px 1fr auto;gap:10px;align-items:center;padding:11px;cursor:pointer}
+.nbpct{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font:800 16px system-ui;color:#fff;background:#0f6b45}.nbpct.m{background:#3f8a63}.nbpct.lo{background:#8aa596}
+.nbnm{font-weight:800;font-size:16px}.nbsub{font-size:13px;color:var(--mut,#666)}.nblive{color:#d62828}
+.nbpick{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
+.nbdet{display:none;border-top:1px solid var(--line);padding:10px 12px 12px;font-size:14px}.nbc.open .nbdet{display:block}
+.nbbars{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:2px 0 6px}.nbbars div{background:#eef3f0;border-radius:8px;padding:6px 2px;text-align:center;font-size:12px;color:#5f6f66}
+.nbbars div b{display:block;font-size:15px;color:#14211b}.nbbars div.sel{background:#d9f0e2;outline:2px solid #0f6b45}
+.nbrow{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line)}.nbrow>span:first-child{color:#5f6f66;flex:none}
+.nbf{display:inline-flex;gap:3px}.nbf i{font-style:normal;width:20px;height:20px;border-radius:5px;display:inline-grid;place-items:center;font-size:12px;font-weight:800;color:#fff}.nbf .w{background:#1a8f4e}.nbf .d{background:#9a8a2a}.nbf .l{background:#c43c3c}
+.nbred{color:#c43c3c}.nbwhy{background:#f6f8f6;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13.5px}.nbsmall{padding:6px 4px;font-size:14px;border-bottom:1px solid var(--line)}
+</style></head>
 <body>
 <style>
 header{background:var(--pitch);color:#fff;padding:18px 0 0;background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 48px,transparent 48px 96px)}
@@ -44,7 +55,7 @@ nav a[aria-current]{background:var(--bg);color:var(--ink)}
 <header>
  <div class="wrap">
   <div class="top"><h1>SmartBet<span>.</span></h1><div class="st" id="status">Φόρτωση…</div></div>
-  <nav><a href="#kouponi" data-v="kouponi">Κουπόνι</a><a href="#sk" data-v="sk">Αγώνες ΣΚ</a><a href="#ax" data-v="ax">Αξίζουν</a><a href="#dyn" data-v="dyn">🔥 Δυνατοί</a><a href="#tips" data-v="tips">Tipsters</a><a href="#tziroi" data-v="tziroi">Τζίροι</a><a href="#fav" data-v="fav">⭐ Αγαπημένες</a><a href="#watch" data-v="watch">Παρακολούθηση</a><a href="#forma" data-v="forma">Φόρμα</a><a href="#edres" data-v="edres">Έδρες</a><a href="#istoria" data-v="istoria">Προϊστορία</a><a href="#gkol" data-v="gkol">Γκολ</a><a href="#xx" data-v="xx">Χ</a><a href="#sb" data-v="sb">🆚 SmartBet</a><a href="#apot" data-v="apot">Αποτελέσματα</a><a href="#deltia" data-v="deltia">Δελτία</a></nav>
+  <nav><a href="#kouponi" data-v="kouponi">Κουπόνι</a><a href="#sk" data-v="sk">Αγώνες</a><a href="#ax" data-v="ax">Αξίζουν</a><a href="#dyn" data-v="dyn">🔥 Δυνατοί</a><a href="#tips" data-v="tips">Tipsters</a><a href="#tziroi" data-v="tziroi">Τζίροι</a><a href="#fav" data-v="fav">⭐ Αγαπημένες</a><a href="#watch" data-v="watch">Παρακολούθηση</a><a href="#forma" data-v="forma">Φόρμα</a><a href="#edres" data-v="edres">Έδρες</a><a href="#istoria" data-v="istoria">Προϊστορία</a><a href="#gkol" data-v="gkol">Γκολ</a><a href="#xx" data-v="xx">Χ</a><a href="#apot" data-v="apot">Αποτελέσματα</a><a href="#deltia" data-v="deltia">Δελτία</a></nav>
  </div>
 </header>
 
@@ -115,21 +126,18 @@ nav a[aria-current]{background:var(--bg);color:var(--ink)}
 </style>
 <section class="view" id="v-sk">
  <div class="hero">
-  <h2>Αγώνες του Σαββατοκύριακου</h2>
-  <p class="muted">Όλοι οι ευρωπαϊκοί αγώνες του κουπονιού (με ⭐ όσοι έχουν ομάδα υπό στενή παρακολούθηση), με σειρά ημέρας και ώρας. Κάθε αγώνας κρίνεται με πραγματικά στοιχεία από το Agones.gr: φόρμα και των δύο ομάδων (μόνο αγώνες πρωταθλήματος), έδρα, προϊστορία, αγώνας κορυφής, Ευρώπη. Όταν τα στοιχεία δεν στηρίζουν νίκη, προτείνεται ασφαλέστερη αγορά ή «αποφυγή».</p>
+  <h2>Αγώνες</h2>
+  <p class="muted">Όλοι οι αγώνες του κουπονιού με την πρόταση SmartBet, με σειρά ημέρας και ώρας.</p>
   <div class="bar"><button class="btn ghost" id="addAll">Προτάσεις στο δελτίο</button></div>
  </div>
  <div id="picks"></div>
 </section>
 <section class="view" id="v-dyn">
- <div class="hero"><h2>🔥 Δυνατοί</h2><p class="muted">Οι ομάδες που τα στοιχεία δίνουν <b>νίκη</b>, με την ίδια εκτίμηση που χρησιμοποιεί η πρόβλεψη: νίκες της ομάδας στην έδρα της (ή εκτός), ήττες του αντιπάλου στην αντίστοιχη έδρα, προϊστορία, και διαφορά φόρμας και έδρας/εκτός από τον αντίπαλο. Πρέπει η ομάδα να είναι καλύτερη από τον αντίπαλο και στη φόρμα και στην έδρα/εκτός. Μπαίνουν όσες έχουν εκτίμηση 55%+.</p>
- <p class="muted" style="font-size:14px">«Πολύ δυνατοί» = εκτίμηση νίκης 70%+. Η απόδοση δεν κρίνει τίποτα· κρύβονται μόνο όσα είναι κάτω από 1,30. Πατήστε σε έναν αγώνα για βαθμολογία, φόρμα και προϊστορία.</p></div>
+ <div class="hero"><h2>🔥 Δυνατοί</h2><p class="muted">Οι ομάδες με εκτίμηση νίκης 55% και πάνω από την ανάλυση SmartBet (πολύ δυνατοί: 70%+). Απόδοση κάτω από 1.30 δεν φαίνεται.</p></div>
  <div id="ldyn"></div>
 </section>
 <section class="view" id="v-ax">
- <div class="hero"><h2>Αξίζουν αυτό το Σαββατοκύριακο</h2><p class="muted">Από όλους τους ευρωπαϊκούς αγώνες του κουπονιού, με σειρά από τον πιο δυνατό. Το ποσοστό είναι η εκτίμηση της ανάλυσης και βγαίνει μόνο από πραγματικά στοιχεία του Agones.gr:</p>
- <ul class="muted" style="margin:4px 0 0 18px;padding:0;font-size:14px"><li><b>Νίκη:</b> νίκες της ομάδας στην έδρα ή εκτός, ήττες του αντιπάλου, διαφορά δυναμικότητας (φόρμα 8 αγώνων) και προϊστορία· προτείνεται με εκτίμηση 65%+</li><li><b>Over 2.5 / GG:</b> πόσο συχνά συνέβη εντός, εκτός και μεταξύ τους</li></ul>
- <p class="muted" style="font-size:14px">Όταν τα στοιχεία δίνουν νίκη, δεν «πέφτουμε» σε 1Χ/Χ2. Η απόδοση δεν κρίνει την επιλογή· απλώς δεν μπαίνουν προτάσεις κάτω από 1.30. Τα χρωματιστά κουτάκια (φόρμα, έδρα, αντίπαλος, προϊστορία) είναι πληροφορία. Πατήστε σε έναν αγώνα για βαθμολογία, φόρμα και προϊστορία.</p></div>
+ <div class="hero"><h2>Αξίζουν</h2><p class="muted">Η ανάλυση SmartBet για όλους τους αγώνες του κουπονιού που δεν έχουν αρχίσει, με σειρά από την πιο σίγουρη. Στοιχεία Flashscore: φόρμα 8 τελευταίων αγώνων πρωταθλήματος, 8 εντός/εκτός, σεζόν, προϊστορία και απουσίες. Οι αποδόσεις δεν κρίνουν την πρόβλεψη· κρύβουν μόνο ό,τι είναι κάτω από 1.30. Πατήστε έναν αγώνα για λεπτομέρειες.</p></div>
  <div id="axlist"></div>
 </section>
 <section class="view" id="v-tziroi">
@@ -208,12 +216,11 @@ nav a[aria-current]{background:var(--bg);color:var(--ink)}
  <div id="listoria"></div>
 </section>
 <section class="view" id="v-xx">
- <div class="hero"><h2>Ισοπαλίες (Χ)</h2><p class="muted">Η εκτίμηση Χ βγαίνει από δύο πράγματα μαζί: (α) το μοντέλο γκολ — πόσα γκολ βάζει/δέχεται ο γηπεδούχος εντός και ο φιλοξενούμενος εκτός, και πόσο πιθανό είναι να βάλουν τα ίδια, (β) πόσο συχνά βγήκε Χ εντός, εκτός και στις μεταξύ τους (4+). Προτείνεται Χ όταν η εκτίμηση είναι 30%+, οι ομάδες είναι ισοδύναμες (διαφορά δυναμικότητας ως 0,8) και δεν περιμένουμε πολλά γκολ (ως 2,7). Δίπλα: tipsters (OLBG) και λεφτά στα ανταλλακτήρια.</p>
- <p class="muted" style="font-size:14px">Ακόμη και τα καλύτερα Χ βγαίνουν περίπου 1 στις 3 — γι' αυτό η απόδοση είναι 3+. Παίζονται με μικρά ποσά ή σε σύστημα. Το πόσο πιάνουν το μετράμε στα «Αποτελέσματα».</p></div>
+ <div class="hero"><h2>Ισοπαλίες (Χ)</h2><p class="muted">Οι αγώνες με τη μεγαλύτερη εκτίμηση ισοπαλίας από την ανάλυση SmartBet.</p></div>
  <div id="lxx"></div>
 </section>
 <section class="view" id="v-gkol">
- <div class="hero"><h2>Γκολ</h2><p class="muted">Αγώνες όπου το Over ή το GG συμβαίνει συχνά στους πραγματικούς αγώνες των δύο ομάδων: του γηπεδούχου στην έδρα του (έως 8), του φιλοξενούμενου εκτός (έως 8) και των μεταξύ τους αναμετρήσεων (έως 10, όταν είναι τουλάχιστον 4). Το «δικά μας» είναι το ποσοστό στους πραγματικούς αγώνες (στο GG μαζί με το πόσο συχνά σκοράρει και δέχεται γκολ η κάθε ομάδα). Πρώτα μπαίνουν όσοι το έχουν σε 65%+ και καθαρά σε κάθε κομμάτι. Η απόδοση του ΟΠΑΠ δεν επηρεάζει την επιλογή.</p><p class="muted" style="font-size:14px">Πατήστε σε έναν αγώνα για βαθμολογία, φόρμα και προϊστορία.</p>
+ <div class="hero"><h2>Γκολ</h2><p class="muted">Αγώνες με μεγάλη εκτίμηση γκολ από την ανάλυση SmartBet (αναμενόμενα γκολ από φόρμα, εντός/εκτός, σεζόν και προϊστορία).</p>
  <div class="sbar" id="gsel"><button data-gk="o25" aria-pressed="true">Over 2.5</button><button data-gk="gg" aria-pressed="false">GG</button><button data-gk="o15" aria-pressed="false">Over 1.5</button></div></div>
  <div id="lgkol"></div>
 </section>
@@ -566,7 +573,7 @@ function renderFavs(){const el=$('lfav');if(!el)return;const keys=[...(S.fav||[]
   return `<div class="rk" data-m="${m.c}" data-md="${esc(d)}" style="cursor:pointer${fin?';opacity:.65':''}"><div class="k" style="text-align:center"><b style="font-size:17px">${esc(m.t)}</b><small style="display:block;font-size:12px;color:var(--mut)">${esc(dayName(d))}<br>${m.c}</small></div>
   <div><div class="nm">${tm(m.h,fh)} - ${tm(m.a,fa)} ${score}</div>
   <div class="sub muted">${[info(m.h,fh),info(m.a,fa)].filter(Boolean).join(' · ')}</div>
-  <div class="sub">Πρόταση: <b>${ours}</b> · SmartBet: <b>${sbt}</b>${m.o&&m.o.length===3?` · <span class="muted">1 ${f2(m.o[0])} Χ ${f2(m.o[1])} 2 ${f2(m.o[2])}</span>`:''}</div>
+  <div class="sub">Πρόταση: <b>${sbnTxt(d,m)}</b>${m.o&&m.o.length===3?` · <span class="muted">1 ${f2(m.o[0])} Χ ${f2(m.o[1])} 2 ${f2(m.o[2])}</span>`:''}</div>
   <div class="sub muted">${esc(m.l)}</div></div><span></span></div>`};
  let html='',last='';for(const r of rows){if(r.d!==last){last=r.d;html+=`<h3 class="lg" style="font-size:17px;margin-top:14px">${esc(dayName(r.d))}${r.d===td?' · σήμερα':''}</h3>`}html+=row(r)}
  const no=FT.filter(f=>!rows.some(r=>(r.m.l===f.l)&&(norm(r.m.h)===f.n||norm(r.m.a)===f.n)));
@@ -586,7 +593,7 @@ function renderWatchToday(){const el=$('wtoday');if(!el)return;const d=today(),c
   return `<div class="rk" data-m="${m.c}" data-md="${esc(d)}" style="cursor:pointer${st&&v&&v[2]==='FT'?';opacity:.65':''}"><div class="k" style="text-align:center"><b style="font-size:17px">${esc(m.t)}</b><small style="display:block;font-size:12px;color:var(--mut)">${m.c}</small></div>
   <div><div class="nm">${th?'<b>':''}${esc(m.h)}${th?'</b>':''} - ${ta?'<b>':''}${esc(m.a)}${ta?'</b>':''} ${score}</div>
   <div class="sub">${[tinfo(th),tinfo(ta)].filter(Boolean).join('<br>')}</div>
-  <div class="sub">Πρόταση: <b>${ours}</b> · SmartBet: <b>${sbt}</b>${m.o&&m.o.length===3?` · <span class="muted">1 ${f2(m.o[0])} Χ ${f2(m.o[1])} 2 ${f2(m.o[2])}</span>`:''}</div>
+  <div class="sub">Πρόταση: <b>${sbnTxt(d,m)}</b>${m.o&&m.o.length===3?` · <span class="muted">1 ${f2(m.o[0])} Χ ${f2(m.o[1])} 2 ${f2(m.o[2])}</span>`:''}</div>
   <div class="sub muted">${esc(m.l)}</div></div><span></span></div>`};
  el.innerHTML=`<p class="muted">${rows.length} αγώνες σήμερα με ομάδα της παρακολούθησης · ${nUp} δεν έχουν αρχίσει. Με σειρά ώρας· όσοι τελείωσαν φαίνονται πιο αχνά.</p>`+rows.map(row).join('');void now}
 function renderTargets(){
@@ -1227,7 +1234,7 @@ function openMatch(day,code){
  if(R)h+=`<p>Τελικό: <b>${R.s[0]}-${R.s[1]}</b>${R.ok?'':' <span class="muted">(επιβεβαιώνεται)</span>'}</p>`;
  {const x=moneyInfo(m,day);if(x)h+=`<p>Τζίροι ανταλλακτηρίων: 1 <b>${Math.round(x.sh[0]*100)}%</b> · Χ <b>${Math.round(x.sh[1]*100)}%</b> · 2 <b>${Math.round(x.sh[2]*100)}%</b> (σύνολο ${meur(x.tot)}: Agones ${x.av?meur(x.av[0]+x.av[1]+x.av[2]):'—'}, Matchbook ${x.bv?meur(x.bv[0]+x.bv[1]+x.bv[2]):'—'})${x.flow!=null?` · πάνε τα λεφτά στο <b>${['1','Χ','2'][x.flow]}</b>`:''}</p>`}
  {const tp=tipFor(day,code);if(tp)h+=`<p>Tipsters (OLBG): <b>${esc(tp.pick)}</b> — ${tp.w} από ${tp.n}</p>`}
- if(p&&(p.verdict==='play'||p.verdict==='avoid'))h+=`<p>${p.verdict==='play'?'Πρόταση: <b>'+esc(p.pick)+'</b>':'<span class="warn">Αποφυγή</span>'} <button class="lnk" data-goto="${esc(day)}|${m.c}">Ανάλυση ›</button></p>`;
+ h+=sbnBlock(day,m);
  if(L&&L.total&&(L.status==='ok'||L.status==='one')){
   const top=L.top,sp=L.spots||0;
   h+=`<h3 style="margin-top:12px">Βαθμολογία ${L.status==='ok'?'<span class="tag" style="background:#e6f4ea;color:#1e6b34">✓ '+((L.src||[]).length>1?'2 πηγές':'ελεγμένη')+'</span>':'<span class="tag">✓ Agones (μία πηγή)</span>'}</h3>`;
@@ -1324,7 +1331,7 @@ document.addEventListener('click',e=>{
  else if(t.id==='clrB'){S.b=[];S.ks=null;closeSheet();afterB()}
  else if(t.id==='saveB'){const n=S.b.length;saveSlip({src:'builder',sel:S.b.map(x=>({...x,st:'pending'})),stake:S.stake,ks:S.ks||[n]});S.b=[];S.ks=null;closeSheet();afterB();location.hash='#deltia'}
  else if(t.id==='genT')genTargets();
- else if(t.id==='addAll'){for(const p of picksAll())if(p.st==='play'&&!S.b.some(x=>x.c===p.m.c&&x.p===p.q.k)){S.b=S.b.filter(x=>x.c!==p.m.c);S.b.push({c:p.m.c,m:p.m.h+' - '+p.m.a,p:p.q.k,o:p.q.o,e:!!p.q.est,t:p.m.t,d:p.day})}S.ks=null;afterB()}
+ else if(t.id==='addAll'){for(const p of sbnRows(true).filter(sbnUp).map(r=>({...r,st:r.a.verdict==='play'&&r.q&&r.q.o?'play':'x'})))if(p.st==='play'&&!S.b.some(x=>x.c===p.m.c&&x.p===p.q.k)){S.b=S.b.filter(x=>x.c!==p.m.c);S.b.push({c:p.m.c,m:p.m.h+' - '+p.m.a,p:p.q.k,o:p.q.o,e:!!p.q.est,t:p.m.t,d:p.day})}S.ks=null;afterB()}
  else if(t.id==='anAll')analyseAll();
   else if(t.dataset.hk){hkSel=t.dataset.hk;document.querySelectorAll('#hsel button').forEach(b=>b.setAttribute('aria-pressed',b===t));renderStats()}
  else if(t.id==='dAdd'){S.draft.sel.push({c:'',m:'',p:'',o:'',st:'pending'});renderDraft()}
@@ -1363,6 +1370,72 @@ function sbMergeSc(quiet){let ch=false;for(const [k,f] of Object.entries(S.fsLiv
   if(v&&v[2]==='FT'&&f[2]!=='FT')continue;if(!v||new Date(f[3]||0)>=new Date(v[3]||0)){if(!v||v[0]!==f[0]||v[1]!==f[1]||v[2]!==f[2])ch=true;S.sc[d][c]=f}}
  if(ch&&!quiet){try{renderSB();renderWatchToday();renderFavs();renderCoupon()}catch(e){}}}
 window.SBDBG=()=>({fsAt:S.fsAt,n:Object.keys(S.fsLive||{}).length,err:S.fsErr,sc:S.sc,want:sbAllStarted().map(z=>z.d+"|"+z.m.c+" "+z.m.h+"-"+z.m.a)});
+// ===== SmartBet: η μία ανάλυση (Flashscore + κουπόνι Agones) σε όλες τις καρτέλες =====
+const SBN={};let SBNat='';
+const PKN={'1':'Άσσος','Χ':'Ισοπαλία','2':'Διπλό','1Χ':'1Χ','Χ2':'Χ2','Over 2.5':'Over 2.5','GG':'Γκολ-Γκολ'};
+async function sbnLoad(){const ymd=x=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Athens'}).format(x);let ch=false;
+ for(const k of [-1,0,1]){const d=ymd(new Date(Date.now()+k*864e5));try{const r=await fetch('data/sb_'+d+'.json',{cache:'no-cache'});if(!r.ok)continue;const j=await r.json();
+  if(!SBN[d]||SBN[d].updated!==j.updated){SBN[d]=j;ch=true}}catch(e){}}
+ if(ch){try{renderAx();renderDyn();renderGoals();renderDraws();renderPicks();renderFavs();renderWatchToday()}catch(e){console.error(e)}}}
+setInterval(()=>{if(!document.hidden)sbnLoad()},120000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sbnLoad()});
+const sbnA=(d,c)=>(((SBN[d]||{}).m||{})[String(c)])||null;
+const sbnPP=a=>Math.round(100*((a&&a.pp)||0));
+function sbnRows(fromToday){const out=[],td=today();for(const d of Object.keys(SBN).sort()){if(fromToday&&d<td)continue;const c=S.coupons[d];if(!c)continue;
+ for(const m of c.matches||[]){const a=sbnA(d,m.c);if(a)out.push({day:d,m,a,q:a.pick?{k:a.pick,o:a.odd,est:false}:null})}}return out}
+const sbnForm=s=>`<span class="nbf">${[...(s||'')].slice(0,8).map(c=>`<i class="${c==='Ν'?'w':c==='Ι'?'d':'l'}">${c}</i>`).join('')}</span>`;
+function sbnWhy(m,a){const o=[];
+ if(a.pick==='1'||a.pick==='2'){const t=a.pick==='1'?m.h:m.a,f=(a.pick==='1'?a.hf:a.af)||'',v=(a.pick==='1'?a.hhf:a.aaf)||'';
+  o.push(`${esc(t)}: ${(f.match(/Ν/g)||[]).length} νίκες στους ${f.length} τελευταίους του πρωταθλήματος, ${(v.match(/Ν/g)||[]).length}/${v.length} ${a.pick==='1'?'εντός':'εκτός'} έδρας.`)}
+ if(a.lh!=null)o.push(`Αναμενόμενα γκολ: ${esc(m.h)} ${a.lh} – ${a.la} ${esc(m.a)} (σύνολο ${(a.lh+a.la).toFixed(1)}).`);
+ if(a.tops&&a.tops.length)o.push(`Πιθανότερα σκορ με ${esc(PKN[a.pick]||a.pick)}: ${a.tops.map(esc).join(', ')}.`);
+ if(a.h2h&&a.h2h.length)o.push(`Προϊστορία (τελευταίες ${a.h2h.length}): ${a.h2hr[0]} νίκες ${esc(m.h)}, ${a.h2hr[1]} ισοπαλίες, ${a.h2hr[2]} νίκες ${esc(m.a)}.`);
+ return o.join(' ')}
+function sbnDetail(d,m,a){if(!a||a.lh==null)return `<div class="nbwhy">${esc(a&&a.why||'Αναμονή στοιχείων')}</div>`;const P=a.p||{};
+ const keys=['1','Χ','2','Over 2.5','GG'],sel=x=>x===a.pick||(a.pick==='1Χ'&&x==='1')||(a.pick==='Χ2'&&x==='2');
+ return `<div class="nbbars">${keys.map(x=>`<div class="${sel(x)?'sel':''}">${x==='Over 2.5'?'Over':x}<b>${Math.round((P[x]||0)*100)}%</b></div>`).join('')}</div>
+  <div class="nbrow"><span>Φόρμα ${esc(m.h)} <small>(νεότερο αριστερά)</small></span>${sbnForm(a.hf)}</div>
+  <div class="nbrow"><span>Φόρμα ${esc(m.a)}</span>${sbnForm(a.af)}</div>
+  <div class="nbrow"><span>${esc(m.h)} εντός</span>${sbnForm(a.hhf)}</div>
+  <div class="nbrow"><span>${esc(m.a)} εκτός</span>${sbnForm(a.aaf)}</div>
+  <div class="nbrow"><span>Προϊστορία</span><span>${(a.h2h||[]).slice(0,8).map(esc).join(' · ')||'—'}</span></div>
+  <div class="nbrow"><span>Απουσίες</span><span>${esc(m.h)}: <b class="nbred">${(a.out?.home||[]).length}</b>${(a.out?.home||[]).length?' ('+esc(a.out.home.join(', '))+')':''}<br>${esc(m.a)}: <b class="nbred">${(a.out?.away||[]).length}</b>${(a.out?.away||[]).length?' ('+esc(a.out.away.join(', '))+')':''}</span></div>
+  <div class="nbwhy">${sbnWhy(m,a)}</div>`}
+function sbnCard(r,opts){const {day:d,m,a}=r,o=opts||{},pp=o.pp!=null?o.pp:sbnPP(a),key=d+'|'+m.c,open=(S.nbo||(S.nbo=new Set())).has(key);
+ const v=(S.sc[d]||{})[m.c],sc=v?` · <b class="nblive">${v[0]}-${v[1]} ${v[2]==='FT'?'τελ.':esc(v[2])}</b>`:'';
+ const k=o.k||a.pick,odd=o.o!==undefined?o.o:a.odd,R=(S.res[d]||{})[m.c];
+ const btn=k&&odd?chipD(m,{k,o:odd},d):`<b>${esc(PKN[k]||k||'—')}</b>`;
+ return `<div class="nbc ${open?'open':''}" data-nb="${esc(key)}"><div class="nbtop"><div class="nbpct ${pp>=75?'':pp>=65?'m':'lo'}">${pp}%</div>
+  <div class="nbmid"><div class="nbnm">${esc(m.h)} – ${esc(m.a)}</div><div class="nbsub"><span class="big2">${m.c}</span> · ${esc(dayName(d))} ${esc(m.t)}${sc} · ${esc(m.l)}</div></div>
+  <div class="nbpick"><span class="muted" style="font-size:12px">${esc(o.lbl||PKN[k]||k||'')}</span>${btn}</div></div>
+  <div class="nbdet">${sbnDetail(d,m,a)}<button class="lnk" data-m="${m.c}" data-md="${esc(d)}">Βαθμολογία & λεπτομέρειες ›</button></div></div>`}
+document.addEventListener('click',e=>{const t=e.target.closest('.nbtop');if(!t||e.target.closest('button'))return;const c=t.closest('.nbc'),k=c.dataset.nb;S.nbo=S.nbo||new Set();S.nbo.has(k)?S.nbo.delete(k):S.nbo.add(k);c.classList.toggle('open')},true);
+const sbnUp=r=>!started(r.day,r.m);
+function sbnTxt(d,m){const a=sbnA(d,m.c);if(!a)return '—';if(a.pick)return `${esc(PKN[a.pick]||a.pick)} ${sbnPP(a)}%${a.verdict==='low'?' (χαμηλή απόδ.)':''}`;return a.verdict==='avoid'?'χωρίς πρόταση':'—'}
+function sbnBlock(d,m){const a=sbnA(d,m.c);if(!a)return '';return `<h3 style="margin-top:12px">Ανάλυση SmartBet</h3>${a.pick?`<p>Πρόταση: <b>${esc(PKN[a.pick]||a.pick)}</b> · εκτίμηση <b>${sbnPP(a)}%</b>${a.odd?' · απόδοση '+f2(a.odd):''}${a.verdict==='low'?' <span class="muted">(κάτω από 1.30, δεν προτείνεται)</span>':''}</p>`:`<p class="muted">${a.verdict==='avoid'?'Χωρίς πρόταση: κανένα σημείο δεν είναι αρκετά σίγουρο.':esc(a.why||'')}</p>`}${sbnDetail(d,m,a)}`}
+renderAx=function(){const el=$('axlist');if(!el)return;const all=sbnRows(true).filter(sbnUp);
+ if(!all.length){el.innerHTML='<div class="empty">Η ανάλυση ετοιμάζεται (στοιχεία Flashscore). Δοκιμάστε σε λίγα λεπτά.</div>';return}
+ const play=all.filter(r=>r.a.verdict==='play').sort((x,y)=>(y.a.pp||0)-(x.a.pp||0)),low=all.filter(r=>r.a.verdict==='low'),no=all.filter(r=>r.a.verdict!=='play'&&r.a.verdict!=='low');
+ const sysr=play.filter(r=>r.q&&r.q.o).map(r=>({...r,a:{...r.a,data:{p:r.a.pp}}}));
+ el.innerHTML=sysBlock(sysr)+`<h3 class="lg" style="font-size:17px">Προτάσεις (${play.length}) — από την πιο σίγουρη</h3>`+(play.map(r=>sbnCard(r)).join('')||'<div class="empty">Καμία πρόταση ακόμη.</div>')
+  +(low.length?`<h3 class="lg" style="font-size:17px;margin-top:16px">Κρυμμένες: απόδοση κάτω από 1.30 (${low.length})</h3>`+low.sort((x,y)=>(y.a.pp||0)-(x.a.pp||0)).map(r=>sbnCard(r)).join(''):'')
+  +(no.length?`<details class="an" style="margin-top:12px"><summary>Χωρίς πρόταση (${no.length})</summary>${no.map(r=>`<div class="nbsmall">${esc(r.m.h)} – ${esc(r.m.a)} <span class="muted">· ${esc(r.m.t)} · ${r.a.verdict==='avoid'?'όχι αρκετά σίγουρο':esc(r.a.why||'αναμονή')}</span></div>`).join('')}</details>`:'')};
+renderDyn=function(){const el=$('ldyn');if(!el)return;const R=[];
+ for(const r of sbnRows(true).filter(sbnUp)){const P=r.a.p||{};for(const [k,i] of [['1',0],['2',2]]){const p=P[k]||0;if(p<0.55)continue;const o=r.m.o&&r.m.o.length===3?r.m.o[i]:null;if(o&&o<1.3)continue;R.push({r,k,p,o})}}
+ R.sort((x,y)=>y.p-x.p);
+ el.innerHTML=R.length?`<p class="muted">${R.length} ομάδες με εκτίμηση νίκης 55%+ (πολύ δυνατοί: 70%+). Απόδοση κάτω από 1.30 δεν φαίνεται.</p>`+R.map(x=>sbnCard(x.r,{k:x.k,o:x.o,pp:Math.round(x.p*100),lbl:(x.k==='1'?x.r.m.h:x.r.m.a)+' νίκη'})).join(''):'<div class="empty">Καμία ομάδα με αρκετά δυνατή εκτίμηση νίκης αυτή τη στιγμή.</div>'};
+renderGoals=function(){const el=$('lgkol');if(!el)return;const g=S.gk||'o25',K={o25:['Over 2.5',0.60],gg:['GG',0.60],o15:['Over 1.5',0.78]}[g]||['Over 2.5',0.6];
+ const mo=(m,k)=>{const q=mkts(m).find(x=>x.k===k);return q?q.o:null};
+ const R=sbnRows(true).filter(sbnUp).map(r=>({r,p:(r.a.p||{})[K[0]]||0})).filter(x=>x.p>=K[1]).sort((x,y)=>y.p-x.p);
+ el.innerHTML=R.length?`<p class="muted">${R.length} αγώνες με εκτίμηση ${esc(K[0])} ${Math.round(K[1]*100)}%+.</p>`+R.map(x=>sbnCard(x.r,{k:K[0],o:mo(x.r.m,K[0]),pp:Math.round(x.p*100)})).join(''):`<div class="empty">Κανένας αγώνας με εκτίμηση ${esc(K[0])} ${Math.round(K[1]*100)}%+.</div>`};
+renderDraws=function(){const el=$('lxx');if(!el)return;const R=sbnRows(true).filter(sbnUp).filter(r=>r.a.p).map(r=>({r,p:r.a.p['Χ']||0})).filter(x=>x.p>=0.27).sort((x,y)=>y.p-x.p).slice(0,25);
+ el.innerHTML=R.length?`<p class="muted">Οι αγώνες με τη μεγαλύτερη εκτίμηση ισοπαλίας (27%+). Ακόμη και τα καλύτερα Χ πιάνουν περίπου 1 στις 3.</p>`+R.map(x=>sbnCard(x.r,{k:'Χ',o:x.r.m.o&&x.r.m.o.length===3?x.r.m.o[1]:null,pp:Math.round(x.p*100)})).join(''):'<div class="empty">Δεν υπάρχουν ακόμη αγώνες με ανάλυση.</div>'};
+renderPicks=function(){const el=$('picks');if(!el)return;const rows=sbnRows(true);
+ if(!rows.length){el.innerHTML='<div class="empty">Η ανάλυση ετοιμάζεται.</div>';return}
+ let h='',last='';for(const r of rows.sort((x,y)=>x.day.localeCompare(y.day)||tkey(x.m.t).localeCompare(tkey(y.m.t))||x.m.c-y.m.c)){if(r.day!==last){last=r.day;h+=`<h3 class="lg" style="font-size:17px;margin-top:14px">${esc(dayName(r.day))}</h3>`}
+  h+=r.a.pick?sbnCard(r):`<div class="nbsmall"><span class="big2">${r.m.c}</span> ${esc(r.m.t)} · ${esc(r.m.h)} – ${esc(r.m.a)} <span class="muted">· ${r.a.verdict==='avoid'?'χωρίς πρόταση':esc(r.a.why||'αναμονή')}</span></div>`}
+ el.innerHTML=h};
+sbnLoad();
+
 /* ---------- boot ---------- */
 S._t0=Date.now();load();route();renderAll();
 setInterval(()=>{if(document.hidden)return;renderCoupon();renderAx();renderTips();renderWatchToday();renderFavs()},60000);
