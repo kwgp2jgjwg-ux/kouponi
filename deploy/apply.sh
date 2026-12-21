@@ -13,7 +13,7 @@ if systemctl list-unit-files smartbet-status.service >/dev/null 2>&1; then
   systemctl disable --now smartbet-status 2>/dev/null || true
   rm -f /etc/systemd/system/smartbet-status.service
 fi
-command -v caddy >/dev/null || apt-get install -y caddy
+command -v caddy >/dev/null || apt-get -o DPkg::Lock::Timeout=900 install -y caddy
 cat > /etc/caddy/Caddyfile <<CADDY
 $HOST {
 	root * /var/www/smartbet

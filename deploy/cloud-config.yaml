@@ -1,7 +1,6 @@
 #cloud-config
-package_update: true
-packages: [git]
+package_update: false
 ssh_pwauth: false
 runcmd:
-  - git clone --depth 20 https://github.com/kwgp2jgjwg-ux/kouponi /opt/smartbet
+  - for i in 1 2 3 4 5 6; do git clone --depth 20 https://github.com/kwgp2jgjwg-ux/kouponi /opt/smartbet && break; sleep 20; done
   - bash /opt/smartbet/deploy/bootstrap.sh > /var/log/smartbet-bootstrap.log 2>&1

@@ -31,5 +31,6 @@ out = {'at': time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'commit': commit[:10], 'apply
        'disk_free_gb': round(du.free / 1e9, 1), 'mem': open('/proc/meminfo').read().split('\n')[2].split()[1] + ' kB avail',
        'services': svc, 'log_tail': tail}
 p = '/var/www/smartbet/status.json'
+os.makedirs('/var/www/smartbet', exist_ok=True)
 json.dump(out, open(p + '.tmp', 'w'), ensure_ascii=False, indent=1); os.replace(p + '.tmp', p)
 PY

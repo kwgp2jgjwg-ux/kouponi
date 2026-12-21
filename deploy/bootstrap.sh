@@ -2,13 +2,15 @@
 # SmartBet – πρώτη εγκατάσταση του σέρβερ (τρέχει μία φορά από το cloud-config, ως root).
 # Στήνει: χρήστη εφαρμογής, firewall, αυτόματες ενημερώσεις ασφαλείας και τον «πράκτορα»
 # που κάθε 5 λεπτά κατεβάζει τον κώδικα από το GitHub και τον εφαρμόζει.
-set -euo pipefail
+set -uo pipefail
 export DEBIAN_FRONTEND=noninteractive
+APT="apt-get -o DPkg::Lock::Timeout=900 -y"
+retry(){ for i in 1 2 3 4 5; do "$@" && return 0; echo "ξαναδοκιμή ($i): $*"; sleep 30; done; return 1; }
 REPO=https://github.com/kwgp2jgjwg-ux/kouponi
 DIR=/opt/smartbet
 
-apt-get update -y
-apt-get install -y git ufw fail2ban unattended-upgrades python3 python3-venv curl ca-certificates
+retry $APT update
+retry $APT install git ufw fail2ban unattended-upgrades python3 python3-venv curl ca-certificates caddy || echo "ΣΦΑΛΜΑ apt install"
 dpkg-reconfigure -f noninteractive unattended-upgrades || true
 
 id sbapp >/dev/null 2>&1 || useradd --system --create-home --home-dir /var/lib/smartbet --shell /usr/sbin/nologin sbapp
