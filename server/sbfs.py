@@ -319,9 +319,9 @@ def run(now=None):
             elif g:  # δεν υπάρχει στο Flashscore: ανάλυση από τη σελίδα του αγώνα στο Agones (+ βαθμολογία του)
                 r = analyse(m, fd_from_ag(g, d), ko, MK.get(str(m['c'])), g)
                 r['src'] = 'ag'; r.pop('out', None); r.pop('doubt', None); R[str(m['c'])] = r
-            if g and g.get('u') and str(m['c']) in R: R[str(m['c'])]['agu'] = g['u']
             else:
                 R[str(m['c'])] = {'verdict': 'pending', 'why': 'δεν υπάρχει στο Flashscore' if not mid else ('άρχισε πριν μαζευτούν στοιχεία' if ko <= now.timestamp() else 'τα στοιχεία Flashscore μαζεύονται τώρα')}
+            if g and g.get('u'): R[str(m['c'])]['agu'] = g['u']   # για ζωντανό σκορ από το Agones
         archive(d, c, R, M, now)
         doc = {'date': d, 'updated': ath.strftime('%Y-%m-%dT%H:%M'), 'm': R}
         p = f'{WWW}/data/sb_{d}.json'

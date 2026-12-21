@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SmartBet – ειδοποιήσεις push (κάθε 60''). Διαβάζει τα ζωντανά σκορ του Flashscore (live.json) και στέλνει σε κάθε
+"""SmartBet – ειδοποιήσεις push (κάθε 60''). Διαβάζει τα ζωντανά σκορ (live.json: Flashscore, και Agones για αγώνες που δεν είναι στο Flashscore) και στέλνει σε κάθε
 κινητό ό,τι έχει επιλέξει: γκολ στους αγώνες των δελτίων του, δελτίο που κερδίζει live, τελικό δελτίου,
 γκολ/έναρξη/τελικό των ομάδων που ακολουθεί. Οι συνδρομές μένουν εκτός του φακέλου του site (/var/lib/smartbet)."""
 import json, os, time
@@ -42,6 +42,16 @@ def loop():
     rows = {}
     for d, L in (live.get('days') or {}).items():
         for r in L: rows[r['id']] = (d, r)
+    # αγώνες χωρίς Flashscore: σκορ από το Agones, με κλειδί 'ag:<διαδρομή>' (η διαδρομή είναι το agu των αναλύσεων)
+    AGU = {}   # 'ημερομηνία|κωδικός' -> 'ag:<διαδρομή>'
+    for d in CP:
+        for c, a in ((load(f'{WWW}/data/sb_{d}.json', {}) or {}).get('m') or {}).items():
+            if a.get('agu') and not MAP.get(f'{d}|{c}'): AGU[f'{d}|{c}'] = 'ag:' + a['agu']
+    want = set(AGU.values())
+    for d, G in (live.get('ag') or {}).items():
+        for u, g in G.items():
+            if 'ag:' + u in want: rows['ag:' + u] = (d, {'id': 'ag:' + u, 'h': '', 'a': '', **g})
+    rid = lambda d, c: MAP.get(f'{d}|{c}') or AGU.get(f'{d}|{c}')
     # αλλαγές από τον προηγούμενο γύρο
     ev = {}   # mid -> λίστα γεγονότων
     cur = {}
@@ -53,7 +63,7 @@ def loop():
         if s[0] is not None and o[0] is not None and (s[0], s[1]) != (o[0], o[1]) and (s[0] or 0) + (s[1] or 0) > (o[0] or 0) + (o[1] or 0): ev.setdefault(mid, []).append('goal')
         if r.get('st') == 'fin' and o[2] != 'fin': ev.setdefault(mid, []).append('fin')
     team = {}   # mid -> (Ελληνικά ονόματα από το κουπόνι)
-    for key, mid in MAP.items():
+    for key, mid in list(MAP.items()) + list(AGU.items()):
         d, c = key.split('|')
         m = next((x for x in (CP.get(d) or {}).get('matches') or [] if str(x['c']) == c), None)
         if m: team[mid] = (m['h'], m['a'], d, int(c))
@@ -63,9 +73,10 @@ def loop():
         favs = set(sub.get('favs') or [])
         watch = sub.get('watch') or []
         mids = {}
-        for w in watch: mids.setdefault(MAP.get(f"{w['d']}|{w['c']}"), []).append(w)
+        for w in watch: mids.setdefault(rid(w['d'], w['c']), []).append(w)
         for mid, E in ev.items():
             d, r = rows[mid]; h, a = (team.get(mid) or (r['h'], r['a']))[:2]
+            if not h: continue
             sc = f"{h} {r.get('hg')}-{r.get('ag')} {a}"; mn = f" ({str(r.get('min')).rstrip(chr(39)+'′')}′)" if r.get('st') == 'live' and r.get('min') else ''
             inslip = mid in mids; isfav = h in favs or a in favs
             if 'goal' in E and ((inslip and pr.get('goals', True)) or (isfav and pr.get('favs', True))):
@@ -84,7 +95,7 @@ def loop():
         for name, W in slips.items():
             stt = []
             for w in W:
-                r = rows.get(MAP.get(f"{w['d']}|{w['c']}"), (None, None))[1]
+                r = rows.get(rid(w['d'], w['c']), (None, None))[1]
                 if not r or r.get('st') == 'sched': stt.append('wait'); continue
                 ok = settle(w['k'], r.get('hg') or 0, r.get('ag') or 0)
                 stt.append(('won' if ok else 'lost') if r.get('st') == 'fin' else ('ok' if ok else 'no'))
