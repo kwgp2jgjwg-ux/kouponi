@@ -122,6 +122,7 @@ def comeback_cands(rows, today):
             if not ((fo and fo <= 1.70) or (P.get(k) or 0) >= 0.55): continue
             gf, ga = (r['hg'], r['ag']) if side == 'h' else (r['ag'], r['hg'])
             if gf > ga or ga - gf > 2 or (ga - gf == 2 and mn > 55): continue
+            if gf == ga and mn < 30: continue   # ισοπαλία: «στραβώνει» από το 30' και μετά· πίσω στο σκορ: από το 15'
             out.append({'mid': mid, 'c': m['c'], 'side': side, 'pre': fo, 'p': P.get(k), 'min': mn})
     ERRS['cands_live'] = ' '.join(dbg)[:300]
     return out
