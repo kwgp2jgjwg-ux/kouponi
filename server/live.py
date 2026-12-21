@@ -55,6 +55,7 @@ def parse(page):
     return out
 
 TICK = 0
+ERRS = {}
 
 def run_once(prev):
     now = athens_now()
@@ -71,13 +72,13 @@ def run_once(prev):
     for d, url in jobs:
         try:
             rows = parse(fetch(url))
-            if rows and len(rows) >= 5: days[d] = rows
-            else: err = f'λίγες γραμμές από {url}'
+            if rows and len(rows) >= 5: days[d] = rows; ERRS.pop(url, None)
+            else: err = ERRS[url] = f'λίγες γραμμές ({len(rows or [])}) από {url} {time.strftime("%H:%M")}'
         except Exception as e:
-            err = f'{type(e).__name__}: {e}'[:200]
+            err = ERRS[url] = f'{type(e).__name__}: {e} {url} {time.strftime("%H:%M")}'[:240]
     keep = (now - timedelta(days=2)).date().isoformat()
     days = {k: v for k, v in days.items() if k >= keep}
-    doc = {'updated': now.strftime('%Y-%m-%dT%H:%M:%S'), 'tz': 'Europe/Athens', 'src': 'flashscore.mobi', 'err': err, 'jobs': [u for _, u in jobs], 'days': days}
+    doc = {'updated': now.strftime('%Y-%m-%dT%H:%M:%S'), 'tz': 'Europe/Athens', 'src': 'flashscore.mobi', 'err': err, 'jobs': [u for _, u in jobs], 'errs': ERRS, 'days': days}
     tmp = OUT + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f: json.dump(doc, f, ensure_ascii=False, separators=(',', ':'))
     os.replace(tmp, OUT)
