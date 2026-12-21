@@ -54,6 +54,27 @@ def parse(page):
         out.append({'id': mid, 'comp': comp, 't': t, 'h': h.strip(), 'a': a.strip(), 'st': st, 'min': mnt, 'hg': hg, 'ag': ag})
     return out
 
+# ---- δεύτερη πηγή ζωντανού σκορ: Agones (για αγώνες που δεν υπάρχουν στο Flashscore) ----
+AG_ROW = re.compile(r'<tr\s[^>]*ii__match_row[^>]*>.*?</tr>', re.S)
+def parse_ag(page):
+    out = {}
+    for m in AG_ROW.finditer(page):
+        r = m.group(0)
+        stt = re.search(r'ii__match_state_(\d)', r); hr = re.search(r'href="(?:https://agones\.gr)?(/livescore/[^"?#]+)"', r)
+        if not hr: continue
+        sc = re.search(r'ii__current_score_cell"[^>]*>\s*<a[^>]*>([^<]*)</a>', r)
+        sx = re.search(r'ii__status_container"[^>]*>(.*?)</td>', r, re.S)
+        txt = html.unescape(re.sub(r'<[^>]+>', ' ', sx.group(1) if sx else '')).strip()
+        g = re.fullmatch(r'\s*(\d+)\s*-\s*(\d+)\s*', html.unescape(sc.group(1)) if sc else '')
+        n = int(stt.group(1)) if stt else 0
+        if n == 4 or re.search(r'Τελ|FT', txt): st = 'fin'
+        elif re.search(r'Ημ|HT', txt): st = 'ht'
+        elif re.search(r'\d', txt) or n in (2, 3): st = 'live'
+        else: st = 'sched'
+        mn = re.sub(r"[^0-9+]", '', txt) if st == 'live' else None
+        out[hr.group(1)] = {'st': st, 'min': mn or None, 'hg': int(g.group(1)) if g else None, 'ag': int(g.group(2)) if g else None}
+    return out
+
 TICK = 0
 ERRS = {}
 
@@ -76,9 +97,19 @@ def run_once(prev):
             else: err = ERRS[url] = f'λίγες γραμμές ({len(rows or [])}) από {url} {time.strftime("%H:%M")}'
         except Exception as e:
             err = ERRS[url] = f'{type(e).__name__}: {e} {url} {time.strftime("%H:%M")}'[:240]
+    ag = dict(prev.get('ag') or {})
+    for d in [today] + ([(now - timedelta(days=1)).date().isoformat()] if now.hour < 8 else []):
+        url = 'https://agones.gr/?date=' + d
+        try:
+            rows = parse_ag(fetch(url))
+            if rows and len(rows) >= 5: ag[d] = rows; ERRS.pop(url, None)
+            else: ERRS[url] = f'λίγες γραμμές ({len(rows or {})}) {time.strftime("%H:%M")}'
+        except Exception as e:
+            ERRS[url] = f'{type(e).__name__}: {e} {time.strftime("%H:%M")}'[:240]
     keep = (now - timedelta(days=2)).date().isoformat()
     days = {k: v for k, v in days.items() if k >= keep}
-    doc = {'updated': now.strftime('%Y-%m-%dT%H:%M:%S'), 'tz': 'Europe/Athens', 'src': 'flashscore.mobi', 'err': err, 'jobs': [u for _, u in jobs], 'errs': ERRS, 'days': days}
+    ag = {k: v for k, v in ag.items() if k >= keep}
+    doc = {'updated': now.strftime('%Y-%m-%dT%H:%M:%S'), 'tz': 'Europe/Athens', 'src': 'flashscore.mobi', 'err': err, 'jobs': [u for _, u in jobs], 'errs': ERRS, 'days': days, 'ag': ag}
     tmp = OUT + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f: json.dump(doc, f, ensure_ascii=False, separators=(',', ':'))
     os.replace(tmp, OUT)

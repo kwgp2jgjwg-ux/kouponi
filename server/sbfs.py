@@ -271,14 +271,17 @@ def archive(d, c, R, M, now):
     """Απολογισμός: κρατά την πρόταση κάθε αγώνα όπως ήταν στην έναρξη και το τελικό σκορ (60 μέρες)."""
     A = load(ARCH, {}) or {}
     day = A.setdefault(d, {})
-    live = {r['id']: r for r in ((load(f'{WWW}/live.json', {}) or {}).get('days') or {}).get(d, [])}
+    LJ = load(f'{WWW}/live.json', {}) or {}
+    live = {r['id']: r for r in (LJ.get('days') or {}).get(d, [])}
+    agl = (LJ.get('ag') or {}).get(d) or {}
     for m in c.get('matches') or []:
         k = str(m['c']); a = R.get(k) or {}; e = day.get(k) or {}
         ko = datetime.fromisoformat(f"{d}T{m['t']}:00+02:00")
         if now < ko and a.get('pick'):   # πριν την έναρξη ενημερώνεται, μετά μένει όπως ήταν
             e.update(h=m['h'], a=m['a'], t=m['t'], l=m.get('l', ''), x=1 if m.get('xo') else 0, k=a['pick'], p=a.get('pp'), o=a.get('odd'), v=a.get('verdict'))
         elif now < ko and e: e.clear()
-        r = live.get(M.get(f"{d}|{m['c']}"))
+        r = live.get(M.get(f"{d}|{m['c']}")) or agl.get(a.get('agu') or e.get('agu') or '')
+        if a.get('agu') and e: e['agu'] = a['agu']
         if e and r and r.get('st') == 'fin' and r.get('hg') is not None: e['s'] = [r['hg'], r['ag']]
         if e: day[k] = e
         elif k in day and now < ko: del day[k]
@@ -316,6 +319,7 @@ def run(now=None):
             elif g:  # δεν υπάρχει στο Flashscore: ανάλυση από τη σελίδα του αγώνα στο Agones (+ βαθμολογία του)
                 r = analyse(m, fd_from_ag(g, d), ko, MK.get(str(m['c'])), g)
                 r['src'] = 'ag'; r.pop('out', None); r.pop('doubt', None); R[str(m['c'])] = r
+            if g and g.get('u') and str(m['c']) in R: R[str(m['c'])]['agu'] = g['u']
             else:
                 R[str(m['c'])] = {'verdict': 'pending', 'why': 'δεν υπάρχει στο Flashscore' if not mid else ('άρχισε πριν μαζευτούν στοιχεία' if ko <= now.timestamp() else 'τα στοιχεία Flashscore μαζεύονται τώρα')}
         archive(d, c, R, M, now)
