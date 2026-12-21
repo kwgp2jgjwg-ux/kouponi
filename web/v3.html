@@ -354,7 +354,11 @@ function favAllHtml(){
   const row = x => {
     const n = x.up[0], k = nrm(x.f), open = S.fxOpen === k;
     const nx = n ? `${n.d ? fxDay(n.d) : 'χωρίς ημερομηνία'}${n.t ? ' ' + n.t : ''} · ${esc(n.h)} – ${esc(n.a)}${n.c ? ' · ' + esc(n.c) : ''}` : x.t?.at ? 'Δεν έχει προγραμματισμένους αγώνες' : 'Το πρόγραμμα έρχεται σύντομα';
-    return `<div class="frow" data-fxo="${esc(k)}"><div><div class="tm">⭐ ${esc(x.nm)}</div><div class="lg">${nx}</div></div><button class="fx-x" data-unfav="${esc(x.f)}" aria-label="Να μην την ακολουθώ">✕</button></div>${open ? `<div class="fxl">${x.up.length ? x.up.map(m => `<div><b>${m.d ? fxDay(m.d) : '—'}${m.t ? ' ' + m.t : ''}</b>${esc(m.h)} – ${esc(m.a)}<small>${esc(m.c)}</small></div>`).join('') : '<div>Κανένας αγώνας ακόμη.</div>'}</div>${(() => {const t = tableFor(x.f, x.t); return t ? tableHtml(t, [x.f, x.nm]) : '<div class="lg" style="margin:4px 2px 10px">Δεν βρέθηκε βαθμολογία για αυτή την ομάδα.</div>'})()}` : ''}`};
+    return `<div class="frow" data-fxo="${esc(k)}"><div><div class="tm">⭐ ${esc(x.nm)}</div><div class="lg">${nx}</div></div><button class="fx-x" data-unfav="${esc(x.f)}" aria-label="Να μην την ακολουθώ">✕</button></div>${open ? (() => {const fm = m => `<div><b>${m.d ? fxDay(m.d) : '—'}${m.t ? ' ' + m.t : ''}</b>${esc(m.h)} – ${esc(m.a)}<small>${esc(m.c)}</small></div>`;
+      const t = tableFor(x.f, x.t), more = x.up.slice(4);
+      return `<div class="fxl">${x.up.length ? x.up.slice(0, 4).map(fm).join('') : '<div>Κανένας αγώνας ακόμη.</div>'}</div>`
+        + (t ? tableHtml(t, [x.f, x.nm]) : '<div class="lg" style="margin:4px 2px 10px">Δεν βρέθηκε βαθμολογία για αυτή την ομάδα.</div>')
+        + (more.length ? `<details style="margin:0 2px 10px"><summary class="lg" style="cursor:pointer">Όλο το πρόγραμμα (+${more.length} αγώνες)</summary><div class="fxl">${more.map(fm).join('')}</div></details>` : '')})() : ''}`};
   return `<div class="note">Όλες οι ομάδες που ακολουθείς, ανά πρωτάθλημα, με τον επόμενο αγώνα τους. Πάτα μια ομάδα για όλο το πρόγραμμά της · ✕ για να μην την ακολουθείς.</div>`
     + order.map(lg => `<h2 style="margin:14px 2px 6px">${esc(lg)} <small style="font-weight:600;color:var(--mut)">(${G[lg].length})</small></h2><div class="list">${G[lg].map(row).join('')}</div>`).join('')
     + `<h2 style="margin:18px 2px 6px">➕ Βρες ομάδες σε άλλα πρωταθλήματα</h2><div class="tools"><input type="search" id="lgq" placeholder="Πρωτάθλημα ή ομάδα (π.χ. Ισπανία, Λιγκ 1, Βόλος)" value="${esc(S.lgq || '')}"></div><div id="lgList">${lgBrowseList()}</div>`}
