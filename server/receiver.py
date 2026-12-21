@@ -411,8 +411,10 @@ def ai_pick(b):
         try:   # αν το AI έχει ήδη κρίνει τον αγώνα στις «ομάδες μου», δίνει την ίδια γνώμη (όχι δεύτερη, διαφορετική)
             F = next((e for e in ((json.load(open(FAV_OUT, encoding='utf-8')) or {}).get(d) or {}).get('play') or [] if str(e['c']) == c), None)
         except Exception: F = None
-        if F and F.get('v', 0) >= AIV:
-            e = {'k': F['k'], 'pc': F['pc'], 'why': F['why'], 'news': F.get('news', ''), 'crit': F.get('crit'), 'h': F['h'], 'a': F['a'], 't': F['t'], 'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'src': 'fav', 'v': AIV}
+        try: iscup = bool((ai_dossier(d, c)[0] or {}).get('cup'))
+        except Exception: iscup = False
+        if F and F.get('v', 0) >= AIV and (not iscup or 'fmt' in F):
+            e = {'k': F['k'], 'pc': F['pc'], 'why': F['why'], 'news': F.get('news', ''), 'crit': F.get('crit'), 'h': F['h'], 'a': F['a'], 't': F['t'], 'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'src': 'fav', 'v': AIV, **({'fmt': F['fmt']} if 'fmt' in F else {}), **({'fmtwarn': 1} if F.get('fmtwarn') else {})}
             ALL.setdefault(d, {})[c] = e
             json.dump(ALL, open(AI_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(AI_OUT + '.tmp', AI_OUT)
             return 200, {'ok': True, 'ai': e}
