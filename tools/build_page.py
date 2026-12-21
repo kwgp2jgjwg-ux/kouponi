@@ -95,6 +95,6 @@ CSS = """.nbc{background:var(--card,#fff);border:1px solid var(--line);border-ra
 .nbf{display:inline-flex;gap:3px;flex:none}.nbf i{font-style:normal;width:20px;height:20px;border-radius:5px;display:inline-grid;place-items:center;font-size:12px;font-weight:800;color:#fff}.nbf .w{background:#1a8f4e}.nbf .d{background:#9a8a2a}.nbf .l{background:#c43c3c}
 .nblink{display:inline-block;margin-top:4px;color:#0f6b45;font-weight:700;cursor:pointer;padding:6px 0}.nbred{color:#c43c3c}.nbwhy{background:rgba(127,140,133,.12);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13.5px}.nbsmall{padding:6px 4px;font-size:14px;border-bottom:1px solid var(--line)}
 """
-s = s.replace('</head>', '<style>' + CSS + '</style></head>', 1)
+s = s.replace('</head>', '<meta name="color-scheme" content="light only"><style>' + CSS + ':root,:root[data-theme=dark],html,body{color-scheme:light only!important}</style></head>', 1)
 open(out, 'w', encoding='utf-8').write(s)
 print('ok', len(s))
