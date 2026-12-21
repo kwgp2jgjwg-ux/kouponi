@@ -58,9 +58,9 @@ def run_once(prev):
     now = athens_now()
     days = dict(prev.get('days') or {})
     today = now.date().isoformat()
-    jobs = [(today, 'https://www.flashscore.mobi/?d=0&s=1')]
+    jobs = [(today, 'https://www.flashscore.mobi/')]
     if now.hour < 8:  # μετά τα μεσάνυχτα: και οι χθεσινοί (αγώνες που τελείωσαν αργά)
-        jobs.append(((now - timedelta(days=1)).date().isoformat(), 'https://www.flashscore.mobi/?d=-1&s=1'))
+        jobs.append(((now - timedelta(days=1)).date().isoformat(), 'https://www.flashscore.mobi/?d=-1'))
     err = None
     for d, url in jobs:
         try:
