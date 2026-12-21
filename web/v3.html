@@ -271,7 +271,7 @@ function xSysHtml(){
   const ds = days().filter(d => d >= ymd(0)), sel = S.xDays || ds, N = S.xN || 8, stake = +ls.get('xStake', 0.1) || 0.1;
   const C = xCands(), groups = [];
   for (let i = 0; i < C.length; i += N){const g = C.slice(i, i + N); if (g.length >= 3) groups.push(g)}
-  let H = `<div class="note">Μόνο αγώνες όπου και οι δύο ομάδες φέρνουν πολλά Χ στη σεζόν (η καθεμία 25%+) και φέρνουν Χ και μεταξύ τους (τουλάχιστον 1 στα 4 τελευταία τους ματς), από το πιο δυνατό, μοιρασμένα σε συστήματα. Μόνο αγώνες με απόδοση Χ του ΟΠΑΠ και που δεν έχουν αρχίσει.</div>
+  let H = `<div class="note">Οι ίδιοι αγώνες για όλες τις ημέρες που διαλέγεις, μοιρασμένοι σε συστήματα από το πιο δυνατό. Μόνο όσοι έχουν απόδοση Χ στον ΟΠΑΠ και δεν έχουν αρχίσει.</div>
    <div class="chips">${ds.map(d => `<button data-xday="${d}" aria-pressed="${sel.includes(d)}">${esc(dayLbl(d))}</button>`).join('')}</div>
    <div class="tools" style="align-items:center;gap:10px"><label style="font-size:14px">Χ ανά σύστημα <select id="xN">${[3,4,5,6,7,8,9,10,11,12].map(n => `<option ${n===N?'selected':''}>${n}</option>`).join('')}</select></label>
    <label style="font-size:14px">€ ανά στήλη <input id="xStake" type="number" min="0.1" step="0.1" value="${stake}" style="width:70px"></label></div>`;
