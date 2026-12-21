@@ -101,9 +101,11 @@ def run_once(prev):
     for d in [today] + ([(now - timedelta(days=1)).date().isoformat()] if now.hour < 8 else []):
         url = 'https://agones.gr/?date=' + d
         try:
-            rows = parse_ag(fetch(url))
+            page = fetch(url); rows = parse_ag(page)
             if rows and len(rows) >= 5: ag[d] = rows; ERRS.pop(url, None)
-            else: ERRS[url] = f'λίγες γραμμές ({len(rows or {})}) {time.strftime("%H:%M")}'
+            else:
+                tt = re.search(r'<title[^>]*>(.*?)</title>', page, re.S)
+                ERRS[url] = f'λίγες γραμμές ({len(rows or {})}) μέγεθος {len(page)} τίτλος {(tt.group(1).strip() if tt else "-")[:60]} match_row {page.count("ii__match_row")} {time.strftime("%H:%M")}'
         except Exception as e:
             ERRS[url] = f'{type(e).__name__}: {e} {time.strftime("%H:%M")}'[:240]
     keep = (now - timedelta(days=2)).date().isoformat()
