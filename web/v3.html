@@ -192,9 +192,16 @@ function rowsFor(d){
 }
 function scoreHtml(d, m){const l = live(d, m); if (!l || l.st === 'sched') return ''; const s = `${l.hg}-${l.ag}`;
   return l.st === 'fin' ? ` <span class="ft">${s} τελ.</span>` : ` <span class="live">${s} ${l.st==='ht'?'ημ.':esc(mn(l.min))}</span>`}
+function noPick(r){const a = r.a, w = (a && a.why) || '';
+  if (a && a.verdict === 'avoid') return 'χωρίς πρόταση';
+  if (/Flashscore/.test(w) && /δεν υπάρχει/.test(w)) return 'δεν υπάρχει στο Flashscore';
+  if (/μαζεύονται/.test(w)) return 'ανάλυση σε λίγα λεπτά';
+  if (/λίγοι αγώνες/.test(w)) return 'λίγοι αγώνες για ανάλυση';
+  const l = live(r.d, r.m); if (l && l.st !== 'sched') return 'άρχισε χωρίς ανάλυση';
+  return a ? 'λίγα στοιχεία για ανάλυση' : 'δεν υπάρχει στο Flashscore'}
 function rowHtml(r){const m = r.m, d = r.d;
   const right = r.k ? `<div class="pk ${r.low?'low':''}"><b>${esc(r.lbl ? r.lbl + ' νίκη' : PK[r.k]||r.k)}</b><span class="pp ${pclass(r.p)}">${Math.round(r.p*100)}%</span> <span>${r.o ? f2(r.o) : '—'}</span>${r.low ? '<span style="display:block;font-size:11px">κάτω από 1.30</span>' : ''}</div>`
-    : `<div class="pk"><span>${r.a ? (r.a.verdict==='avoid' ? 'χωρίς πρόταση' : 'αναμονή') : 'αναμονή'}</span></div>`;
+    : `<div class="pk"><span>${esc(noPick(r))}</span></div>`;
   return `<div class="row" data-open="${d}|${m.c}"><div class="cd">${isX(m) ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${m.c}</b>`}<small>${esc(m.t)}</small></div>
    <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}</div></div>${right}</div>`}
 function renderGames(){
@@ -257,11 +264,12 @@ function openMatch(d, c, keep){
   const pn = $('pn'), y = keep ? pn.scrollTop : 0; pn.innerHTML = H.join(''); pn.scrollTop = y; $('sheet').classList.add('on'); document.body.style.overflow = 'hidden';
 }
 function why(m, a){const o = [];
+  if (a.basis) o.push(`<b>Κύπελλο / μπαράζ:</b> η φόρμα κάθε ομάδας μετριέται στο δικό της πρωτάθλημα (${esc(a.basis[0])} · ${esc(a.basis[1])}).`);
   if (a.fav) o.push(`<b>Δυνατό φαβορί:</b> η φόρμα και η έδρα στηρίζουν τη νίκη, γι' αυτό η πρόταση είναι νίκη και όχι διπλή ευκαιρία.`);
   if (a.lh != null) o.push(`Αναμενόμενα γκολ: ${esc(m.h)} <b>${a.lh}</b> – <b>${a.la}</b> ${esc(m.a)} (σύνολο ${(a.lh+a.la).toFixed(1)}).`);
   if (a.tops && a.tops.length) o.push(`Πιθανότερα σκορ: ${a.tops.map(esc).join(', ')}.`);
   const w = s => (String(s||'').match(/Ν/g)||[]).length;
-  if (a.hf) o.push(`${esc(m.h)}: ${w(a.hf)}/${String(a.hf).length} νίκες στο πρωτάθλημα, ${w(a.hhf)}/${String(a.hhf||'').length} εντός. ${esc(m.a)}: ${w(a.af)}/${String(a.af).length} νίκες, ${w(a.aaf)}/${String(a.aaf||'').length} εκτός.`);
+  if (a.hf) o.push(`${esc(m.h)}: ${w(a.hf)}/${String(a.hf).length} νίκες${a.basis ? '' : ' στο πρωτάθλημα'}, ${w(a.hhf)}/${String(a.hhf||'').length} εντός. ${esc(m.a)}: ${w(a.af)}/${String(a.af).length} νίκες, ${w(a.aaf)}/${String(a.aaf||'').length} εκτός.`);
   return o.join(' ')}
 function closeSheet(){$('sheet').classList.remove('on'); document.body.style.overflow = ''; S.open = null}
 

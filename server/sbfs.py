@@ -46,7 +46,7 @@ def analyse(m, fd, now_ts, mk=None):
     ov = hh.get('Overall') or {}
     blocks = [k for k in ov if k.startswith('Last matches')]
     h2h = ov.get('Head-to-head matches') or []
-    if len(blocks) < 2: return {'verdict': 'pending', 'why': 'χωρίς στοιχεία Flashscore'}
+    if len(blocks) < 2: return {'verdict': 'pending', 'why': 'το Flashscore δεν έχει φόρμα για αυτόν τον αγώνα'}
     lh_all, la_all = ov[blocks[0]], ov[blocks[1]]
     # ταυτότητες ομάδων: η ομάδα που υπάρχει σε όλους τους αγώνες της λίστας της
     def tid(lst):
@@ -56,9 +56,23 @@ def analyse(m, fd, now_ts, mk=None):
     cc, comp = league_of(fd.get('bc'))
     if not comp: return {'verdict': 'pending', 'why': 'άγνωστη διοργάνωση'}
     lg = lambda rows: [r for r in rows if r['comp'] == comp and r['cc'] == cc and r['ts'] < now_ts]
-    H, A = lg(team_rows(lh_all, hid)), lg(team_rows(la_all, aid))
+    TH, TA = team_rows(lh_all, hid), team_rows(la_all, aid)
+    H, A = lg(TH), lg(TA)
+    basis = None
     if len(H) < 4 or len(A) < 4:
-        return {'verdict': 'pending', 'why': f'λίγοι αγώνες πρωταθλήματος ({len(H)}/{len(A)})', 'league': f'{cc}: {comp}'}
+        # κύπελλο, μπαράζ ή ομάδες από άλλη κατηγορία: κάθε ομάδα κρίνεται από το δικό της πρωτάθλημα
+        def own(rows):
+            from collections import Counter
+            rr = [r for r in rows if r['ts'] < now_ts and r['ts'] > now_ts - 365 * DAY and 'friendly' not in (r['comp'] or '').lower()]
+            c = Counter((r['cc'], r['comp']) for r in rr)
+            if not c: return [], None
+            best = max(c, key=lambda k: (c[k], max(r['ts'] for r in rr if (r['cc'], r['comp']) == k)))
+            return [r for r in rr if (r['cc'], r['comp']) == best], best
+        (H2, kh), (A2, ka) = own(TH), own(TA)
+        if len(H2) < 4 or len(A2) < 4:
+            return {'verdict': 'pending', 'why': 'λίγοι αγώνες στο πρωτάθλημα των ομάδων', 'league': f'{cc}: {comp}'}
+        H, A = H2, A2
+        basis = [kh[1], ka[1]]
     sH, sA = season(H), season(A)
     # στοιχεία σε μορφή που περιμένει το μοντέλο SmartBet v2
     def tot(rows): return {'p': len(rows), 'gf': sum(r['gf'] for r in rows), 'ga': sum(r['ga'] for r in rows)}
@@ -105,6 +119,7 @@ def analyse(m, fd, now_ts, mk=None):
                 'out': {s: [p['n'] for p in (ab.get('out') or {}).get(s, [])] for s in ('home', 'away')},
                 'doubt': {s: [p['n'] for p in (ab.get('doubt') or {}).get(s, [])] for s in ('home', 'away')},
                 'season': [len(sH), len(sA)], 'mid': fd.get('mid'), 'at': fd.get('at')})
+    if basis: res['basis'] = basis
     # αποδόσεις: ΜΟΝΟ για να κρυφτεί ό,τι είναι κάτω από 1.30 (ο άσσος/διπλός από το κουπόνι)
     if res.get('pick'):
         res['odd'] = C.sb_odd_of(m, mk, res['pick'])  # 1/Χ/2 από το κουπόνι, 1Χ/Χ2/Over/GG από τις αγορές του Agones
@@ -165,7 +180,7 @@ def run(now=None):
             mid = M.get(f"{d}|{m['c']}")
             fd = load(f'{WWW}/fsd/{mid}.json') if mid else None
             ko = datetime.fromisoformat(f"{d}T{m['t']}:00+02:00").timestamp()
-            R[str(m['c'])] = analyse(m, fd, ko, MK.get(str(m['c']))) if fd else {'verdict': 'pending', 'why': 'δεν βρέθηκε στο Flashscore' if not mid else 'αναμονή στοιχείων'}
+            R[str(m['c'])] = analyse(m, fd, ko, MK.get(str(m['c']))) if fd else {'verdict': 'pending', 'why': 'δεν υπάρχει στο Flashscore' if not mid else ('άρχισε πριν μαζευτούν στοιχεία' if ko <= now.timestamp() else 'τα στοιχεία Flashscore μαζεύονται τώρα')}
         archive(d, c, R, M, now)
         doc = {'date': d, 'updated': ath.strftime('%Y-%m-%dT%H:%M'), 'm': R}
         p = f'{WWW}/data/sb_{d}.json'

@@ -91,7 +91,7 @@ def sb_predict(m, st, rec, mk=None, minus=None):
     if not st: return {'verdict': 'pending', 'why': 'χωρίς στοιχεία αγώνα'}
     avg = sb_league_avgs(rec) if rec and rec.get('home') else SB_DEF_AVG
     parts = sb_parts(m, st, rec, avg, minus)
-    if sum(w for w, _ in parts) < 0.45: return {'verdict': 'pending', 'why': 'λίγα στοιχεία για το μοντέλο'}
+    if sum(w for w, _ in parts) < 0.45: return {'verdict': 'pending', 'why': 'λίγοι αγώνες αυτή τη σεζόν'}
     W = sum(w for w, _ in parts)
     X = {k: sum(w * p[k] for w, p in parts) / W for k in ('h_att', 'h_def', 'a_att', 'a_def')}
     lh = avg[0] * X['h_att'] * X['a_def']; la = avg[1] * X['a_att'] * X['h_def']
