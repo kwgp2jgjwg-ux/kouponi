@@ -333,6 +333,14 @@ def ai_pick(b):
         except Exception: ALL = {}
         if c in (ALL.get(d) or {}): return 200, {'ok': True, 'ai': ALL[d][c]}
         if b.get('peek'): return 200, {'ok': True, 'ai': None}
+        try:   # αν το AI έχει ήδη κρίνει τον αγώνα στις «ομάδες μου», δίνει την ίδια γνώμη (όχι δεύτερη, διαφορετική)
+            F = next((e for e in ((json.load(open(FAV_OUT, encoding='utf-8')) or {}).get(d) or {}).get('play') or [] if str(e['c']) == c), None)
+        except Exception: F = None
+        if F:
+            e = {'k': F['k'], 'pc': F['pc'], 'why': F['why'], 'h': F['h'], 'a': F['a'], 't': F['t'], 'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'src': 'fav'}
+            ALL.setdefault(d, {})[c] = e
+            json.dump(ALL, open(AI_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(AI_OUT + '.tmp', AI_OUT)
+            return 200, {'ok': True, 'ai': e}
         key = aikey()
         if not key: return 400, {'err': 'Δεν έχει μπει το κλειδί της Anthropic.'}
         try: D, txt = ai_dossier(d, c)
@@ -444,7 +452,8 @@ def ai_check(b):
         try: D, txt = ai_dossier(d, c)
         except Exception: D, txt = None, None
         if not D: return 400, {'err': f'Δεν υπάρχουν ακόμη αρκετά στοιχεία για τον αγώνα {c}.'}
-        parts.append(f"=== Επιλογή: κωδικός {c}, σημείο «{k}» ({D['h']} – {D['a']}) ===\n{txt}")
+        pr = prior_ai(d, c)
+        parts.append(f"=== Επιλογή: κωδικός {c}, σημείο «{k}» ({D['h']} – {D['a']}) ===\n{txt}" + (f"\nΗ γνώμη που έχεις ήδη δώσει γι' αυτόν τον αγώνα: «{pr['k']}» {pr['pc']}% ({pr['why']}). Μείνε συνεπής με αυτήν." if pr and pr.get('k') else ''))
     if not ai_budget(): return 429, {'err': 'Έφτασε το όριο των 60 ερωτήσεων AI για σήμερα.'}
     with AI_LOCK: pass
     j, err = claude_call(CHECK_PROMPT, '\n\n'.join(parts), CHECK_TOOL, 1500)
@@ -475,6 +484,15 @@ FAV_TOOL = {'name': 'epiloges', 'description': 'Τι παίζεται από τ�
                 'trap': {'type': 'array', 'items': {'type': 'object', 'required': ['c', 'why'], 'properties': {'c': {'type': 'integer'}, 'why': {'type': 'string'}}}},
                 'slip': {'type': 'object', 'required': ['cs', 'note'], 'properties': {'cs': {'type': 'array', 'items': {'type': 'integer'}}, 'note': {'type': 'string'}}}}}}
 
+def prior_ai(d, c):
+    """Η γνώμη που έχει ήδη δώσει το AI για τον αγώνα (μία ερώτηση ανά αγώνα ή από τις «ομάδες μου»)."""
+    try: e = ((json.load(open(AI_OUT, encoding='utf-8')) or {}).get(d) or {}).get(str(c))
+    except Exception: e = None
+    if not e:
+        try: e = next((x for x in ((json.load(open(FAV_OUT, encoding='utf-8')) or {}).get(d) or {}).get('play') or [] if str(x['c']) == str(c)), None)
+        except Exception: e = None
+    return e
+
 def ai_fav(b):
     """Το AI διαλέγει τι παίζεται από τους αγώνες των ομάδων που ακολουθεί ο χρήστης (μία ερώτηση για όλους)."""
     d = str(b.get('d', ''))
@@ -491,7 +509,8 @@ def ai_fav(b):
             except Exception: D, txt = None, None
             if not D: continue
             if now.replace(tzinfo=None) >= datetime.strptime(f"{d} {D['t']}", '%Y-%m-%d %H:%M'): continue
-            keep.append((c, D)); parts.append(f"=== Κωδικός {c}: {D['h']} – {D['a']} ===\n{txt}")
+            keep.append((c, D)); pr = prior_ai(d, c)
+            parts.append(f"=== Κωδικός {c}: {D['h']} – {D['a']} ===\n{txt}" + (f"\nΗ γνώμη που έχεις ήδη δώσει γι' αυτόν τον αγώνα: «{pr['k']}» {pr['pc']}% ({pr['why']}). Μείνε συνεπής: αν τον βάλεις στα «play» κράτα το ίδιο σημείο." if pr and pr.get('k') else ''))
         fresh = old and set(old.get('cs') or []) >= {c for c, _ in keep} and (now.replace(tzinfo=None) - datetime.strptime(old['at'], '%Y-%m-%dT%H:%M')).total_seconds() < 3 * 3600
         if old and (b.get('peek') or fresh or not keep): return 200, {'ok': True, 'fav': old}
         if b.get('peek'): return 200, {'ok': True, 'fav': None}
@@ -511,6 +530,9 @@ def ai_fav(b):
                 e['k'] = x['k']
             return e
         play = [e for e in (row(x, True) for x in (j.get('play') or [])[:6]) if e]
+        for e in play:   # ίδια γνώμη με πριν για τον ίδιο αγώνα (δεν αλλάζει γνώμη από ερώτηση σε ερώτηση)
+            pr = prior_ai(d, e['c'])
+            if pr and pr.get('k'): e.update({'k': pr['k'], 'pc': pr['pc'], 'why': pr['why'] or e['why']})
         pc_ = {e['c'] for e in play}
         trap = [e for e in (row(x, False) for x in (j.get('trap') or [])[:6]) if e and e['c'] not in pc_]
         sl = j.get('slip') or {}
