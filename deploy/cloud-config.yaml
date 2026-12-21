@@ -1,0 +1,7 @@
+#cloud-config
+package_update: true
+packages: [git]
+ssh_pwauth: false
+runcmd:
+  - git clone --depth 20 https://github.com/kwgp2jgjwg-ux/kouponi /opt/smartbet
+  - bash /opt/smartbet/deploy/bootstrap.sh > /var/log/smartbet-bootstrap.log 2>&1

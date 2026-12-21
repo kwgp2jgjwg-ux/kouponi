@@ -1,0 +1,35 @@
+#!/bin/bash
+# SmartBet πράκτορας: κατεβάζει τον κώδικα και, αν άλλαξε (ή αν η προηγούμενη εφαρμογή απέτυχε),
+# τρέχει το deploy/apply.sh. Γράφει την κατάσταση στο /var/www/smartbet/status.json
+# (φαίνεται στο http://<IP>/status.json – χωρίς κωδικούς ή προσωπικά στοιχεία).
+set -uo pipefail
+DIR=/opt/smartbet
+STATE=/var/lib/smartbet-agent; mkdir -p "$STATE"
+LOG="$STATE/last.log"
+cd "$DIR" || exit 1
+git fetch -q origin main 2>>"$LOG" || git fetch -q origin 2>>"$LOG"
+NEW=$(git rev-parse origin/main 2>/dev/null || git rev-parse FETCH_HEAD)
+OLD=$(cat "$STATE/applied" 2>/dev/null || echo none)
+RES=$(cat "$STATE/result" 2>/dev/null || echo none)
+if [ "$NEW" != "$OLD" ] || [ "$RES" != "ok" ]; then
+  git reset -q --hard "$NEW"
+  install -m 0755 "$DIR/deploy/agent.sh" /usr/local/sbin/smartbet-agent
+  if timeout 1500 bash "$DIR/deploy/apply.sh" >"$LOG" 2>&1; then echo ok >"$STATE/result"; else echo fail >"$STATE/result"; fi
+  echo "$NEW" >"$STATE/applied"
+fi
+python3 - "$NEW" "$(cat "$STATE/result")" "$LOG" <<'PY'
+import json, sys, os, shutil, time, subprocess
+commit, result, log = sys.argv[1:4]
+tail = open(log, errors='replace').read()[-1500:] if os.path.exists(log) else ''
+du = shutil.disk_usage('/')
+up = float(open('/proc/uptime').read().split()[0])
+svc = {}
+for s in ('smartbet-agent.timer', 'smartbet-status', 'smartbet-web'):
+    r = subprocess.run(['systemctl', 'is-active', s], capture_output=True, text=True)
+    svc[s] = r.stdout.strip()
+out = {'at': time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'commit': commit[:10], 'apply': result, 'uptime_h': round(up / 3600, 1),
+       'disk_free_gb': round(du.free / 1e9, 1), 'mem': open('/proc/meminfo').read().split('\n')[2].split()[1] + ' kB avail',
+       'services': svc, 'log_tail': tail}
+p = '/var/www/smartbet/status.json'
+json.dump(out, open(p + '.tmp', 'w'), ensure_ascii=False, indent=1); os.replace(p + '.tmp', p)
+PY

@@ -1,0 +1,52 @@
+#!/bin/bash
+# SmartBet – πρώτη εγκατάσταση του σέρβερ (τρέχει μία φορά από το cloud-config, ως root).
+# Στήνει: χρήστη εφαρμογής, firewall, αυτόματες ενημερώσεις ασφαλείας και τον «πράκτορα»
+# που κάθε 5 λεπτά κατεβάζει τον κώδικα από το GitHub και τον εφαρμόζει.
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+REPO=https://github.com/kwgp2jgjwg-ux/kouponi
+DIR=/opt/smartbet
+
+apt-get update -y
+apt-get install -y git ufw fail2ban unattended-upgrades python3 python3-venv curl ca-certificates
+dpkg-reconfigure -f noninteractive unattended-upgrades || true
+
+id sbapp >/dev/null 2>&1 || useradd --system --create-home --home-dir /var/lib/smartbet --shell /usr/sbin/nologin sbapp
+mkdir -p /var/www/smartbet && chown sbapp:sbapp /var/www/smartbet
+
+[ -d "$DIR/.git" ] || git clone --depth 20 "$REPO" "$DIR"
+git config --global --add safe.directory "$DIR"
+
+# Firewall: μόνο SSH (για ώρα ανάγκης) και ιστοσελίδα (80/443)
+ufw default deny incoming
+ufw default allow outgoing
+ufw allow 22/tcp
+ufw allow 80/tcp
+ufw allow 443/tcp
+ufw --force enable
+
+# Ο πράκτορας: κάθε 5 λεπτά
+install -m 0755 "$DIR/deploy/agent.sh" /usr/local/sbin/smartbet-agent
+cat > /etc/systemd/system/smartbet-agent.service <<'UNIT'
+[Unit]
+Description=SmartBet – ενημέρωση κώδικα από GitHub
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/smartbet-agent
+UNIT
+cat > /etc/systemd/system/smartbet-agent.timer <<'UNIT'
+[Unit]
+Description=SmartBet – πράκτορας κάθε 5 λεπτά
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+Persistent=true
+[Install]
+WantedBy=timers.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now smartbet-agent.timer
+/usr/local/sbin/smartbet-agent || true
+echo "SmartBet bootstrap: OK"
