@@ -4,23 +4,23 @@
 set -euo pipefail
 DIR=/opt/smartbet
 export DEBIAN_FRONTEND=noninteractive
+HOST=136-144-254-191.sslip.io   # δωρεάν όνομα που δείχνει στην IP του σέρβερ· με αυτό παίρνει πιστοποιητικό https
 
-# Φάση 0: σελίδα κατάστασης στη θύρα 80 (μόνο το /var/www/smartbet: status.json και index.html)
 install -o sbapp -g sbapp -m 0644 "$DIR/deploy/index.html" /var/www/smartbet/index.html
-cat > /etc/systemd/system/smartbet-status.service <<'UNIT'
-[Unit]
-Description=SmartBet – σελίδα κατάστασης (θύρα 80)
-After=network-online.target
-[Service]
-User=sbapp
-AmbientCapabilities=CAP_NET_BIND_SERVICE
-NoNewPrivileges=true
-ExecStart=/usr/bin/python3 -m http.server 80 --directory /var/www/smartbet
-Restart=always
-[Install]
-WantedBy=multi-user.target
-UNIT
-systemctl daemon-reload
-systemctl enable smartbet-status
-systemctl restart smartbet-status
-echo "apply: φάση 0 OK"
+
+# Η παλιά απλή σελίδα (http, python) σταματά: τη θύρα 80/443 την παίρνει ο Caddy (https αυτόματα, Let's Encrypt)
+if systemctl list-unit-files smartbet-status.service >/dev/null 2>&1; then
+  systemctl disable --now smartbet-status 2>/dev/null || true
+  rm -f /etc/systemd/system/smartbet-status.service
+fi
+command -v caddy >/dev/null || apt-get install -y caddy
+cat > /etc/caddy/Caddyfile <<CADDY
+$HOST {
+	root * /var/www/smartbet
+	file_server
+	header Cache-Control "no-store"
+}
+CADDY
+systemctl enable caddy
+systemctl reload caddy 2>/dev/null || systemctl restart caddy
+echo "apply: φάση 0 OK (https://$HOST/status.json)"
