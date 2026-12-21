@@ -137,7 +137,7 @@ def step(budget_s=150, browser_factory=None):
     want = wanted()
     todo_res = [n for n in want if n not in T or (not T[n].get('id') and time.time() - T[n].get('tried', 0) > 6 * 3600)]
     todo_fx = sorted([n for n in want if T.get(n, {}).get('id') and (T[n].get('v') != FXV or time.time() - T[n].get('at', 0) > REFRESH_H * 3600)], key=lambda n: T[n].get('at', 0))
-    if not todo_res and not todo_fx: return {'teams': len(want), 'done': 0}
+    if not todo_res and not todo_fx: return {'teams': len(want), 'done': 0, 'check': {n: [v.get('en', ''), v.get('n', ''), len(v.get('fx') or [])] for n, v in T.items() if n in set(want)}}
     from playwright.sync_api import sync_playwright
     done = 0; errs = []
     with sync_playwright() as p:
