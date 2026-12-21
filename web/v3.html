@@ -426,15 +426,17 @@ function renderSlip(){
 }
 
 /* ===== Σκάλα: π.χ. 100€ → 300€ με διπλές ευκαιρίες μεγάλων φαβορί, όλο το ποσό κάθε φορά ===== */
-function ladCands(onlyFav, skip){const out = [];
+function ladCands(onlyFav, skip, loose){const out = [];
   for (const d of days().filter(d => d >= ymd(0))) for (const m of D.cp[d]?.matches || []){
     if (isX(m) || started(d, m) || (skip && skip.has(d + '|' + m.c))) continue;
     const a = (D.sb[d] || {})[m.c], P = probs(a), O = odds(d, m); if (!P) continue;
     for (const [side, w, k] of [['h', '1', '1Χ'], ['a', '2', 'Χ2']]){const tm = side === 'h' ? m.h : m.a;
       if (onlyFav && !fav(tm)) continue;
       const o = O[k];
-      if (o && o >= 1.03 && o <= 1.25){ if (P[w] >= .55 && P[k] >= .82) out.push({d, m, k, o, p: P[k], tm}) }   // μεγάλο φαβορί κατά το μοντέλο μας
-      else if (!o && O[w] && O[w] >= 1.05 && O[w] <= 1.30 && P[w] >= .72) out.push({d, m, k: w, o: O[w], p: P[w], tm})}}   // χωρίς διπλή ευκαιρία στο κουπόνι: η νίκη του σούπερ φαβορί
+      if (o && o >= 1.03 && o <= 1.25){ if (P[w] >= .55 && P[k] >= .82) out.push({d, m, k, o, p: P[k], tm, strong: 1})   // μεγάλο φαβορί κατά το μοντέλο μας
+        else if (loose && P[w] >= .45 && P[k] >= .70) out.push({d, m, k, o, p: P[k], tm}) }
+      else if (!o && O[w] && O[w] >= 1.05 && O[w] <= 1.30 && P[w] >= .72) out.push({d, m, k: w, o: O[w], p: P[w], tm, strong: 1})   // χωρίς διπλή ευκαιρία στο κουπόνι: η νίκη του σούπερ φαβορί
+      else if (loose && !o && O[w] && O[w] >= 1.05 && O[w] <= 1.45 && P[w] >= .55) out.push({d, m, k: w, o: O[w], p: P[w], tm})}}
   return out.sort((x, y) => y.p - x.p)}
 function ladBuild(C, minO){let best = null; const T = C.slice(0, 14);
   const take = g => {const o = g.reduce((x, c) => x * c.o, 1), p = g.reduce((x, c) => x * c.p, 1); if (o >= minO && (!best || p > best.p)) best = {g, o, p}};
@@ -465,14 +467,20 @@ function renderLad(){ladTick(); const L = S.lad, H = [];
       H.push(`<h2>Βήμα ${L.steps.length}: σε εξέλιξη</h2><div class="sec" style="margin:0">${cur.sel.map(x => {const q = selState(x); return `<div class="sl"><div><b>${x.c}</b> ${esc(x.h)} – ${esc(x.a)}<div class="lg">${esc(dayLbl(x.d))} ${esc(x.t)} · <b>${esc(PK[x.k] || x.k)}</b>${q.sc ? ' · ' + esc(q.sc) : ''}</div></div><b>${f2(x.o)}</b><span>${q.st === 'won' ? '✔' : q.st === 'lost' ? '✖' : q.st === 'live' ? (q.ok ? '🟢' : '🔴') : ''}</span></div>`}).join('')}
         <div class="kv" style="margin-top:8px"><span>${f2(cur.stake)} € × ${f2(cur.o)}</span><b>${f2(cur.stake * cur.o)} €</b></div><div class="lg">${st === 'live' ? 'Παίζεται τώρα' : 'Σε αναμονή'}</div></div>`);
     } else {
-      const skip = new Set(L.steps.flatMap(s2 => s2.sel.map(x => x.d + '|' + x.c))), C = ladCands(L.fav, skip), B = ladBuild(C, L.minO);
-      if (!B) H.push(`<h2>Βήμα ${L.steps.length + 1}</h2><div class="empty">${C.length ? 'Οι διαθέσιμες επιλογές δεν φτάνουν απόδοση ' + f2(L.minO) + '.' : 'Δεν υπάρχει τώρα μεγάλο φαβορί' + (L.fav ? ' από τις ομάδες σου' : '') + ' με διπλή ευκαιρία στο κουπόνι.'} Δες ξανά αργότερα${L.fav ? ' ή ξεκίνα σκάλα χωρίς «Μόνο οι ομάδες μου»' : ''}.</div>`);
-      else {const goal = Math.pow(B.p, Math.max(1, Math.ceil(Math.log(L.target / L.bank) / Math.log(B.o))));
-        S.ladB = B;
-        H.push(`<h2>Βήμα ${L.steps.length + 1}: πρόταση</h2><div class="sec" style="margin:0">${B.g.map(c => `<div class="sl" data-open="${c.d}|${c.m.c}" style="cursor:pointer"><div><b>${c.m.c}</b> ${esc(c.m.h)} – ${esc(c.m.a)}<div class="lg">${esc(dayLbl(c.d))} ${esc(c.m.t)} · <b>${esc(PK[c.k] || c.k)}</b> · μοντέλο ${Math.round(c.p * 100)}%</div></div><b>${f2(c.o)}</b></div>`).join('')}
-          <div class="kv" style="margin-top:8px"><span>Ποσό (όλο)</span><b>${f2(L.bank)} €</b></div><div class="kv"><span>Απόδοση</span><b>${f2(B.o)}</b></div><div class="kv"><span>Αν βγει</span><b>${f2(L.bank * B.o)} €</b></div>
-          <div class="why">Πιθανότητα να βγει αυτό το δελτίο: <b>${Math.round(B.p * 100)}%</b>. Πιθανότητα να φτάσεις τα ${f2(L.target)} € από εδώ, αν όλα τα βήματα είναι σαν αυτό: <b>${Math.round(goal * 100)}%</b>.</div>
-          <div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="ladPlay">Το έπαιξα</button>${L.steps.length ? '<button class="btn g" id="ladStop">Σταματάω εδώ</button>' : ''}</div></div>`)}
+      const skip = new Set(L.steps.flatMap(s2 => s2.sel.map(x => x.d + '|' + x.c))), C = ladCands(L.fav, skip), all = ladCands(L.fav, skip, true), B = ladBuild(C, L.minO);
+      const key = c => `${c.d}|${c.m.c}|${c.k}`;
+      if (!S.ladSel || S.ladSel.step !== L.steps.length || S.ladSel.fav !== L.fav) S.ladSel = {step: L.steps.length, fav: L.fav, keys: B ? B.g.map(key) : []};
+      const sel = all.filter(c => S.ladSel.keys.includes(key(c))), so = sel.reduce((x, c) => x * c.o, 1), sp = sel.reduce((x, c) => x * c.p, 1);
+      const n2 = sel.length ? Math.max(1, Math.ceil(Math.log(L.target / L.bank) / Math.log(Math.max(so, 1.01)))) : 0;
+      S.ladB = sel.length && so >= L.minO ? {g: sel, o: so, p: sp} : null;
+      H.push(`<h2>Βήμα ${L.steps.length + 1}: το δελτίο σου</h2><div class="sec" style="margin:0">${sel.length ? sel.map(c => `<div class="sl"><div><b>${c.m.c}</b> ${esc(c.m.h)} – ${esc(c.m.a)}<div class="lg">${esc(dayLbl(c.d))} ${esc(c.m.t)} · <b>${esc(PK[c.k] || c.k)}</b> · μοντέλο ${Math.round(c.p * 100)}%</div></div><b>${f2(c.o)}</b><button class="rm" data-ladpick="${key(c)}">✕</button></div>`).join('')
+          + `<div class="kv" style="margin-top:8px"><span>Ποσό (όλο)</span><b>${f2(L.bank)} €</b></div><div class="kv"><span>Απόδοση</span><b>${f2(so)}</b></div><div class="kv"><span>Αν βγει</span><b>${f2(L.bank * so)} €</b></div>`
+          + (so >= L.minO ? `<div class="why">Πιθανότητα να βγει αυτό το δελτίο: <b>${Math.round(sp * 100)}%</b>. Πιθανότητα να φτάσεις τα ${f2(L.target)} € από εδώ, αν όλα τα βήματα είναι σαν αυτό: <b>${Math.round(Math.pow(sp, n2) * 100)}%</b>.</div>` : `<div class="why">Η απόδοση πρέπει να φτάσει τουλάχιστον ${f2(L.minO)}: πρόσθεσε κι άλλη επιλογή από κάτω.</div>`)
+          : '<div class="why" style="margin-top:0">Διάλεξε επιλογές από τη λίστα από κάτω.</div>'}
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="ladPlay" ${S.ladB ? '' : 'style="opacity:.45"'}>Το έπαιξα</button>${B ? '<button class="btn g" id="ladAuto">Η πρόταση SmartBet</button>' : ''}${L.steps.length ? '<button class="btn g" id="ladStop">Σταματάω εδώ</button>' : ''}</div></div>`);
+      H.push(`<h2>Διάλεξε ματς (${all.length})</h2><div class="chips" style="padding-top:0"><button id="ladFav" aria-pressed="${!!L.fav}">⭐ Μόνο οι ομάδες μου</button><button id="ladAll" aria-pressed="${!L.fav}">Όλες οι ομάδες</button></div>`
+        + (all.length ? `<div class="list">${all.map(c => {const on = S.ladSel.keys.includes(key(c)); return `<div class="row" data-ladpick="${key(c)}" style="cursor:pointer${on ? ';background:var(--sel,#e8f3ec)' : ''}"><div class="cd"><b>${c.m.c}</b><small>${esc(c.m.t)}</small></div><div><div class="tm">${on ? '✓ ' : ''}${esc(c.m.h)} – ${esc(c.m.a)}</div><div class="lg">${esc(dayLbl(c.d))} · ${esc(c.m.l || '')}</div></div><div class="pk"><b>${esc(PK[c.k] || c.k)}</b><span class="pp ${pclass(c.p)}">${Math.round(c.p * 100)}%</span> <span>${f2(c.o)}</span>${c.strong ? '' : '<small style="display:block;color:var(--mut)">λιγότερο σίγουρο</small>'}</div></div>`}).join('')}</div>`
+          : `<div class="empty">Δεν υπάρχει τώρα φαβορί${L.fav ? ' από τις ομάδες σου' : ''} με διπλή ευκαιρία ή χαμηλή απόδοση νίκης στο κουπόνι.${L.fav ? ' Πάτα «Όλες οι ομάδες».' : ''}</div>`));
     }
     H.push(`<div style="margin-top:10px"><button class="btn g" id="ladX">Ακύρωση σκάλας</button></div>`);
   }
@@ -486,9 +494,11 @@ function ladAct(id){const L = S.lad;
     ls.set('ladS', st); ls.set('ladT', tg); ls.set('ladM', mo); ls.set('ladF', fv);
     S.lad = {start: st, target: tg, bank: st, minO: mo, fav: fv, steps: [], done: null, at: Date.now()}; ls.set('lad', S.lad); return renderLad()}
   if (!L) return;
-  if (id === 'ladPlay' && S.ladB){const B = S.ladB, sel = B.g.map(c => ({d: c.d, c: c.m.c, k: c.k, o: c.o, h: c.m.h, a: c.m.a, t: c.m.t, x: 0}));
+  if (id === 'ladPlay'){if (!S.ladB) return toast('Η απόδοση πρέπει να φτάσει τουλάχιστον ' + f2(L.minO));const B = S.ladB, sel = B.g.map(c => ({d: c.d, c: c.m.c, k: c.k, o: c.o, h: c.m.h, a: c.m.a, t: c.m.t, x: 0}));
     L.steps.push({sel, stake: L.bank, o: Math.round(B.o * 100) / 100, p: B.p, at: Date.now()});
     S.slips.unshift({name: `🪜 Σκάλα · βήμα ${L.steps.length}`, at: Date.now(), stake: L.bank, sel}); ls.set('slips', S.slips); ls.set('lad', L); pushSync(); toast('Μπήκε και στα δελτία σου για παρακολούθηση'); return renderLad()}
+  if (id === 'ladAuto'){S.ladSel = null; return renderLad()}
+  if (id === 'ladFav' || id === 'ladAll'){L.fav = id === 'ladFav'; ls.set('lad', L); S.ladSel = null; return renderLad()}
   if (id === 'ladStop'){L.done = 'stop'; ls.set('lad', L); ladArchive(); return renderLad()}
   if (id === 'ladX'){if (!confirm('Ακύρωση της σκάλας;')) return; L.done = 'cancel'; if (L.steps.length) ladArchive(); S.lad = null; ls.set('lad', null); return renderLad()}}
 
@@ -624,7 +634,9 @@ function render(){
 }
 function toast(t){const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => e.style.display = 'none', 1600)}
 document.addEventListener('click', e => {
-  const b = e.target.closest('button,[data-open],[data-close],[data-fxo]'); if (!b) return;
+  const b = e.target.closest('button,[data-open],[data-close],[data-fxo],[data-ladpick]'); if (!b) return;
+  if (b.dataset.ladpick && S.ladSel){const k = b.dataset.ladpick, K = S.ladSel.keys, mk = k.split('|').slice(0, 2).join('|');
+    S.ladSel.keys = K.includes(k) ? K.filter(x => x !== k) : [...K.filter(x => x.split('|').slice(0, 2).join('|') !== mk), k]; return renderLad()}
   if (b.dataset.close !== undefined) return closeSheet();
   if (b.dataset.open){const [d,c] = b.dataset.open.split('|'); return openMatch(d, c)}
   if (b.dataset.tab){S.tab = b.dataset.tab; ls.set('tab', S.tab); scrollTo(0,0); return render()}
@@ -632,7 +644,7 @@ document.addEventListener('click', e => {
   if (b.dataset.flt){S.flt = b.dataset.flt; return renderGames()}
   if (b.id === 'aiSave') return aiSave();
   if (b.dataset.aiask) return aiAsk(b.dataset.aiask);
-  if (/^lad(Go|Play|Stop|X)$/.test(b.id)) return ladAct(b.id);
+  if (/^lad(Go|Play|Stop|X|Auto|Fav|All)$/.test(b.id)) return ladAct(b.id);
   if (b.dataset.resv){S.resV = b.dataset.resv; return renderRes()}
   if (b.id === 'scango'){const f = $('scanf'); f.value = ''; return f.click()}
   if (b.id === 'scanx'){S.scan = null; return renderSlip()}
