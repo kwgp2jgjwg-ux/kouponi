@@ -60,19 +60,21 @@ def parse_ag(page):
     out = {}
     for m in AG_ROW.finditer(page):
         r = m.group(0)
-        stt = re.search(r'ii__match_state_(\d)', r); hr = re.search(r'href="(?:https://agones\.gr)?(/livescore/[^"?#]+)"', r)
+        stt = re.search(r'ii__match_state_(\d)', r); hr = re.search(r'href="(?:https://(?:www\.)?agones\.gr)?(?:/m)?(/livescore/[^"?#]+)"', r)
         if not hr: continue
-        sc = re.search(r'ii__current_score_cell"[^>]*>\s*<a[^>]*>([^<]*)</a>', r)
-        sx = re.search(r'ii__status_container"[^>]*>(.*?)</td>', r, re.S)
-        txt = html.unescape(re.sub(r'<[^>]+>', ' ', sx.group(1) if sx else '')).strip()
-        g = re.fullmatch(r'\s*(\d+)\s*-\s*(\d+)\s*', html.unescape(sc.group(1)) if sc else '')
+        sc = re.search(r'ii__current_score_cell[^>]*>(.*?)</td>', r, re.S)   # «2 - 3» ή <p>2</p><p>3</p> (κινητή σελίδα)
+        sx = re.search(r'ii__status_container[^>]*>(.*?)</td>', r, re.S)
+        raw = sx.group(1) if sx else ''
+        txt = html.unescape(re.sub(r'<[^>]+>', ' ', raw) + ' ' + ' '.join(re.findall(r'title="([^"]*)"', raw))).strip()
+        nums = re.findall(r'(?<![\d:])(\d{1,2})(?![\d:])', re.sub(r'<[^>]+>', ' ', sc.group(1)) if sc else '')
+        g = (int(nums[0]), int(nums[1])) if len(nums) >= 2 else None
         n = int(stt.group(1)) if stt else 0
         if n == 4 or re.search(r'Τελ|FT', txt): st = 'fin'
         elif re.search(r'Ημ|HT', txt): st = 'ht'
         elif re.search(r'\d', txt) or n in (2, 3): st = 'live'
         else: st = 'sched'
         mn = re.sub(r"[^0-9+]", '', txt) if st == 'live' else None
-        out[hr.group(1)] = {'st': st, 'min': mn or None, 'hg': int(g.group(1)) if g else None, 'ag': int(g.group(2)) if g else None}
+        out[hr.group(1)] = {'st': st, 'min': mn or None, 'hg': g[0] if g else None, 'ag': g[1] if g else None}
     return out
 
 TICK = 0
@@ -105,10 +107,6 @@ def run_once(prev):
             if rows and len(rows) >= 5: ag[d] = rows; ERRS.pop(url, None)
             else:
                 tt = re.search(r'<title[^>]*>(.*?)</title>', page, re.S)
-                i = page.find('ii__match_row')
-                try:
-                    with open(os.path.join(os.path.dirname(OUT), 'ag_sample.txt'), 'w', encoding='utf-8') as f: f.write(page[max(0, i - 300):i + 4000])
-                except Exception: pass
                 ERRS[url] = f'λίγες γραμμές ({len(rows or {})}) μέγεθος {len(page)} τίτλος {(tt.group(1).strip() if tt else "-")[:60]} match_row {page.count("ii__match_row")} {time.strftime("%H:%M")}'
         except Exception as e:
             ERRS[url] = f'{type(e).__name__}: {e} {time.strftime("%H:%M")}'[:240]
