@@ -87,7 +87,7 @@ CSS = """.nbc{background:var(--card,#fff);border:1px solid var(--line);border-ra
 .nbtop{display:grid;grid-template-columns:54px 1fr auto;gap:10px;align-items:center;padding:11px;cursor:pointer}
 .nbpct{width:54px;height:54px;border-radius:50%!important;padding:0!important;display:grid;place-items:center;font:800 16px system-ui;color:#fff;background:#0f6b45}.nbpct.nbm{background:#3f8a63}.nbpct.nblo{background:#8aa596}
 .nbnm{font-weight:800;font-size:16px}.nbsub{font-size:13px;color:var(--mut,#666)}.nblive{color:#d62828}
-.nbpick{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
+.nbpick{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}.nbpk{font-size:19px;line-height:1.15}.nbod{font-size:13px;opacity:.7}.nbadd{margin-top:4px;border:1px solid #1a8f4e;background:transparent;color:inherit;border-radius:999px;padding:4px 10px;font:600 12px system-ui;min-height:30px}.nbadd.sel{background:#1a8f4e;color:#fff}.nbdays{display:flex;gap:8px;margin:4px 0 10px}.nbdays button{border:1px solid var(--line);background:transparent;color:inherit;border-radius:999px;padding:8px 14px;font:700 15px system-ui;min-height:40px}.nbdays button[aria-pressed=true]{background:#ffd447;color:#122019;border-color:#ffd447}
 .nbdet{display:none;border-top:1px solid var(--line);padding:10px 12px 12px;font-size:14px}.nbc.open .nbdet{display:block}
 .nbbars{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:2px 0 6px}.nbbars div{background:rgba(127,140,133,.14);border-radius:8px;padding:6px 2px;text-align:center;font-size:12px;color:inherit;opacity:.95}
 .nbbars div b{display:block;font-size:15px;color:inherit}.nbbars div.sel{background:rgba(26,143,78,.28);outline:2px solid #1a8f4e}
