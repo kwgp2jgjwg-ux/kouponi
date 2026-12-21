@@ -304,12 +304,31 @@ const upcoming = t => (t?.fx || []).filter(x => !x.d || x.d >= ymd(0));
 const CCGR = {Germany:'ΓΕΡΜΑΝΙΑ', Italy:'ΙΤΑΛΙΑ', Scotland:'ΣΚΩΤΙΑ', Belgium:'ΒΕΛΓΙΟ', Switzerland:'ΕΛΒΕΤΙΑ', Greece:'ΕΛΛΑΔΑ', Cyprus:'ΚΥΠΡΟΣ', Hungary:'ΟΥΓΓΑΡΙΑ', Turkey:'ΤΟΥΡΚΙΑ', England:'ΑΓΓΛΙΑ', Spain:'ΙΣΠΑΝΙΑ', Netherlands:'ΟΛΛΑΝΔΙΑ', Portugal:'ΠΟΡΤΟΓΑΛΙΑ', Romania:'ΡΟΥΜΑΝΙΑ', Slovakia:'ΣΛΟΒΑΚΙΑ', Slovenia:'ΣΛΟΒΕΝΙΑ', Czech:'ΤΣΕΧΙΑ', Bosnia:'ΒΟΣΝΙΑ', Croatia:'ΚΡΟΑΤΙΑ', Poland:'ΠΟΛΩΝΙΑ', France:'ΓΑΛΛΙΑ', Austria:'ΑΥΣΤΡΙΑ', Denmark:'ΔΑΝΙΑ', Norway:'ΝΟΡΒΗΓΙΑ', Sweden:'ΣΟΥΗΔΙΑ', Serbia:'ΣΕΡΒΙΑ', Bulgaria:'ΒΟΥΛΓΑΡΙΑ'};
 const isCup = c => /κύπελ|κυπελ|καπ$|cup|τσάμπιονς λ|γιουρόπα|κόνφερενς|champions|europa|conference|φιλικ|friendl|τρόφι|trophy|σούπερ καπ|πλέι οφ|μπαράζ/i.test(c || '');
 function favLeague(f, t){
+  const tb0 = tableFor(f); if (tb0) return tb0.lg;   // ίδια ονομασία με τις βαθμολογίες, ώστε να μη χωρίζεται το ίδιο πρωτάθλημα σε δύο
   const cnt = {}; for (const m of (t && t.fx) || []) if (m.c && !isCup(m.c)) cnt[m.c] = (cnt[m.c] || 0) + 1;
   const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
   if (best){const cc = t.cc && CCGR[t.cc]; return cc ? `${cc}: ${best[0]}` : best[0]}
   const k = nrm(f);
   for (const d of Object.keys(D.cp).sort().reverse()) for (const m of D.cp[d].matches || []) if ((nrm(m.h) === k || nrm(m.a) === k) && m.l && !isCup(m.l)) return m.l;
+  const tb = tableFor(f); if (tb) return tb.lg;
   return 'Άλλες ομάδες'}
+/* ===== Βαθμολογίες (για τις ομάδες μου και για να βρίσκεις νέες ομάδες) ===== */
+function allTables(){const T = {};
+  for (const [k, v] of Object.entries((D.ex && D.ex.st) || {})) if (v && v.total && v.total.length) T[k] = {lg: k, rows: v.total.map(r => ({pos: r[0], name: r[1], p: r[2], pts: r[3], w: r[4], d: r[5], l: r[6], gf: r[7], ga: r[8]}))};
+  for (const [k, v] of Object.entries(D.st || {})){const lg = v.l || k; if (!T[lg] && v.total && v.total.length) T[lg] = {lg, rows: v.total.map(r => ({pos: r.pos, name: r.name, p: r.p, pts: r.pts, w: r.w, d: r.d, l: r.l, gf: r.gf, ga: r.ga}))}}
+  return T}
+function tableFor(f){const ks = new Set([nrm(f), ...(((D.of?.groups || []).find(g => g.map(nrm).includes(nrm(f)))) || []).map(nrm)]);
+  let best = null;
+  for (const t of Object.values(allTables())) for (const r of t.rows){const n = nrm(r.name); if (ks.has(n) || [...ks].some(k => k.length > 4 && (n.startsWith(k) || k.startsWith(n)))){if (!best || t.rows.length > best.rows.length) best = t; break}}
+  return best}
+function tableHtml(t, hl){const H = new Set([...(hl || [])].map(nrm));
+  return `<div class="sec" style="margin:6px 0 10px"><h4>Βαθμολογία · ${esc(t.lg)}</h4><table class="st"><tr><th>#</th><th></th><th>Ομάδα</th><th>Αγ</th><th>Ν-Ι-Η</th><th>Γκολ</th><th>Β</th></tr>${t.rows.map(r => `<tr class="${H.has(nrm(r.name)) ? 'me' : ''}"><td>${r.pos}</td><td><button class="fav" data-favt="${esc(r.name)}" style="font-size:17px;padding:0 2px">${fav(r.name) ? '⭐' : '☆'}</button></td><td>${esc(r.name)}</td><td>${r.p}</td><td>${r.w}-${r.d}-${r.l}</td><td>${r.gf}-${r.ga}</td><td><b>${r.pts}</b></td></tr>`).join('')}</table><div class="lg">Πάτα ☆ για να ακολουθείς μια ομάδα.</div></div>`}
+function lgBrowseList(){const q = nrm(S.lgq || ''), T = Object.values(allTables())
+    .filter(t => !q || nrm(t.lg).includes(q) || t.rows.some(r => nrm(r.name).includes(q)))
+    .sort((a, b) => (b.lg.startsWith('ΕΛΛΑΔΑ') - a.lg.startsWith('ΕΛΛΑΔΑ')) || a.lg.localeCompare(b.lg, 'el'));
+  if (!T.length) return '<div class="empty">Δεν βρέθηκε πρωτάθλημα.</div>';
+  return `<div class="list">${T.slice(0, 80).map(t => {const op = S.lgOpen === t.lg, n = t.rows.filter(r => fav(r.name)).length;
+    return `<div class="frow" data-lgo="${esc(t.lg)}"><div><div class="tm">${op ? '▾' : '▸'} ${esc(t.lg)}</div><div class="lg">${t.rows.length} ομάδες${n ? ` · ακολουθείς ${n}` : ''}</div></div></div>${op ? tableHtml(t) : ''}`}).join('')}</div>`}
 function favAllHtml(){
   const L = favMain().map(f => {const t = teamFx(f); return {f, t, up: upcoming(t), nm: t?.n || (f === f.toLowerCase() ? f.replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()) : f)}})
     .sort((x, y) => ((x.up[0]?.d || '9') + (x.up[0]?.t || '')).localeCompare((y.up[0]?.d || '9') + (y.up[0]?.t || '')) || x.nm.localeCompare(y.nm, 'el'));
@@ -318,9 +337,10 @@ function favAllHtml(){
   const row = x => {
     const n = x.up[0], k = nrm(x.f), open = S.fxOpen === k;
     const nx = n ? `${n.d ? fxDay(n.d) : 'χωρίς ημερομηνία'}${n.t ? ' ' + n.t : ''} · ${esc(n.h)} – ${esc(n.a)}${n.c ? ' · ' + esc(n.c) : ''}` : x.t?.at ? 'Δεν έχει προγραμματισμένους αγώνες' : 'Το πρόγραμμα έρχεται σύντομα';
-    return `<div class="frow" data-fxo="${esc(k)}"><div><div class="tm">⭐ ${esc(x.nm)}</div><div class="lg">${nx}</div></div><button class="fx-x" data-unfav="${esc(x.f)}" aria-label="Να μην την ακολουθώ">✕</button></div>${open ? `<div class="fxl">${x.up.length ? x.up.map(m => `<div><b>${m.d ? fxDay(m.d) : '—'}${m.t ? ' ' + m.t : ''}</b>${esc(m.h)} – ${esc(m.a)}<small>${esc(m.c)}</small></div>`).join('') : '<div>Κανένας αγώνας ακόμη.</div>'}</div>` : ''}`};
+    return `<div class="frow" data-fxo="${esc(k)}"><div><div class="tm">⭐ ${esc(x.nm)}</div><div class="lg">${nx}</div></div><button class="fx-x" data-unfav="${esc(x.f)}" aria-label="Να μην την ακολουθώ">✕</button></div>${open ? `<div class="fxl">${x.up.length ? x.up.map(m => `<div><b>${m.d ? fxDay(m.d) : '—'}${m.t ? ' ' + m.t : ''}</b>${esc(m.h)} – ${esc(m.a)}<small>${esc(m.c)}</small></div>`).join('') : '<div>Κανένας αγώνας ακόμη.</div>'}</div>${(() => {const t = tableFor(x.f); return t ? tableHtml(t, [x.f, x.nm]) : '<div class="lg" style="margin:4px 2px 10px">Δεν βρέθηκε βαθμολογία για αυτή την ομάδα.</div>'})()}` : ''}`};
   return `<div class="note">Όλες οι ομάδες που ακολουθείς, ανά πρωτάθλημα, με τον επόμενο αγώνα τους. Πάτα μια ομάδα για όλο το πρόγραμμά της · ✕ για να μην την ακολουθείς.</div>`
-    + order.map(lg => `<h2 style="margin:14px 2px 6px">${esc(lg)} <small style="font-weight:600;color:var(--mut)">(${G[lg].length})</small></h2><div class="list">${G[lg].map(row).join('')}</div>`).join('')}
+    + order.map(lg => `<h2 style="margin:14px 2px 6px">${esc(lg)} <small style="font-weight:600;color:var(--mut)">(${G[lg].length})</small></h2><div class="list">${G[lg].map(row).join('')}</div>`).join('')
+    + `<h2 style="margin:18px 2px 6px">➕ Βρες ομάδες σε άλλα πρωταθλήματα</h2><div class="tools"><input type="search" id="lgq" placeholder="Πρωτάθλημα ή ομάδα (π.χ. Ισπανία, Λιγκ 1, Βόλος)" value="${esc(S.lgq || '')}"></div><div id="lgList">${lgBrowseList()}</div>`}
 function postFavs(){let dev = ls.get('dev', ''); if (!dev){dev = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); ls.set('dev', dev)}
   ls.set('favPost', ymd(0)); fetch('in/favs', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({dev, favs: S.favs})}).catch(() => {})}
 
@@ -658,7 +678,9 @@ function render(){
 }
 function toast(t){const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => e.style.display = 'none', 1600)}
 document.addEventListener('click', e => {
-  const b = e.target.closest('button,[data-open],[data-close],[data-fxo],[data-ladpick]'); if (!b) return;
+  const b = e.target.closest('button,[data-open],[data-close],[data-fxo],[data-ladpick],[data-lgo]'); if (!b) return;
+  if (b.dataset.favt){const n = b.dataset.favt; S.favs = fav(n) ? S.favs.filter(x => nrm(x) !== nrm(n)) : [...S.favs, n]; ls.set('favs', S.favs); pushSync(); postFavs(); toast(fav(n) ? '⭐ Την ακολουθείς: ' + n : 'Δεν την ακολουθείς πια: ' + n); const y = scrollY; renderGames(); scrollTo(0, y); return}
+  if (b.dataset.lgo !== undefined){S.lgOpen = S.lgOpen === b.dataset.lgo ? null : b.dataset.lgo; const L = $('lgList'); if (L) L.innerHTML = lgBrowseList(); return}
   if (b.dataset.ladpick && S.ladSel){const k = b.dataset.ladpick, K = S.ladSel.keys, mk = k.split('|').slice(0, 2).join('|');
     S.ladSel.keys = K.includes(k) ? K.filter(x => x !== k) : [...K.filter(x => x.split('|').slice(0, 2).join('|') !== mk), k]; return renderLad()}
   if (b.dataset.close !== undefined) return closeSheet();
@@ -692,6 +714,7 @@ document.addEventListener('click', e => {
   if (b.id === 'addgo'){const c = $('addc').value.trim(); for (const d of days()) if ((D.cp[d]?.matches||[]).some(m => String(m.c) === c)) return openMatch(d, c); return toast('Δεν βρέθηκε αγώνας με κωδικό ' + c)}
 });
 document.addEventListener('input', e => {
+  if (e.target.id === 'lgq'){S.lgq = e.target.value; const L = $('lgList'); if (L) L.innerHTML = lgBrowseList(); return}
   if (e.target.id === 'q'){S.q = e.target.value; const p = e.target.selectionStart; renderGames(); const q = $('q'); q.focus(); q.setSelectionRange(p, p)}
   if (e.target.id === 'stake'){S.stake = Math.max(0.5, +e.target.value || 0.5); ls.set('stake', S.stake); const p = e.target.selectionStart; renderSlip(); const s = $('stake'); s.focus()}
 });
