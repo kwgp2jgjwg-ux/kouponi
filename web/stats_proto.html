@@ -74,7 +74,7 @@ function cpIndex(){
   return {ix, byUrl};
 }
 let IX = {ix:{}, byUrl:{}};
-const cpTag = name => (IX.ix[name]||[]).map(e => `<span class="badge">${dLabel(e.D)} ${e.m.t} · κωδ. ${e.m.c} · ${e.side==='h'?'εντός':'εκτός'}</span>`).join(' ');
+const cpTag = name => (IX.ix[name]||[]).map(e => `<span class="badge">${dLabel(e.D)} ${e.m.t} · ${e.m.xo||e.m.c>=100000?'εκτός κουπονιού':'κωδ. '+e.m.c} · ${e.side==='h'?'εντός':'εκτός'}</span>`).join(' ');
 
 function rows(list, key, kind){
   if (!list || !list.length) return '<div class="empty">Δεν υπάρχουν στοιχεία.</div>';
@@ -124,12 +124,12 @@ function viewFacts(){
     const [t, , lg, u] = f; const m = e && e.m;
     const nm = m ? `${esc(m.h)} – ${esc(m.a)}` : esc(decodeURIComponent((u.split('/').pop()||'').replace(/[_-]/g,' ')));
     const odd = pt => (m && m.o && m.o.length === 3 && ['1','X','2'].includes(pt)) ? `<span class="sub"> ΟΠΑΠ ${m.o[pt==='1'?0:pt==='2'?2:1].toFixed(2)}</span>` : '';
-    return `<div class="fact"><div class="nm">${nm}</div><div class="sub">${t}${m?' · κωδ. '+m.c:''} · ${esc(lg)}</div>` +
+    return `<div class="fact"><div class="nm">${nm}</div><div class="sub">${t}${m?(m.xo||m.c>=100000?' · εκτός κουπονιού':' · κωδ. '+m.c):''} · ${esc(lg)}</div>` +
       items.map(it => `<div class="hd" style="margin-top:10px"><p style="margin:0">${esc(it[4])}</p><div class="pt">${esc(it[6].replace('X','Χ'))}${odd(it[6])}</div></div>`).join('') + '</div>';
   };
   return `<div class="ctl">${seg('fday',days.map(d=>[d,dLabel(d)]),S.fday)}</div>
     <div class="ctl">${seg('ftype',[['1','1-Χ-2'],['2','Over/Under'],['3','Ημίχρονο'],['4','Διπλή Ευκ.']],S.ftype)}</div>
-    <label class="chk"><input type="checkbox" id="onlyOpap" ${S.onlyOpap?'checked':''}> Μόνο αγώνες του κουπονιού ΟΠΑΠ (${G.length} αγώνες)</label>
+    <label class="chk"><input type="checkbox" id="onlyOpap" ${S.onlyOpap?'checked':''}> Μόνο αγώνες ΟΠΑΠ (${G.length} αγώνες)</label>
     ${G.length ? G.map(card).join('') : '<div class="empty">Κανένα fact για αγώνα του κουπονιού σε αυτό το σημείο.</div>'}`;
 }
 function render(){
@@ -146,7 +146,9 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => { if (e.target.id === 'onlyCp') { S.onlyCp = e.target.checked; render(); } if (e.target.id === 'onlyOpap') { S.onlyOpap = e.target.checked; render(); } });
 (async () => {
-  try { const r = await fetch('data/agones.json', {cache:'no-cache'}); if (r.ok) CP = (await r.json()).days || {}; } catch (e) {}
+  try { const r = await fetch('data/cpl.json', {cache:'no-cache'}); if (r.ok) CP = (await r.json()).coupons || {}; } catch (e) {}
+  if (!Object.keys(CP).length) try { const r = await fetch('data/agones.json', {cache:'no-cache'}); if (r.ok) CP = (await r.json()).days || {}; } catch (e) {}
+  const t0 = athDay(-1); for (const d of Object.keys(CP)) if (d < t0) delete CP[d];
   IX = cpIndex();
   try { const r = await fetch('data/agstats.json', {cache:'no-cache'}); if (r.ok) ST = await r.json(); } catch (e) {}
   document.getElementById('upd').textContent = ST ? 'Agones.gr · ενημέρωση ' + new Date(ST.updated).toLocaleString('el-GR', {timeZone:'Europe/Athens', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : 'Χωρίς δεδομένα';
