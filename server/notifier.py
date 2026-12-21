@@ -65,6 +65,7 @@ def loop():
         if first or o is None: continue
         if r.get('st') in ('live', 'ht', 'fin') and o[2] == 'sched': ev.setdefault(mid, []).append('start')
         if s[0] is not None and o[0] is not None and (s[0], s[1]) != (o[0], o[1]) and (s[0] or 0) + (s[1] or 0) > (o[0] or 0) + (o[1] or 0): ev.setdefault(mid, []).append('goal')
+        if s[0] is not None and o[0] is not None and (s[0] or 0) + (s[1] or 0) < (o[0] or 0) + (o[1] or 0): ev.setdefault(mid, []).append('void')   # ακυρωμένο γκολ (VAR)
         if r.get('st') == 'fin' and o[2] != 'fin': ev.setdefault(mid, []).append('fin')
     team = {}   # mid -> (Ελληνικά ονόματα από το κουπόνι)
     for key, mid in list(MAP.items()) + list(AGU.items()):
@@ -89,6 +90,12 @@ def loop():
                     ok = [settle(w['k'], r['hg'], r['ag']) for w in mids[mid]]
                     extra = ' · ' + ', '.join(f"{w['k']} {'✔' if o else '✖'}" for w, o in zip(mids[mid], ok) if o is not None)
                 send(sub, '⚽ Γκολ', sc + mn + extra, f'g{mid}', dead)
+            elif 'void' in E and ((inslip and pr.get('goals', True)) or (isfav and pr.get('favs', True))):
+                extra = ''
+                if inslip:
+                    ok = [settle(w['k'], r['hg'], r['ag']) for w in mids[mid]]
+                    extra = ' · ' + ', '.join(f"{w['k']} {'✔' if o else '✖'}" for w, o in zip(mids[mid], ok) if o is not None)
+                send(sub, '❌ Ακυρώθηκε γκολ', f'Το σκορ γύρισε: {sc}{mn}{extra}', f'g{mid}', dead)
             elif 'start' in E and isfav and pr.get('favs', True):
                 send(sub, '▶ Ξεκίνησε', f'{h} – {a}', f's{mid}', dead)
             if 'fin' in E and (isfav and pr.get('favs', True)) and not inslip:
