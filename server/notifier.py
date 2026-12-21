@@ -194,4 +194,11 @@ if __name__ == '__main__':
             last = mt; tick = time.time()
             try: loop()
             except Exception as e: print('notifier', e)
+        try:   # δοκιμαστική ειδοποίηση που ζήτησε μια συσκευή από την εφαρμογή (30'' μετά)
+            rq = load(f'{LIB}/push_test_req.json', None)
+            if rq and time.time() >= rq.get('at', 0) + 30:
+                os.remove(f'{LIB}/push_test_req.json')
+                sub = (load(SUBS, {}) or {}).get(rq.get('sid'))
+                if sub: send(sub, '✅ Δοκιμή SmartBet', 'Οι ειδοποιήσεις έρχονται και με κλειστή οθόνη.', 'test', set())
+        except Exception as e: print('test', e)
         time.sleep(2)

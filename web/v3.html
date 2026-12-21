@@ -678,7 +678,7 @@ function pushBox(){
   const ios = /iPhone|iPad/.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const P = S.pushP;
   return `<h2>Ειδοποιήσεις</h2><div class="sec" style="margin:0">${!PUSH.ok && ios && !standalone ? '<div class="why">Στο iPhone οι ειδοποιήσεις δουλεύουν όταν η εφαρμογή είναι στην αρχική οθόνη: Safari → κουμπί κοινοποίησης → «Προσθήκη στην αρχική οθόνη», και άνοιξέ την από εκεί.</div>' : !PUSH.ok ? '<div class="why">Αυτός ο browser δεν υποστηρίζει ειδοποιήσεις.</div>' :
-    S.push ? `${[['goals','⚽ Γκολ στους αγώνες των δελτίων μου'],['slips','🎉 Δελτίο που κερδίζει live / κέρδισε / χάθηκε'],['favs','⭐ Γκολ, έναρξη και τελικό των ομάδων μου'],['comeback','🔥 Ανατροπή; Μεγάλο φαβορί που δεν κερδίζει αλλά πιέζει']].map(([k,l]) => `<label class="kv" style="align-items:center"><span>${l}</span><input type="checkbox" data-pp="${k}" ${P[k]!==false?'checked':''} style="width:22px;height:22px;accent-color:var(--acc2)"></label>`).join('')}<button class="btn g" id="poff" style="margin-top:8px">Απενεργοποίηση</button>`
+    S.push ? `${[['goals','⚽ Γκολ στους αγώνες των δελτίων μου'],['slips','🎉 Δελτίο που κερδίζει live / κέρδισε / χάθηκε'],['favs','⭐ Γκολ, έναρξη και τελικό των ομάδων μου'],['comeback','🔥 Ανατροπή; Μεγάλο φαβορί που δεν κερδίζει αλλά πιέζει']].map(([k,l]) => `<label class="kv" style="align-items:center"><span>${l}</span><input type="checkbox" data-pp="${k}" ${P[k]!==false?'checked':''} style="width:22px;height:22px;accent-color:var(--acc2)"></label>`).join('')}<button class="btn" id="ptest" style="margin-top:8px">📨 Δοκιμαστική ειδοποίηση</button><div class="lg" style="margin-top:4px">Έρχεται σε 30 δευτερόλεπτα: πάτα το και κλείσε την οθόνη, για να δεις ότι έρχεται και με το κινητό αφημένο.</div><button class="btn g" id="poff" style="margin-top:8px">Απενεργοποίηση</button>`
     : `<div class="why" style="margin-top:0">Γκολ στα δελτία σου, δελτίο που κερδίζει live, και οι ομάδες που ακολουθείς — εσύ διαλέγεις τι θέλεις.</div><button class="btn" id="pon" style="margin-top:8px">Ενεργοποίηση ειδοποιήσεων</button>`}</div>`}
 
 /* ===== Δελτίο από φωτογραφία (κάμερα ή βιβλιοθήκη, οποιαδήποτε εταιρεία) ===== */
@@ -787,6 +787,8 @@ document.addEventListener('click', e => {
   if (b.id === 'save'){S.slips.unshift({name:'Δελτίο ' + new Date().toLocaleString('el-GR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}), at:Date.now(), stake:S.stake, sel:S.slip}); S.slip = []; ls.set('slips', S.slips); ls.set('slip', S.slip); pushSync(); toast('Το δελτίο αποθηκεύτηκε'); return render()}
   if (b.id === 'pon') return pushOn();
   if (b.id === 'poff') return pushOff();
+  if (b.id === 'ptest'){(async () => {const reg = await swReg(); const sub = reg && await reg.pushManager.getSubscription(); if (!sub) return toast('Οι ειδοποιήσεις δεν είναι ενεργές σε αυτή τη συσκευή');
+    await pushSync(); try{const r = await fetch('in/subtest', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({sub: sub.toJSON()})}); const j = await r.json(); toast(r.ok ? 'Κλείσε την οθόνη, έρχεται σε 30 δευτερόλεπτα' : (j.err || 'Δεν έγινε'))}catch(e){toast('Δεν υπάρχει σύνδεση')}})(); return}
   if (b.id === 'clr'){S.slip = []; ls.set('slip', S.slip); return render()}
   if (b.id === 'addgo'){const c = $('addc').value.trim(); for (const d of days()) if ((D.cp[d]?.matches||[]).some(m => String(m.c) === c)) return openMatch(d, c); return toast('Δεν βρέθηκε αγώνας με κωδικό ' + c)}
 });

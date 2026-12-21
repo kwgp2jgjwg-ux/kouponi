@@ -154,6 +154,17 @@ def save_agm(x):
 SUBS = '/var/lib/smartbet/subs.json'
 PUSH_HOSTS = ('fcm.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com', '.notify.windows.com', 'push.services.mozilla.com')
 
+def push_test(b):
+    """Δοκιμαστική ειδοποίηση σε αυτή τη συσκευή, σε 30 δευτερόλεπτα (για να κλείσει ο χρήστης την οθόνη)."""
+    ep = str(((b.get('sub') or {}).get('endpoint')) or '')
+    sid = hashlib.sha256(ep.encode()).hexdigest()[:16]
+    try: S = json.load(open(SUBS, encoding='utf-8'))
+    except Exception: S = {}
+    sub = S.get(sid)
+    if not sub: return 404, {'err': 'Η συσκευή δεν είναι γραμμένη για ειδοποιήσεις. Πάτα «Απενεργοποίηση» και ξανά «Ενεργοποίηση».'}
+    json.dump({'sid': sid, 'at': time.time()}, open('/var/lib/smartbet/push_test_req.json', 'w'))
+    return 200, {'ok': True}
+
 def save_sub(b):
     """Συνδρομή ειδοποιήσεων ενός κινητού: ποια σημεία των δελτίων του και ποιες ομάδες παρακολουθεί, και τι θέλει να ειδοποιείται."""
     from urllib.parse import urlparse
@@ -563,6 +574,8 @@ class H(BaseHTTPRequestHandler):
             if self.path.startswith('/in/favs'):  # οι ομάδες που ακολουθεί ένα κινητό, για να βρίσκει ο server το πρόγραμμά τους
                 if n > 40_000: return self._send(413, {'err': 'μέγεθος'})
                 return self._send(200, {'ok': save_favs(body)})
+            if self.path.startswith('/in/subtest'):
+                code, msg = push_test(body); return self._send(code, msg)
             if self.path.startswith('/in/sub'):
                 if n > 200_000: return self._send(413, {'err': 'μέγεθος'})
                 return self._send(200, {'ok': save_sub(body)})
