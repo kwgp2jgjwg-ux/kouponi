@@ -16,7 +16,7 @@ const out = document.getElementById('out'), R = [];
 function add(st, t, det){R.push(st); out.insertAdjacentHTML('beforeend', `<div class="r ${st}"><b>${st==='ok'?'✓':st==='warn'?'!':'✗'}</b>${t}${det?`<small>${String(det).replace(/</g,'&lt;')}</small>`:''}</div>`)}
 const chk = (cond, t, det) => add(cond ? 'ok' : 'bad', t, cond ? '' : det);
 async function J(u){try{const r = await fetch(u, {cache:'no-cache'}); return r.ok ? r.json() : null}catch(e){return null}}
-const mins = s => s ? (Date.now() - new Date(s).getTime()) / 6e4 : 1e9;
+const mins = s => {if (!s) return 1e9; s = String(s); if (!/Z|[+-]\d\d:?\d\d$/.test(s)) s += '+02:00'; return (Date.now() - new Date(s).getTime()) / 6e4};
 
 async function run(){
   const W = document.getElementById('app').contentWindow;
@@ -95,9 +95,13 @@ async function run(){
     const t = W.document.querySelector('main').innerText; if (src.test(t)) se.push('λίστα ' + flt + ': ' + t.match(src)[0]) }
   let opened = 0;
   for (const d of days) for (const m of (D.cp[d].matches || []).slice(0, 40)){ try{ f('openMatch')(d, m.c, true); opened++ }catch(e){ se.push('καρτέλα ' + m.c + ': σφάλμα ' + e.message); continue }
-    const t = W.document.getElementById('sheet').innerText; if (src.test(t)) se.push('καρτέλα ' + m.c + ': ' + t.match(src)[0]) }
+    const sh = W.document.getElementById('sheet'), t = sh.innerText; if (src.test(t)) se.push('καρτέλα ' + m.c + ': ' + t.match(src)[0]);
+    const hs = [...sh.querySelectorAll('h4')].map(h => h.textContent.trim()); const dup = hs.filter((h, i) => hs.indexOf(h) !== i); if (dup.length) se.push('καρτέλα ' + m.c + ': διπλή ενότητα «' + dup[0] + '»') }
+  for (const tab of ['slip','lad','stats','res']){ S.tab = tab; try{ f('render')() }catch(e){ se.push('καρτέλα ' + tab + ': σφάλμα ' + e.message); continue }
+    const t = W.document.querySelector('main').innerText; if (tab === 'stats') continue; if (src.test(t)) se.push('καρτέλα ' + tab + ': ' + t.match(src)[0]); if (!t.trim()) se.push('καρτέλα ' + tab + ': άδεια') }
+  S.tab = 'games'; try{ f('render')() }catch(e){}
   Object.assign(S, save); try{ f('renderGames')() }catch(e){}
-  chk(!se.length, `Καμία αναφορά πηγών και κανένα σφάλμα (λίστες και ${opened} καρτέλες αγώνων)`, se.slice(0, 15).join('\n'));
+  chk(!se.length, `Καμία αναφορά πηγών, καμία διπλή ενότητα, κανένα σφάλμα (όλες οι καρτέλες και ${opened} αγώνες ανοιχτοί)`, se.slice(0, 15).join('\n'));
 
   /* 9. Σφάλματα JS */
   chk(!(W.__errs || []).length, 'Κανένα σφάλμα κώδικα στη σελίδα', (W.__errs || []).join('\n'));
