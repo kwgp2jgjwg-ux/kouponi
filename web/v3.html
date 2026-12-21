@@ -194,8 +194,8 @@ function rowsFor(d){
         const two = ['Over 2.5','GG'].map(k => {const od = oo(r)[k]; return {k, p:r.P[k], o:od, ok: Math.round(r.P[k]*100) >= 60 && !(od && od < MIN_ODD)}});
         if (two.some(x => x.ok)) o.push({...r, two, p:Math.max(...two.filter(x => x.ok).map(x => x.p)), b:agChips(r.m).filter(e => e.g==='O').length - agChips(r.m).filter(e => e.g==='U').length})}
       return {R: o.sort((x,y) => (y.p + .03*y.b) - (x.p + .03*x.b)), note:'Over 2.5 και Γκολ-Γκολ σε κάθε αγώνα. Μπαίνει όταν ένα από τα δύο έχει 60%+ · το αχνό δεν περνάει.'}}
-    case 'x': {const o = R.filter(up).map(r => ({...r, k:'Χ', p:xScore(r.a, r.P), o:oo(r)['Χ'], low:false})).filter(r => r.p >= .27);
-      return {R: o.sort((x,y) => y.p - x.p).slice(0, 25), note:'Οι αγώνες με τη μεγαλύτερη εκτίμηση ισοπαλίας (27%+): μοντέλο, Χ εντός/εκτός και πρωταθλήματος από τις βαθμολογίες, προϊστορία και οι λίστες με τα πολλά Χ. Ακόμη και τα καλύτερα Χ πιάνουν περίπου 1 στις 3.'}}
+    case 'x': {const o = R.filter(up).map(r => ({...r, xr: xRule(r.a)})).filter(r => r.xr).map(r => ({...r, k:'Χ', p:xScore(r.a, r.P), o:oo(r)['Χ'], low:false}));
+      return {R: o.sort((x,y) => y.xr.s - x.xr.s).slice(0, 25), note:'Μόνο αγώνες όπου και οι δύο ομάδες φέρνουν πολλά Χ στη σεζόν (η καθεμία 25%+ ισοπαλίες) και φέρνουν Χ και μεταξύ τους (τουλάχιστον 1 στα 4 τελευταία τους ματς). Πρώτα τα πιο δυνατά. Ακόμη και τα καλύτερα Χ πιάνουν περίπου 1 στις 3.'}}
     case 'fav': return {R: R.filter(r => fav(r.m.h) || fav(r.m.a)), note: (S.favs.length ? 'Οι αγώνες των ομάδων που ακολουθείς. Προσθέτεις ομάδα με το ☆ μέσα στον αγώνα.' : 'Δεν ακολουθείς ακόμη ομάδες. Άνοιξε έναν αγώνα και πάτα ☆ δίπλα στην ομάδα.') + (ls.get('favImp', false) ? '' : '<br><button class="btn" data-favimp="1" style="margin-top:8px">⭐ Φέρε τις ομάδες της παλιάς εφαρμογής</button>')};
     case 'live': return {R: R.filter(r => {const l = live(d, r.m); return l && (l.st === 'live' || l.st === 'ht')}), note:'Αγώνες σε εξέλιξη (ενημέρωση κάθε λεπτό).'};
     default: return {R: R.sort((x,y) => x.m.t.localeCompare(y.m.t) || (isX(x.m) - isX(y.m)) || x.m.c - y.m.c), note:''};
@@ -230,6 +230,15 @@ function renderGames(){
 
 /* ===== Συστήματα Χ: τα πιο δυνατά Χ των επόμενων ημερών, σε συστήματα από το πιο δυνατό ===== */
 const xScore = (a, P) => a?.xs?.x ?? (P ? P['Χ'] : 0);
+/* Χ: μπαίνουν ΜΟΝΟ αγώνες όπου (α) και οι δύο ομάδες φέρνουν πολλά Χ στη σεζόν και (β) φέρνουν Χ μεταξύ τους.
+   Σειρά: Χ των ομάδων 40% + Χ μεταξύ τους 40% + μοντέλο 20%. */
+const XR = {team: .25, h2n: 3, h2: .25};
+function xRule(a){const x = a && a.xs; if (!x) return null;
+  const th = (x.htd || x.hd || [])[0], ta = (x.atd || x.ad || [])[0], r = x.h2r;
+  if (th == null || ta == null || !r || r[1] < XR.h2n) return null;
+  const tv = ((th + (x.hd ? x.hd[0] : th)) / 2 + (ta + (x.ad ? x.ad[0] : ta)) / 2) / 2, h2 = r[0] / r[1];
+  if (th < XR.team || ta < XR.team || h2 < XR.h2) return null;
+  return {s: .4 * tv + .4 * h2 + .2 * (x.px ?? x.x), th, ta, h2}}
 function comb(n, k){let r = 1; for (let i = 1; i <= k; i++) r = r * (n - k + i) / i; return Math.round(r)}
 function esym(v, k){const e = new Array(k + 1).fill(0); e[0] = 1; for (const x of v) for (let j = k; j >= 1; j--) e[j] += e[j-1] * x; return e[k]}  // άθροισμα γινομένων κάθε k-άδας
 function hitDist(p){let d = [1]; for (const q of p){const n = new Array(d.length + 1).fill(0); d.forEach((v, i) => {n[i] += v * (1 - q); n[i+1] += v * q}); d = n} return d}
@@ -241,12 +250,14 @@ function xCands(){
     for (const m of D.cp[d]?.matches || []){
       if (started(d, m)) continue;
       const a = (D.sb[d] || {})[m.c], o = odds(d, m)['Χ'];
-      if (!a || !a.xs || !o) continue;
-      out.push({d, m, a, x: a.xs.x, o});
+      const xr = xRule(a);
+      if (!xr || !o) continue;
+      out.push({d, m, a, x: a.xs.x, s: xr.s, o});
     }
   }
-  return out.sort((p, q) => q.x - p.x)}
+  return out.sort((p, q) => q.s - p.s)}
 function xWhy(xs, a){const t = [];
+  if (xs.htd || xs.atd) t.push(`Χ στη σεζόν: γηπεδ. ${xs.htd ? Math.round(xs.htd[0]*100) + '%' : '—'}, φιλοξ. ${xs.atd ? Math.round(xs.atd[0]*100) + '%' : '—'}`);
   t.push('Μοντέλο ' + Math.round(xs.px * 100) + '%');
   if (xs.hdr) t.push(`Χ γηπεδ. εντός ${xs.hdr[0]}/${xs.hdr[1]}`); else if (xs.hd) t.push(`Χ γηπεδ. εντός ${Math.round(xs.hd[0]*100)}%`);
   if (xs.adr) t.push(`Χ φιλοξ. εκτός ${xs.adr[0]}/${xs.adr[1]}`); else if (xs.ad) t.push(`Χ φιλοξ. εκτός ${Math.round(xs.ad[0]*100)}%`);
@@ -258,9 +269,9 @@ function xWhy(xs, a){const t = [];
   return t.join(' · ')}
 function xSysHtml(){
   const ds = days().filter(d => d >= ymd(0)), sel = S.xDays || ds, N = S.xN || 8, stake = +ls.get('xStake', 0.1) || 0.1;
-  const C = xCands().filter(c => c.x >= .27), groups = [];
+  const C = xCands(), groups = [];
   for (let i = 0; i < C.length; i += N){const g = C.slice(i, i + N); if (g.length >= 3) groups.push(g)}
-  let H = `<div class="note">Τα πιο δυνατά Χ των ημερών που διαλέγεις, από το πιο δυνατό, μοιρασμένα σε συστήματα. Η δύναμη βγαίνει από το μοντέλο, το Χ εντός/εκτός και της σεζόν των ομάδων από τις βαθμολογίες, το Χ του πρωταθλήματος, την προϊστορία μεταξύ τους και τις λίστες με τις ομάδες και τα πρωταθλήματα με τα πολλά Χ. Μόνο αγώνες με απόδοση Χ του ΟΠΑΠ και που δεν έχουν αρχίσει.</div>
+  let H = `<div class="note">Μόνο αγώνες όπου και οι δύο ομάδες φέρνουν πολλά Χ στη σεζόν (η καθεμία 25%+) και φέρνουν Χ και μεταξύ τους (τουλάχιστον 1 στα 4 τελευταία τους ματς), από το πιο δυνατό, μοιρασμένα σε συστήματα. Μόνο αγώνες με απόδοση Χ του ΟΠΑΠ και που δεν έχουν αρχίσει.</div>
    <div class="chips">${ds.map(d => `<button data-xday="${d}" aria-pressed="${sel.includes(d)}">${esc(dayLbl(d))}</button>`).join('')}</div>
    <div class="tools" style="align-items:center;gap:10px"><label style="font-size:14px">Χ ανά σύστημα <select id="xN">${[3,4,5,6,7,8,9,10,11,12].map(n => `<option ${n===N?'selected':''}>${n}</option>`).join('')}</select></label>
    <label style="font-size:14px">€ ανά στήλη <input id="xStake" type="number" min="0.1" step="0.1" value="${stake}" style="width:70px"></label></div>`;
