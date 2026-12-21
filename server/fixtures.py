@@ -171,7 +171,8 @@ def step(budget_s=150, browser_factory=None):
         b.close()
     db = {'updated': ath_now().strftime('%Y-%m-%dT%H:%M'), 'teams': {n: T[n] for n in T if n in set(want)}, 'errs': errs[-20:]}
     save(OUT, db)
-    return {'teams': len(want), 'done': done, 'found': sum(1 for v in db['teams'].values() if v.get('id')), 'errs': len(errs)}
+    return {'teams': len(want), 'done': done, 'found': sum(1 for v in db['teams'].values() if v.get('id')), 'errs': len(errs),
+            'check': {n: [v.get('en', ''), v.get('n', ''), len(v.get('fx') or []) if v.get('at') else None] for n, v in db['teams'].items()}}
 
 if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1] == 'probe':
