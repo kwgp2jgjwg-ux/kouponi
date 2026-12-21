@@ -91,6 +91,10 @@ def parse_stats(page):
             m = re.match(r'(-?\d+(?:\.\d+)?)', v); return float(m.group(1)) if m else None
         a, b = num(L[i - 1]), num(L[i + 1])
         if a is not None and b is not None: out[k] = [a, b]
+    # live αποδόσεις 1-Χ-2 της σελίδας (μετά την επικεφαλίδα «Odds»)
+    if 'Odds' in L:
+        od = [float(x) for x in L[L.index('Odds') + 1:L.index('Odds') + 12] if re.fullmatch(r'\d+\.\d{2}', x)][:3]
+        if len(od) == 3 and all(1.0 < x < 200 for x in od): out['odds'] = od
     return out
 
 def load_json(p, d=None):
@@ -186,7 +190,7 @@ def run_once(prev):
     os.replace(tmp, OUT)
     try:   # μικρό αρχείο ελέγχου: πόσο φρέσκα είναι τα σκορ και ποιοι αγώνες έχουν live στατιστικά
         json.dump({'updated': doc['updated'], 'live_now': sum(1 for r in days.get(today) or [] if r.get('st') in ('live', 'ht')),
-                   'lst': {k: {kk: v[kk] for kk in ('min', 'side', 'c', 'at') if kk in v} for k, v in lst.items()}, 'errs': {k: v for k, v in ERRS.items() if k in ('stats', 'cands', 'cands_n', 'cands_live')}},
+                   'lst': {k: {kk: v[kk] for kk in ('min', 'side', 'c', 'at', 'odds', 'pos', 'sh') if kk in v} for k, v in lst.items()}, 'errs': {k: v for k, v in ERRS.items() if k in ('stats', 'cands', 'cands_n', 'cands_live')}},
                   open(os.path.join(WWW, 'live_meta.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     except Exception: pass
     return doc
