@@ -5,6 +5,7 @@
 #   30% φόρμα: γκολ υπέρ/κατά στους 8 τελευταίους αγώνες πρωταθλήματος (όλες οι έδρες)
 #   15% οι 8 τελευταίοι εντός (γηπεδούχος) / εκτός (φιλοξενούμενος)
 # και μετά προϊστορία: έως 20% του λ από τα γκολ των μεταξύ τους αγώνων (με 4+ αναμετρήσεις, αναλογικά με το πλήθος).
+# Με λίγους αγώνες (π.χ. αρχή σεζόν) μετράει ό,τι υπάρχει, έστω και 1 αγώνας.
 # Κάθε δείκτης «συγκρατείται» προς τον μέσο όρο όταν οι αγώνες είναι λίγοι (σαν να υπήρχαν 6 μέσοι αγώνες ακόμη).
 import math
 
@@ -44,20 +45,20 @@ def sb_parts(m, st, rec, avg, minus=None):
                 hg, ag = minus; r0 = _res(hg, ag)
                 th['p'] -= 1; th['gf'] -= hg; th['ga'] -= ag; ta['p'] -= 1; ta['gf'] -= ag; ta['ga'] -= hg
                 rh[r0] -= 1; rh[3] -= hg; rh[4] -= ag; ra[2 - r0] -= 1; ra[3] -= ag; ra[4] -= hg
-            if th['p'] >= 3 and ta['p'] >= 3:
+            if th['p'] >= 1 and ta['p'] >= 1:
                 # συνολική δύναμη· η έδρα μπαίνει από τον μέσο όρο του πρωταθλήματος (aH, aA)
                 out.append((SB_W['tot'], {'h_att': sb_shr(th['gf'] / th['p'] / aT, th['p']), 'h_def': sb_shr(th['ga'] / th['p'] / aT, th['p']),
                                           'a_att': sb_shr(ta['gf'] / ta['p'] / aT, ta['p']), 'a_def': sb_shr(ta['ga'] / ta['p'] / aT, ta['p'])}))
             nh, na = sum(rh[:3]), sum(ra[:3])
-            if nh >= 2 and na >= 2:
+            if nh >= 1 and na >= 1:
                 out.append((SB_W['ven'], {'h_att': sb_shr(rh[3] / nh / aH, nh), 'h_def': sb_shr(rh[4] / nh / aA, nh),
                                           'a_att': sb_shr(ra[3] / na / aA, na), 'a_def': sb_shr(ra[4] / na / aH, na)}))
     hf, af = st.get('hfg'), st.get('afg'); nf_h, nf_a = len(st.get('hf') or ''), len(st.get('af') or '')
-    if hf and af and nf_h >= 4 and nf_a >= 4:
+    if hf and af and nf_h >= 1 and nf_a >= 1:
         out.append((SB_W['form'], {'h_att': sb_shr(hf[0] / nf_h / aT, nf_h), 'h_def': sb_shr(hf[1] / nf_h / aT, nf_h),
                                    'a_att': sb_shr(af[0] / nf_a / aT, nf_a), 'a_def': sb_shr(af[1] / nf_a / aT, nf_a)}))
     hl, al = st.get('hhl') or [], st.get('ahl') or []
-    if len(hl) >= 3 and len(al) >= 3:
+    if len(hl) >= 1 and len(al) >= 1:
         out.append((SB_W['vrec'], {'h_att': sb_shr(sum(x[0] for x in hl) / len(hl) / aH, len(hl)), 'h_def': sb_shr(sum(x[1] for x in hl) / len(hl) / aA, len(hl)),
                                    'a_att': sb_shr(sum(x[0] for x in al) / len(al) / aA, len(al)), 'a_def': sb_shr(sum(x[1] for x in al) / len(al) / aH, len(al))}))
     return out
@@ -91,7 +92,7 @@ def sb_predict(m, st, rec, mk=None, minus=None):
     if not st: return {'verdict': 'pending', 'why': 'χωρίς στοιχεία αγώνα'}
     avg = sb_league_avgs(rec) if rec and rec.get('home') else SB_DEF_AVG
     parts = sb_parts(m, st, rec, avg, minus)
-    if sum(w for w, _ in parts) < 0.45: return {'verdict': 'pending', 'why': 'λίγοι αγώνες αυτή τη σεζόν'}
+    if not parts: return {'verdict': 'pending', 'why': 'δεν υπάρχουν αγώνες των ομάδων'}
     W = sum(w for w, _ in parts)
     X = {k: sum(w * p[k] for w, p in parts) / W for k in ('h_att', 'h_def', 'a_att', 'a_def')}
     lh = avg[0] * X['h_att'] * X['a_def']; la = avg[1] * X['a_att'] * X['h_def']

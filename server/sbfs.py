@@ -62,7 +62,8 @@ def analyse(m, fd, now_ts, mk=None):
     H, A = lg(TH), lg(TA)
     basis = None
     if len(H) < 4 or len(A) < 4:
-        # κύπελλο, μπαράζ ή ομάδες από άλλη κατηγορία: κάθε ομάδα κρίνεται από το δικό της πρωτάθλημα
+        # κύπελλο, μπαράζ, ομάδες άλλης κατηγορίας ή αρχή σεζόν: κάθε ομάδα κρίνεται από το δικό της πρωτάθλημα·
+        # αν δεν έχει ούτε εκεί αγώνες, από όλους τους επίσημους αγώνες της. Μετράει ό,τι υπάρχει.
         def own(rows):
             from collections import Counter
             rr = [r for r in rows if r['ts'] < now_ts and r['ts'] > now_ts - 365 * DAY and 'friendly' not in (r['comp'] or '').lower()]
@@ -71,10 +72,12 @@ def analyse(m, fd, now_ts, mk=None):
             best = max(c, key=lambda k: (c[k], max(r['ts'] for r in rr if (r['cc'], r['comp']) == k)))
             return [r for r in rr if (r['cc'], r['comp']) == best], best
         (H2, kh), (A2, ka) = own(TH), own(TA)
-        if len(H2) < 4 or len(A2) < 4:
-            return {'verdict': 'pending', 'why': 'λίγοι αγώνες στο πρωτάθλημα των ομάδων', 'league': f'{cc}: {comp}'}
-        H, A = H2, A2
-        basis = [kh[1], ka[1]]
+        if (kh and kh[1] == comp) and (ka and ka[1] == comp) and len(H) >= 1 and len(A) >= 1:
+            pass  # ίδιο πρωτάθλημα, απλώς λίγοι αγώνες ακόμη: μετράνε όσοι υπάρχουν
+        elif H2 and A2:
+            H, A = H2, A2; basis = [kh[1], ka[1]]
+        elif not H or not A:
+            return {'verdict': 'pending', 'why': 'δεν υπάρχουν αγώνες των ομάδων', 'league': f'{cc}: {comp}'}
     sH, sA = season(H), season(A)
     # στοιχεία σε μορφή που περιμένει το μοντέλο SmartBet v2
     def tot(rows): return {'p': len(rows), 'gf': sum(r['gf'] for r in rows), 'ga': sum(r['ga'] for r in rows)}
@@ -83,7 +86,7 @@ def analyse(m, fd, now_ts, mk=None):
         return [w, d, len(rows) - w - d, sum(r['gf'] for r in rows), sum(r['ga'] for r in rows)]
     shH, saA = [r for r in sH if r['v'] == 'H'], [r for r in sA if r['v'] == 'A']
     rec = {'total': [{'name': m['h'], **tot(sH)}, {'name': m['a'], **tot(sA)}],
-           'home': {m['h']: rec3(shH)}, 'away': {m['a']: rec3(saA)}} if len(sH) >= 3 and len(sA) >= 3 else None
+           'home': {m['h']: rec3(shH)}, 'away': {m['a']: rec3(saA)}} if len(sH) >= 1 and len(sA) >= 1 else None
     f8h, f8a = H[:8], A[:8]
     hl = [r for r in H if r['v'] == 'H'][:8]; al = [r for r in A if r['v'] == 'A'][:8]
     hs = [x for x in h2h if x['ts'] < now_ts and x['ts'] > now_ts - 6 * 365 * DAY and 'Friendly' not in (x['comp'] or '')][:10]

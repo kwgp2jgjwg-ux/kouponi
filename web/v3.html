@@ -197,6 +197,7 @@ function noPick(r){const a = r.a, w = (a && a.why) || '';
   if (/Flashscore/.test(w) && /δεν υπάρχει/.test(w)) return 'δεν υπάρχει στο Flashscore';
   if (/μαζεύονται/.test(w)) return 'ανάλυση σε λίγα λεπτά';
   if (/λίγοι αγώνες/.test(w)) return 'λίγοι αγώνες για ανάλυση';
+  if (/δεν υπάρχουν αγώνες/.test(w)) return 'δεν υπάρχουν αγώνες των ομάδων';
   const l = live(r.d, r.m); if (l && l.st !== 'sched') return 'άρχισε χωρίς ανάλυση';
   return a ? 'λίγα στοιχεία για ανάλυση' : 'δεν υπάρχει στο Flashscore'}
 function rowHtml(r){const m = r.m, d = r.d;
