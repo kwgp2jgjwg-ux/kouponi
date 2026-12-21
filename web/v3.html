@@ -246,19 +246,21 @@ function xCands(){
     }
   }
   return out.sort((p, q) => q.x - p.x)}
-function xWhy(xs){const t = [];
+function xWhy(xs, a){const t = [];
   t.push('Μοντέλο ' + Math.round(xs.px * 100) + '%');
   if (xs.hdr) t.push(`Χ γηπεδ. εντός ${xs.hdr[0]}/${xs.hdr[1]}`); else if (xs.hd) t.push(`Χ γηπεδ. εντός ${Math.round(xs.hd[0]*100)}%`);
   if (xs.adr) t.push(`Χ φιλοξ. εκτός ${xs.adr[0]}/${xs.adr[1]}`); else if (xs.ad) t.push(`Χ φιλοξ. εκτός ${Math.round(xs.ad[0]*100)}%`);
-  if (xs.h2r) t.push(`Προϊστορία ${xs.h2r[0]} Χ σε ${xs.h2r[1]}`);
-  if (xs.ld != null) t.push('Πρωτάθλημα ' + Math.round(xs.ld * 100) + '% Χ');
-  for (const g of xs.ag || []) t.push('Λίστα Agones: ' + g);
+  if (xs.h2r){const L = (a && a.h2hl) || [], dr = L.filter(g => {const p = String(g.s).split('-'); return p.length === 2 && p[0] === p[1]});
+    t.push(`Μεταξύ τους ${xs.h2r[0]} Χ στα ${xs.h2r[1]} τελευταία` + (dr.length ? ' (' + dr.slice(0, 3).map(g => `${g.s} ${String(g.d).slice(-4)}`).join(', ') + ')' : '') + (L[0] ? `, τελευταίο ${L[0].h} – ${L[0].a} ${L[0].s}` : ''))}
+  const lgX = (xs.ag || []).includes('πρωτάθλημα με πολλά Χ');
+  if (xs.ld != null) t.push('Πρωτάθλημα ' + Math.round(xs.ld * 100) + '% Χ' + (lgX ? ' (από τα πρωταθλήματα με τα πιο πολλά Χ)' : ''));
+  for (const g of (xs.ag || []).filter(g => !(lgX && xs.ld != null && g === 'πρωτάθλημα με πολλά Χ'))) t.push(g === 'Χ' ? 'Στις ομάδες με τα πολλά Χ' : g === 'Χ εντός' ? 'Στις ομάδες με τα πολλά Χ εντός' : g === 'Χ εκτός' ? 'Στις ομάδες με τα πολλά Χ εκτός' : g.charAt(0).toUpperCase() + g.slice(1));
   return t.join(' · ')}
 function xSysHtml(){
   const ds = days().filter(d => d >= ymd(0)), sel = S.xDays || ds, N = S.xN || 8, stake = +ls.get('xStake', 0.1) || 0.1;
   const C = xCands().filter(c => c.x >= .27), groups = [];
   for (let i = 0; i < C.length; i += N){const g = C.slice(i, i + N); if (g.length >= 3) groups.push(g)}
-  let H = `<div class="note">Τα πιο δυνατά Χ των ημερών που διαλέγεις, από το πιο δυνατό, μοιρασμένα σε συστήματα. Η δύναμη βγαίνει από το μοντέλο, το Χ εντός/εκτός και της σεζόν των ομάδων από τις βαθμολογίες, το Χ του πρωταθλήματος, την προϊστορία και τις λίστες του Agones με τα πολλά Χ. Μόνο αγώνες με απόδοση Χ του ΟΠΑΠ και που δεν έχουν αρχίσει.</div>
+  let H = `<div class="note">Τα πιο δυνατά Χ των ημερών που διαλέγεις, από το πιο δυνατό, μοιρασμένα σε συστήματα. Η δύναμη βγαίνει από το μοντέλο, το Χ εντός/εκτός και της σεζόν των ομάδων από τις βαθμολογίες, το Χ του πρωταθλήματος, την προϊστορία μεταξύ τους και τις λίστες με τις ομάδες και τα πρωταθλήματα με τα πολλά Χ. Μόνο αγώνες με απόδοση Χ του ΟΠΑΠ και που δεν έχουν αρχίσει.</div>
    <div class="chips">${ds.map(d => `<button data-xday="${d}" aria-pressed="${sel.includes(d)}">${esc(dayLbl(d))}</button>`).join('')}</div>
    <div class="tools" style="align-items:center;gap:10px"><label style="font-size:14px">Χ ανά σύστημα <select id="xN">${[3,4,5,6,7,8,9,10,11,12].map(n => `<option ${n===N?'selected':''}>${n}</option>`).join('')}</select></label>
    <label style="font-size:14px">€ ανά στήλη <input id="xStake" type="number" min="0.1" step="0.1" value="${stake}" style="width:70px"></label></div>`;
@@ -266,7 +268,7 @@ function xSysHtml(){
   groups.forEach((g, gi) => {
     const n = g.length, P = g.map(c => c.x), O = g.map(c => c.o), dist = hitDist(P), exp = P.reduce((a, b) => a + b, 0), so = [...O].sort((a, b) => a - b);
     H += `<div class="sec" style="margin-top:12px"><h4>${gi === 0 ? 'Σύστημα με τα ' + n + ' πιο δυνατά Χ' : (gi + 1) + 'ο σύστημα · τα επόμενα ' + n + ' Χ'}</h4>
-     ${g.map((c, i) => `<div class="fr" data-open="${c.d}|${c.m.c}" style="display:block;cursor:pointer;padding:7px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px"><span><b>${i + 1}.</b> ${isX(c.m) ? '<small>εκτός</small>' : '<b>' + c.m.c + '</b>'} ${esc(dayLbl(c.d))} ${esc(c.m.t)} · ${esc(c.m.h)} – ${esc(c.m.a)}</span><span style="white-space:nowrap"><span class="pp ${pclass(c.x + .35)}" style="display:inline-block;border-radius:8px;padding:1px 6px;color:#fff;background:var(--acc);font-weight:800;font-size:12.5px">${Math.round(c.x * 100)}%</span> <b>${f2(c.o)}</b></span></div><small style="color:var(--mut)">${esc(xWhy(c.a.xs))}</small></div>`).join('')}
+     ${g.map((c, i) => `<div class="fr" data-open="${c.d}|${c.m.c}" style="display:block;cursor:pointer;padding:7px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px"><span><b>${i + 1}.</b> ${isX(c.m) ? '<small>εκτός</small>' : '<b>' + c.m.c + '</b>'} ${esc(dayLbl(c.d))} ${esc(c.m.t)} · ${esc(c.m.h)} – ${esc(c.m.a)}</span><span style="white-space:nowrap"><span class="pp ${pclass(c.x + .35)}" style="display:inline-block;border-radius:8px;padding:1px 6px;color:#fff;background:var(--acc);font-weight:800;font-size:12.5px">${Math.round(c.x * 100)}%</span> <b>${f2(c.o)}</b></span></div><small style="color:var(--mut)">${esc(xWhy(c.a.xs, c.a))}</small></div>`).join('')}
      <div class="why" style="margin-top:8px">Λογικά πιάνονται περίπου <b>${exp.toFixed(1)}</b> από τα ${n} Χ.</div>`;
     for (let k = 3; k <= n; k++){
       const cols = comb(n, k), cost = cols * stake, pk = dist.slice(k).reduce((a, b) => a + b, 0);
