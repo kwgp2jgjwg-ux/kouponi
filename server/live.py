@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""SmartBet – ζωντανά σκορ από το Flashscore (flashscore.mobi) κάθε 60''.
+Γράφει /var/www/smartbet/live.json: {"updated": ISO, "src": "flashscore.mobi", "days": {"YYYY-MM-DD": [αγώνες]}}
+Κάθε αγώνας: {"id","comp","t" (ώρα Ελλάδας),"h","a","st": sched|live|ht|fin|other,"min","hg","ag"}
+Η σελίδα δίνει ώρες σε ώρα Κεντρικής Ευρώπης (CET): +1 ώρα για Ελλάδα (χειμώνα και καλοκαίρι η διαφορά μένει 1 ώρα).
+"""
+import html, json, os, re, sys, time, urllib.request
+from datetime import datetime, timedelta, timezone
+
+OUT = os.environ.get('SB_OUT', '/var/www/smartbet/live.json')
+UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+ROW = re.compile(r'<span(?: class="(live)")?>([^<]*)</span>([^<]*)<a href="/match/([A-Za-z0-9]+)/" class="(sched|live|fin)">([^<]*)</a>')
+COMP = re.compile(r'<h4>([^<]*)')
+
+def athens_now():
+    # Ελλάδα: UTC+2 χειμώνα, UTC+3 καλοκαίρι (τελευταία Κυριακή Μαρτίου – τελευταία Κυριακή Οκτωβρίου, 01:00 UTC)
+    u = datetime.now(timezone.utc)
+    def last_sun(y, m):
+        d = datetime(y, m + 1, 1, 1, tzinfo=timezone.utc) - timedelta(days=1) if m < 12 else datetime(y, 12, 31, 1, tzinfo=timezone.utc)
+        return d - timedelta(days=(d.weekday() + 1) % 7)
+    dst = last_sun(u.year, 3) <= u < last_sun(u.year, 10)
+    return u + timedelta(hours=3 if dst else 2)
+
+def fetch(url):
+    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'en'})
+    with urllib.request.urlopen(req, timeout=25) as r:
+        return r.read().decode('utf-8', 'replace')
+
+def parse(page):
+    i = page.find('id="score-data"')
+    if i < 0: return None
+    body = page[i:]
+    out, comp, pos = [], '', 0
+    tokens = sorted([(m.start(), 'c', m) for m in COMP.finditer(body)] + [(m.start(), 'r', m) for m in ROW.finditer(body)], key=lambda x: x[0])
+    for _, kind, m in tokens:
+        if kind == 'c':
+            comp = html.unescape(m.group(1)).strip(); continue
+        live_cls, span, teams, mid, cls, score = m.groups()
+        teams = html.unescape(teams).strip()
+        if ' - ' not in teams: continue
+        h, a = teams.split(' - ', 1)
+        span = html.unescape(span).strip(); score = html.unescape(score).replace('\xa0', ' ').strip()
+        g = re.fullmatch(r'(\d+)\s*-\s*(\d+)', score)
+        hg, ag = (int(g.group(1)), int(g.group(2))) if g else (None, None)
+        t, mnt, st = None, None, cls
+        if re.fullmatch(r'\d\d:\d\d', span):
+            hh, mm = map(int, span.split(':')); t = f'{(hh + 1) % 24:02d}:{mm:02d}'
+        elif live_cls:
+            if re.match(r'\d+', span): mnt = span
+            elif span.upper().startswith(('HALF', 'HT')): st = 'ht'
+            else: mnt = span
+        if cls == 'live' and st != 'ht': st = 'live'
+        out = [x for x in out if x['id'] != mid]  # η σελίδα δείχνει μερικούς αγώνες και στην κορυφή («προτεινόμενοι»)
+        out.append({'id': mid, 'comp': comp, 't': t, 'h': h.strip(), 'a': a.strip(), 'st': st, 'min': mnt, 'hg': hg, 'ag': ag})
+    return out
+
+def run_once(prev):
+    now = athens_now()
+    days = dict(prev.get('days') or {})
+    today = now.date().isoformat()
+    jobs = [(today, 'https://www.flashscore.mobi/?d=0&s=1')]
+    if now.hour < 8:  # μετά τα μεσάνυχτα: και οι χθεσινοί (αγώνες που τελείωσαν αργά)
+        jobs.append(((now - timedelta(days=1)).date().isoformat(), 'https://www.flashscore.mobi/?d=-1&s=1'))
+    err = None
+    for d, url in jobs:
+        try:
+            rows = parse(fetch(url))
+            if rows and len(rows) >= 5: days[d] = rows
+            else: err = f'λίγες γραμμές από {url}'
+        except Exception as e:
+            err = f'{type(e).__name__}: {e}'[:200]
+    keep = (now - timedelta(days=2)).date().isoformat()
+    days = {k: v for k, v in days.items() if k >= keep}
+    doc = {'updated': now.strftime('%Y-%m-%dT%H:%M:%S'), 'tz': 'Europe/Athens', 'src': 'flashscore.mobi', 'err': err, 'days': days}
+    tmp = OUT + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f: json.dump(doc, f, ensure_ascii=False, separators=(',', ':'))
+    os.replace(tmp, OUT)
+    return doc
+
+if __name__ == '__main__':
+    if len(sys.argv) > 1 and sys.argv[1] == 'test':
+        rows = parse(open(sys.argv[2], encoding='utf-8').read())
+        print(len(rows)); print(json.dumps(rows[:5], ensure_ascii=False, indent=1)); sys.exit()
+    try: prev = json.load(open(OUT, encoding='utf-8'))
+    except Exception: prev = {}
+    while True:
+        try: prev = run_once(prev)
+        except Exception as e: print('σφάλμα', e, flush=True)
+        time.sleep(60)

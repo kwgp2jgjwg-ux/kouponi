@@ -6,7 +6,8 @@ DIR=/opt/smartbet
 export DEBIAN_FRONTEND=noninteractive
 HOST=136-144-254-191.sslip.io   # δωρεάν όνομα που δείχνει στην IP του σέρβερ· με αυτό παίρνει πιστοποιητικό https
 
-install -o sbapp -g sbapp -m 0644 "$DIR/deploy/index.html" /var/www/smartbet/index.html
+install -o sbapp -g sbapp -m 0644 "$DIR/web/index.html" /var/www/smartbet/index.html
+install -o sbapp -g sbapp -m 0644 "$DIR/web/manifest.json" /var/www/smartbet/manifest.json
 
 # Η παλιά απλή σελίδα (http, python) σταματά: τη θύρα 80/443 την παίρνει ο Caddy (https αυτόματα, Let's Encrypt)
 if systemctl list-unit-files smartbet-status.service >/dev/null 2>&1; then
@@ -23,10 +24,30 @@ $HOST {
 CADDY
 systemctl enable caddy
 systemctl reload caddy 2>/dev/null || systemctl restart caddy
-bash "$DIR/deploy/probe.sh" || true
+rm -rf /var/www/smartbet/probe
 echo "apply: φάση 0 OK (https://$HOST/status.json)"
 # πράκτορας κάθε 1 λεπτό (γρηγορότερες ενημερώσεις κώδικα)
 if grep -q 'OnUnitActiveSec=5min' /etc/systemd/system/smartbet-agent.timer 2>/dev/null; then
   sed -i 's/OnUnitActiveSec=5min/OnUnitActiveSec=1min/' /etc/systemd/system/smartbet-agent.timer
   systemctl daemon-reload; systemctl restart smartbet-agent.timer
 fi
+
+# Φάση 1: ζωντανά σκορ (Flashscore) κάθε 60''
+cat > /etc/systemd/system/smartbet-live.service <<'UNIT'
+[Unit]
+Description=SmartBet – ζωντανά σκορ Flashscore
+After=network-online.target
+Wants=network-online.target
+[Service]
+User=sbapp
+ExecStart=/usr/bin/python3 /opt/smartbet/server/live.py
+Restart=always
+RestartSec=20
+NoNewPrivileges=true
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable smartbet-live
+systemctl restart smartbet-live
+echo "apply: φάση 1 (ζωντανά σκορ) OK"
