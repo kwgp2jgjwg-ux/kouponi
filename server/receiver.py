@@ -172,7 +172,7 @@ def save_sub(b):
         for w in (b.get('watch') or [])[:200]:
             if re.fullmatch(r'\d{4}-\d\d-\d\d', str(w.get('d', ''))) and str(w.get('c', '')).isdigit():
                 watch.append({'d': w['d'], 'c': int(w['c']), 'k': str(w.get('k', ''))[:20], 'slip': str(w.get('slip', ''))[:40]})
-        pr = {k: bool((b.get('prefs') or {}).get(k, True)) for k in ('goals', 'slips', 'favs')}
+        pr = {k: bool((b.get('prefs') or {}).get(k, True)) for k in ('goals', 'slips', 'favs', 'comeback')}
         S[sid] = {'id': sid, 'sub': {'endpoint': ep, 'keys': {'p256dh': str(keys['p256dh'])[:200], 'auth': str(keys['auth'])[:100]}},
                   'prefs': pr, 'favs': [str(x)[:60] for x in (b.get('favs') or [])[:400]], 'watch': watch, 'at': int(time.time())}
     os.makedirs(os.path.dirname(SUBS), exist_ok=True)

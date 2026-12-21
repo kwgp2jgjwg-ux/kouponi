@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SmartBet – ειδοποιήσεις push (κάθε 60''). Διαβάζει τα ζωντανά σκορ (live.json: Flashscore, και Agones για αγώνες που δεν είναι στο Flashscore) και στέλνει σε κάθε
+"""SmartBet – ειδοποιήσεις push (μόλις αλλάξει το live.json). Διαβάζει τα ζωντανά σκορ (live.json: Flashscore, και Agones για αγώνες που δεν είναι στο Flashscore) και στέλνει σε κάθε
 κινητό ό,τι έχει επιλέξει: γκολ στους αγώνες των δελτίων του, δελτίο που κερδίζει live, τελικό δελτίου,
 γκολ/έναρξη/τελικό των ομάδων που ακολουθεί. Οι συνδρομές μένουν εκτός του φακέλου του site (/var/lib/smartbet)."""
 import json, os, re, time, unicodedata
@@ -113,12 +113,51 @@ def loop():
                 elif s == 'won': send(sub, '🏆 Δελτίο κερδισμένο', name, f'w{k}', dead)
                 elif s == 'lost' and o != 'lost': send(sub, '✖ Δελτίο χαμένο', name, f'w{k}', dead)
             sst[k] = s
+    # 🔥 Ανατροπή; μεγάλο φαβορί που δεν κερδίζει αλλά πιέζει ασφυκτικά (live στατιστικά)
+    cbs = st.get('cb', {}); CB = []
+    for mid, x in (live.get('lst') or {}).items():
+        if mid not in rows: continue
+        d, r = rows[mid]
+        if r.get('st') not in ('live', 'ht') or r.get('hg') is None: continue
+        f = 0 if x.get('side') == 'h' else 1; o = 1 - f
+        g = lambda k: (x.get(k) or [0, 0])
+        gf, ga = (r['hg'], r['ag']) if f == 0 else (r['ag'], r['hg'])
+        if gf > ga: continue
+        conds = [g('pos')[f] >= 58, g('sh')[f] >= 8 and g('sh')[f] >= 2 * g('sh')[o], g('sot')[f] - g('sot')[o] >= 3,
+                 g('xg')[f] - g('xg')[o] >= 0.6, g('co')[f] >= 5 and g('co')[f] >= 2 * g('co')[o], g('bc')[f] - g('bc')[o] >= 2,
+                 g('tb')[f] >= 10 and g('tb')[f] >= 2 * g('tb')[o]]
+        n = sum(1 for c in conds if c)
+        if not (n >= 3 or (n >= 2 and g('xg')[f] - g('xg')[o] >= 1.0)): continue
+        key = f"{mid}|{r['hg']}-{r['ag']}"
+        if key in cbs or sum(1 for k in cbs if k.startswith(mid + '|')) >= 2: continue
+        cbs[key] = time.time()
+        h, a = (team.get(mid) or (r.get('h'), r.get('a')))[:2]
+        fav = h if f == 0 else a
+        mn = str(r.get('min') or '').rstrip("'′") if r.get('st') == 'live' else 'ημίχρονο'
+        bits = []
+        if x.get('pos'): bits.append(f"κατοχή {int(g('pos')[f])}%")
+        if x.get('sh'): bits.append(f"τελικές {int(g('sh')[f])}-{int(g('sh')[o])}" + (f" (στο τέρμα {int(g('sot')[f])}-{int(g('sot')[o])})" if x.get('sot') else ''))
+        if x.get('xg'): bits.append(f"xG {g('xg')[f]:.2f}-{g('xg')[o]:.2f}")
+        if x.get('co'): bits.append(f"κόρνερ {int(g('co')[f])}-{int(g('co')[o])}")
+        body = f"{h} {r['hg']}-{r['ag']} {a} ({mn}{'′' if r.get('st') == 'live' else ''}) · η {fav} πιέζει: " + ', '.join(bits) + (f" · πριν το ματς νίκη {x['pre']:.2f}" if x.get('pre') else '') + ' · δες τη live απόδοση'
+        CB.append((mid, '🔥 Ανατροπή;', body))
+    if not first:
+        for sid, sub in subs.items():
+            if not (sub.get('prefs') or {}).get('comeback', True): continue
+            for mid, t, b in CB: send(sub, t, b, f'cb{mid}', dead)
+    cbs = {k: v for k, v in cbs.items() if time.time() - v < 86400}
     for sid in dead: subs.pop(sid, None)
     if dead: save(SUBS, subs)
-    save(STATE, {'m': cur, 'slip': {k: v for k, v in sst.items() if k.split('|')[0] in subs}, 'at': time.time()})
+    save(STATE, {'m': cur, 'slip': {k: v for k, v in sst.items() if k.split('|')[0] in subs}, 'cb': cbs, 'at': time.time()})
 
 if __name__ == '__main__':
+    # τρέχει μόλις αλλάξει το live.json (ανανεώνεται κάθε ~15''), ώστε τα γκολ να φεύγουν αμέσως
+    last = 0; tick = 0
     while True:
-        try: loop()
-        except Exception as e: print('notifier', e)
-        time.sleep(60)
+        try: mt = os.path.getmtime(f'{WWW}/live.json')
+        except Exception: mt = 0
+        if mt != last or time.time() - tick > 60:
+            last = mt; tick = time.time()
+            try: loop()
+            except Exception as e: print('notifier', e)
+        time.sleep(2)

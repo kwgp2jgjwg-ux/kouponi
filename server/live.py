@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SmartBet – ζωντανά σκορ από το Flashscore (flashscore.mobi) κάθε 60''.
+"""SmartBet – ζωντανά σκορ από το Flashscore (flashscore.mobi) κάθε 15''.
 Γράφει /var/www/smartbet/live.json: {"updated": ISO, "src": "flashscore.mobi", "days": {"YYYY-MM-DD": [αγώνες]}}
 Κάθε αγώνας: {"id","comp","t" (ώρα Ελλάδας),"h","a","st": sched|live|ht|fin|other,"min","hg","ag"}
 Η σελίδα δίνει ώρες σε ώρα Κεντρικής Ευρώπης (CET): +1 ώρα για Ελλάδα (χειμώνα και καλοκαίρι η διαφορά μένει 1 ώρα).
@@ -77,7 +77,53 @@ def parse_ag(page):
         out[hr.group(1)] = {'st': st, 'min': mn or None, 'hg': g[0] if g else None, 'ag': g[1] if g else None}
     return out
 
-TICK = 0
+# ---- live στατιστικά (flashscore.mobi/match/<id>/?t=stats) για τα «ανατροπή;» ----
+STAT_LABELS = {'Expected goals (xG)': 'xg', 'Ball possession': 'pos', 'Total shots': 'sh', 'Shots on target': 'sot',
+               'Big chances': 'bc', 'Corner kicks': 'co', 'Touches in opposition box': 'tb'}
+def parse_stats(page):
+    txt = html.unescape(re.sub(r'<[^>]+>', '\n', page))
+    L = [x.strip() for x in txt.split('\n') if x.strip()]
+    out = {}
+    for i in range(1, len(L) - 1):
+        k = STAT_LABELS.get(L[i])
+        if not k or k in out: continue
+        def num(v):
+            m = re.match(r'(-?\d+(?:\.\d+)?)', v); return float(m.group(1)) if m else None
+        a, b = num(L[i - 1]), num(L[i + 1])
+        if a is not None and b is not None: out[k] = [a, b]
+    return out
+
+def load_json(p, d=None):
+    try: return json.load(open(p, encoding='utf-8'))
+    except Exception: return d
+
+WWW = os.path.dirname(OUT)
+def mins(r):
+    m = re.match(r'(\d+)', str(r.get('min') or ''))
+    return int(m.group(1)) if m else (45 if r.get('st') == 'ht' else None)
+
+def comeback_cands(rows, today):
+    """Μεγάλο φαβορί (κουπόνι ΟΠΑΠ: απόδοση νίκης ≤ 1.70 ή μοντέλο ≥ 55%) που δεν κερδίζει, με χρόνο για ανατροπή."""
+    CP = ((load_json(f'{WWW}/data/cpl.json', {}) or {}).get('coupons') or {}).get(today) or {}
+    MAP = load_json(f'{WWW}/fsd/map.json', {}) or {}
+    SB = (load_json(f'{WWW}/data/sb_{today}.json', {}) or {}).get('m') or {}
+    byid = {r['id']: r for r in rows}
+    out = []
+    for m in CP.get('matches') or []:
+        mid = MAP.get(f"{today}|{m['c']}"); r = byid.get(mid)
+        if not r or r.get('st') not in ('live', 'ht') or r.get('hg') is None: continue
+        mn = mins(r)
+        if mn is None or mn < 15 or mn > 75: continue
+        o = m.get('o') or [None, None, None]; P = (SB.get(str(m['c'])) or {}).get('p') or {}
+        for side, k, oi in (('h', '1', 0), ('a', '2', 2)):
+            fo = o[oi] if len(o) > oi else None
+            if not ((fo and fo <= 1.70) or (P.get(k) or 0) >= 0.55): continue
+            gf, ga = (r['hg'], r['ag']) if side == 'h' else (r['ag'], r['hg'])
+            if gf > ga or ga - gf > 2 or (ga - gf == 2 and mn > 55): continue
+            out.append({'mid': mid, 'c': m['c'], 'side': side, 'pre': fo, 'p': P.get(k), 'min': mn})
+    return out
+
+TICK = 0; AGT = 0; STT = 0
 ERRS = {}
 
 def run_once(prev):
@@ -85,7 +131,7 @@ def run_once(prev):
     days = dict(prev.get('days') or {})
     today = now.date().isoformat()
     jobs = [(today, 'https://www.flashscore.mobi/')]
-    global TICK
+    global TICK, AGT, STT
     if time.time() - TICK > 900:  # αύριο: κάθε ~15 λεπτά (για να βρίσκει ο server τη σελίδα κάθε αγώνα από πριν)
         TICK = time.time()
         for k in (1, 2, 3):  # και οι επόμενες 3 μέρες (συστήματα Χ Παρασκευή–Δευτέρα)
@@ -101,7 +147,9 @@ def run_once(prev):
         except Exception as e:
             err = ERRS[url] = f'{type(e).__name__}: {e} {url} {time.strftime("%H:%M")}'[:240]
     ag = dict(prev.get('ag') or {})
-    for d in [today] + ([(now - timedelta(days=1)).date().isoformat()] if now.hour < 8 else []):
+    agdays = [today] + ([(now - timedelta(days=1)).date().isoformat()] if now.hour < 8 else []) if time.time() - AGT > 30 else []
+    if agdays: AGT = time.time()
+    for d in agdays:
         url = 'https://agones.gr/?date=' + d
         try:
             page = fetch(url); rows = parse_ag(page)
@@ -111,10 +159,24 @@ def run_once(prev):
                 ERRS[url] = f'λίγες γραμμές ({len(rows or {})}) μέγεθος {len(page)} τίτλος {(tt.group(1).strip() if tt else "-")[:60]} match_row {page.count("ii__match_row")} {time.strftime("%H:%M")}'
         except Exception as e:
             ERRS[url] = f'{type(e).__name__}: {e} {time.strftime("%H:%M")}'[:240]
+    # live στατιστικά για πιθανές ανατροπές (κάθε ~60'')
+    lst = dict(prev.get('lst') or {})
+    if time.time() - STT > 55:
+        STT = time.time()
+        try:
+            C = comeback_cands(days.get(today) or [], today)
+            for c in C[:12]:
+                try:
+                    stt = parse_stats(fetch(f"https://www.flashscore.mobi/match/{c['mid']}/?t=stats"))
+                    if stt: lst[c['mid']] = {**stt, 'min': c['min'], 'side': c['side'], 'pre': c['pre'], 'c': c['c'], 'at': now.strftime('%H:%M:%S')}
+                except Exception as e: ERRS['stats'] = f'{type(e).__name__}: {e}'[:200]
+            live_ids = {r['id'] for r in days.get(today) or [] if r.get('st') in ('live', 'ht')}
+            lst = {k: v for k, v in lst.items() if k in live_ids}
+        except Exception as e: ERRS['cands'] = f'{type(e).__name__}: {e}'[:200]
     keep = (now - timedelta(days=2)).date().isoformat()
     days = {k: v for k, v in days.items() if k >= keep}
     ag = {k: v for k, v in ag.items() if k >= keep}
-    doc = {'updated': now.strftime('%Y-%m-%dT%H:%M:%S'), 'tz': 'Europe/Athens', 'src': 'flashscore.mobi', 'err': err, 'jobs': [u for _, u in jobs], 'errs': ERRS, 'days': days, 'ag': ag}
+    doc = {'updated': now.strftime('%Y-%m-%dT%H:%M:%S'), 'tz': 'Europe/Athens', 'src': 'flashscore.mobi', 'err': err, 'jobs': [u for _, u in jobs], 'errs': ERRS, 'days': days, 'ag': ag, 'lst': lst}
     tmp = OUT + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f: json.dump(doc, f, ensure_ascii=False, separators=(',', ':'))
     os.replace(tmp, OUT)
@@ -129,4 +191,4 @@ if __name__ == '__main__':
     while True:
         try: prev = run_once(prev)
         except Exception as e: print('σφάλμα', e, flush=True)
-        time.sleep(60)
+        time.sleep(15)   # σήμερα κάθε 15'' (γκολ χωρίς καθυστέρηση)

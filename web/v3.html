@@ -120,7 +120,7 @@ const TIPK = {'Goal':'Γκολ-Γκολ','No Goal':'Όχι γκολ','Over':'Ove
 const tipk = k => TIPK[k] || String(k).replace('Goals','γκολ').replace(/X/g,'Χ');
 const ls = {get(k, d){try{const v = JSON.parse(localStorage.getItem('sb3-'+k)); return v ?? d}catch(e){return d}}, set(k, v){try{localStorage.setItem('sb3-'+k, JSON.stringify(v))}catch(e){}}};
 const D = {cp:{}, mk:{}, sb:{}, live:{}, map:{}, ag:null, st:null, ex:null, arch:{}, fx:null, of:null, fxAt:0};
-const S = {lad: ls.get('lad', null), push: ls.get('push', false), pushP: ls.get('pushP', {goals:true, slips:true, favs:true}), tab: ls.get('tab', 'games'), day: null, flt: 'all', q: '', onlyCp: ls.get('onlyCp', false), favs: ls.get('favs', []), slip: ls.get('slip', []), slips: ls.get('slips', []), stake: ls.get('stake', 2)};
+const S = {lad: ls.get('lad', null), push: ls.get('push', false), pushP: {comeback:true, ...ls.get('pushP', {goals:true, slips:true, favs:true})}, tab: ls.get('tab', 'games'), day: null, flt: 'all', q: '', onlyCp: ls.get('onlyCp', false), favs: ls.get('favs', []), slip: ls.get('slip', []), slips: ls.get('slips', []), stake: ls.get('stake', 2)};
 const PK = {'1':'Άσσος','Χ':'Ισοπαλία','2':'Διπλό','1Χ':'1Χ','Χ2':'Χ2','12':'12','Over 1.5':'Over 1.5','Over 2.5':'Over 2.5','Under 2.5':'Under 2.5','GG':'Γκολ-Γκολ','NG':'Όχι γκολ'};
 const MIN_ODD = 1.30;
 
@@ -328,6 +328,11 @@ function openMatch(d, c, keep){
      <div class="why">${why(m, a)}</div></div>`);
   } else H.push(`<div class="sec"><h4>Πρόταση SmartBet</h4><div class="why">${esc(whyTxt(a && a.why) || 'Δεν βρέθηκαν ακόμη στοιχεία για αυτόν τον αγώνα.')}</div></div>`);
   H.push(aiMatchBox(d, m, a, l, O));
+  // live στατιστικά (όταν το μεγάλο φαβορί δεν κερδίζει)
+  const LS = l && l.st !== 'fin' && ((D.live || {}).lst || {})[D.map[d + '|' + m.c]];
+  if (LS){const v = (k, f) => LS[k] ? `${f(LS[k][0])}-${f(LS[k][1])}` : null, i = x => Math.round(x), t = x => x.toFixed(2);
+    const b = [['Κατοχή', v('pos', x => i(x) + '%')], ['Τελικές', v('sh', i)], ['Στο τέρμα', v('sot', i)], ['xG', v('xg', t)], ['Κόρνερ', v('co', i)], ['Μεγάλες ευκαιρίες', v('bc', i)]].filter(x => x[1]);
+    if (b.length) H.push(`<div class="sec"><h4>Live στατιστικά (${esc(m.h)} – ${esc(m.a)})</h4>${b.map(([k, x]) => `<div class="fr"><span>${k}</span><b>${x}</b></div>`).join('')}<div class="lg">ενημέρωση ${esc(LS.at || '')}</div></div>`)}
   // 3. αποδόσεις ΟΠΑΠ (πατάς για δελτίο)
   const grp = [['Τελικό αποτέλεσμα',['1','Χ','2']],['Διπλή ευκαιρία',['1Χ','12','Χ2']],['Γκολ',['Over 1.5','Under 1.5','Over 2.5','Under 2.5','Over 3.5','Under 3.5','GG','NG']],['Σύνολο γκολ',['Γκολ 0-1','Γκολ 2-3','Γκολ 4-6','Γκολ 7+']],['Ημίχρονο/Τελικό',['Η/Τ 1/1','Η/Τ 1/Χ','Η/Τ 1/2','Η/Τ Χ/1','Η/Τ Χ/Χ','Η/Τ Χ/2','Η/Τ 2/1','Η/Τ 2/Χ','Η/Τ 2/2']]];
   const og = grp.map(([t,K]) => {const k2 = K.filter(k => O[k]); return k2.length ? `<div class="og">${t}</div><div class="odds">${k2.map(k => `<button class="${inS(k)?'in':''} ${k===r.k?'pick':''}" data-add="${k}">${esc(k.replace('Γκολ ','').replace('Η/Τ ',''))}<b>${f2(O[k])}</b></button>`).join('')}</div>` : ''}).join('');
@@ -548,7 +553,7 @@ function pushBox(){
   const ios = /iPhone|iPad/.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const P = S.pushP;
   return `<h2>Ειδοποιήσεις</h2><div class="sec" style="margin:0">${!PUSH.ok && ios && !standalone ? '<div class="why">Στο iPhone οι ειδοποιήσεις δουλεύουν όταν η εφαρμογή είναι στην αρχική οθόνη: Safari → κουμπί κοινοποίησης → «Προσθήκη στην αρχική οθόνη», και άνοιξέ την από εκεί.</div>' : !PUSH.ok ? '<div class="why">Αυτός ο browser δεν υποστηρίζει ειδοποιήσεις.</div>' :
-    S.push ? `${[['goals','⚽ Γκολ στους αγώνες των δελτίων μου'],['slips','🎉 Δελτίο που κερδίζει live / κέρδισε / χάθηκε'],['favs','⭐ Γκολ, έναρξη και τελικό των ομάδων μου']].map(([k,l]) => `<label class="kv" style="align-items:center"><span>${l}</span><input type="checkbox" data-pp="${k}" ${P[k]!==false?'checked':''} style="width:22px;height:22px;accent-color:var(--acc2)"></label>`).join('')}<button class="btn g" id="poff" style="margin-top:8px">Απενεργοποίηση</button>`
+    S.push ? `${[['goals','⚽ Γκολ στους αγώνες των δελτίων μου'],['slips','🎉 Δελτίο που κερδίζει live / κέρδισε / χάθηκε'],['favs','⭐ Γκολ, έναρξη και τελικό των ομάδων μου'],['comeback','🔥 Ανατροπή; Μεγάλο φαβορί που δεν κερδίζει αλλά πιέζει']].map(([k,l]) => `<label class="kv" style="align-items:center"><span>${l}</span><input type="checkbox" data-pp="${k}" ${P[k]!==false?'checked':''} style="width:22px;height:22px;accent-color:var(--acc2)"></label>`).join('')}<button class="btn g" id="poff" style="margin-top:8px">Απενεργοποίηση</button>`
     : `<div class="why" style="margin-top:0">Γκολ στα δελτία σου, δελτίο που κερδίζει live, και οι ομάδες που ακολουθείς — εσύ διαλέγεις τι θέλεις.</div><button class="btn" id="pon" style="margin-top:8px">Ενεργοποίηση ειδοποιήσεων</button>`}</div>`}
 
 /* ===== Δελτίο από φωτογραφία (κάμερα ή βιβλιοθήκη, οποιαδήποτε εταιρεία) ===== */
@@ -662,7 +667,10 @@ document.addEventListener('change', e => {if (e.target.id === 'scanf' && e.targe
   if (e.target.id === 'onlyCp'){S.onlyCp = e.target.checked; ls.set('onlyCp', S.onlyCp); render()}
   if (e.target.dataset.pp){S.pushP[e.target.dataset.pp] = e.target.checked; ls.set('pushP', S.pushP); pushSync()}});
 if (S.push) swReg().then(() => pushSync());
-load(true); setInterval(() => {if (!document.hidden) load()}, 60000); document.addEventListener('visibilitychange', () => {if (!document.hidden) load()});
+load(true); setInterval(() => {if (!document.hidden) load()}, 60000);
+// ζωντανά σκορ κάθε 15'' (μόνο το live.json)
+setInterval(async () => {if (document.hidden || !['games', 'slip', 'lad'].includes(S.tab)) return; const l = await getJ('live.json'); if (!l || l.updated === (D.live || {}).updated) return;
+  D.live = l; if ($('sheet').classList.contains('on') && S.open) openMatch(S.open.d, S.open.c, true); else if (!(document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))) render()}, 15000); document.addEventListener('visibilitychange', () => {if (!document.hidden) load()});
 </script>
 </body>
 </html>
