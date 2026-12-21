@@ -36,7 +36,10 @@ def isfavt(name, favs):
     if RESV.search(x): return False
     return any(min(len(f), len(x)) > 4 and (x.startswith(f + ' ') or f.startswith(x + ' ')) for f in favs)
 
-SENT = []   # οι τελευταίες αποστολές (χωρίς στοιχεία συσκευών), για έλεγχο στο notify_meta.json
+SENT = []; SUBSUM = []
+def meta_write():
+    json.dump({'at': time.strftime('%Y-%m-%dT%H:%M:%S'), 'subs': SUBSUM, 'sent': SENT}, open(f'{WWW}/notify_meta.json.tmp', 'w', encoding='utf-8'), ensure_ascii=False)
+    os.replace(f'{WWW}/notify_meta.json.tmp', f'{WWW}/notify_meta.json')   # οι τελευταίες αποστολές (χωρίς στοιχεία συσκευών), για έλεγχο στο notify_meta.json
 def send(sub, title, body, tag, dead):
     # Urgency: high → η Google/Apple τις παραδίδουν αμέσως και όταν το κινητό είναι αφημένο (Doze), όχι στο επόμενο «ξύπνημα»
     res = 'ok'
@@ -52,7 +55,7 @@ def send(sub, title, body, tag, dead):
     SENT.append({'at': time.strftime('%Y-%m-%dT%H:%M:%S'), 't': title, 'b': body[:60], 'r': res})
     del SENT[:-30]
     try:
-        json.dump({'sent': SENT}, open(f'{WWW}/notify_meta.json.tmp', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(f'{WWW}/notify_meta.json.tmp', f'{WWW}/notify_meta.json')
+        meta_write()
     except Exception: pass
 
 def loop():
@@ -60,6 +63,11 @@ def loop():
     MAP = load(f'{WWW}/fsd/map.json', {}) or {}
     CP = (load(f'{WWW}/data/cpl.json', {}) or {}).get('coupons') or {}
     subs = load(SUBS, {}) or {}
+    try:   # περίληψη συνδρομών για έλεγχο (χωρίς στοιχεία συσκευών): πόσες ομάδες, ποιοι αγώνες δελτίων, πότε συγχρόνισαν
+        now_ = int(time.time()); SUBSUM[:] = [{'id': k[:6], 'favs': len(v.get('favs') or []), 'watch': sorted({f"{w['d'][5:]}|{w['c']}" for w in v.get('watch') or []})[-40:],
+                                               'prefs': v.get('prefs'), 'sync_min': (now_ - int(v.get('at') or 0)) // 60} for k, v in subs.items()]
+        if not getattr(meta_write, 'last', 0) or now_ - meta_write.last > 60: meta_write.last = now_; meta_write()
+    except Exception as e: print('meta', e)
     st = load(STATE, {}) or {}
     first = not st
     rows = {}
