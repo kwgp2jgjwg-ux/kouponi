@@ -2,5 +2,6 @@
 package_update: false
 ssh_pwauth: false
 runcmd:
+  - echo 'SMARTBET: 0/4 κατέβασμα κώδικα από GitHub' > /dev/console
   - for i in 1 2 3 4 5 6; do git clone --depth 20 https://github.com/kwgp2jgjwg-ux/kouponi /opt/smartbet && break; sleep 20; done
-  - bash /opt/smartbet/deploy/bootstrap.sh > /var/log/smartbet-bootstrap.log 2>&1
+  - bash /opt/smartbet/deploy/bootstrap.sh > /var/log/smartbet-bootstrap.log 2>&1 || echo 'SMARTBET: ΣΦΑΛΜΑ στην εγκατάσταση' > /dev/console
