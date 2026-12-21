@@ -35,7 +35,8 @@ h2{font-size:15px;color:var(--mut);margin:18px 4px 8px;font-weight:700}
 .badge{display:inline-block;background:var(--hi);color:#122019;border-radius:6px;padding:1px 7px;font:700 12px system-ui;margin-top:4px}
 .fact{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}
 .fact .hd{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
-.fact .pt{flex:none;min-width:46px;text-align:center;background:#d9f0e2;color:var(--acc);border-radius:10px;padding:6px 8px;font:800 16px system-ui}
+.fact .pt .sub{display:block;font:600 11px system-ui;color:var(--acc)}
+.fact .pt{flex:none;min-width:52px;text-align:center;line-height:1.2;background:#d9f0e2;color:var(--acc);border-radius:10px;padding:6px 8px;font:800 16px system-ui}
 .fact p{margin:8px 0 0;font-size:14.5px}
 .note{font-size:12.5px;color:var(--mut);text-align:center;margin:18px 6px}
 .empty{color:var(--mut);padding:20px;text-align:center}
@@ -114,18 +115,20 @@ function viewFacts(){
   let L = (ST.facts[S.fday + '_' + S.ftype] || []).map(f => ({f, e: IX.byUrl[f[3]]}));
   const all = L.length;
   if (S.onlyOpap) L = L.filter(x => x.e);
-  const card = ({f, e}) => {
-    const [t, , lg, u, txt, , pt] = f; const m = e && e.m;
+  // ένα κουτί ανά αγώνα, με όλα του τα facts
+  const G = [];
+  for (const x of L) { const k = x.f[3] || x.f[4]; let g = G.find(y => y.k === k); if (!g) G.push(g = {k, f:x.f, e:x.e, items:[]}); g.items.push(x.f); }
+  const card = ({f, e, items}) => {
+    const [t, , lg, u] = f; const m = e && e.m;
     const nm = m ? `${esc(m.h)} – ${esc(m.a)}` : esc(decodeURIComponent((u.split('/').pop()||'').replace(/[_-]/g,' ')));
-    let odd = '';
-    if (m && m.o && m.o.length === 3 && ['1','X','Χ','2'].includes(pt)) odd = ` · ΟΠΑΠ ${m.o[pt==='1'?0:pt==='2'?2:1].toFixed(2)}`;
-    return `<div class="fact"><div class="hd"><div><div class="nm">${nm}</div>
-      <div class="sub">${t}${m?' · κωδ. '+m.c:''} · ${esc(lg)}${odd}</div></div><div class="pt">${esc(pt.replace('X','Χ'))}</div></div><p>${esc(txt)}</p></div>`;
+    const odd = pt => (m && m.o && m.o.length === 3 && ['1','X','2'].includes(pt)) ? `<span class="sub"> ΟΠΑΠ ${m.o[pt==='1'?0:pt==='2'?2:1].toFixed(2)}</span>` : '';
+    return `<div class="fact"><div class="nm">${nm}</div><div class="sub">${t}${m?' · κωδ. '+m.c:''} · ${esc(lg)}</div>` +
+      items.map(it => `<div class="hd" style="margin-top:10px"><p style="margin:0">${esc(it[4])}</p><div class="pt">${esc(it[6].replace('X','Χ'))}${odd(it[6])}</div></div>`).join('') + '</div>';
   };
   return `<div class="ctl">${seg('fday',days.map(d=>[d,dLabel(d)]),S.fday)}</div>
     <div class="ctl">${seg('ftype',[['1','1-Χ-2'],['2','Over/Under'],['3','Ημίχρονο'],['4','Διπλή Ευκ.']],S.ftype)}</div>
-    <label class="chk"><input type="checkbox" id="onlyOpap" ${S.onlyOpap?'checked':''}> Μόνο αγώνες του κουπονιού ΟΠΑΠ (${L.length} από ${all})</label>
-    ${L.length ? L.map(card).join('') : '<div class="empty">Κανένα fact για αγώνα του κουπονιού σε αυτό το σημείο.</div>'}`;
+    <label class="chk"><input type="checkbox" id="onlyOpap" ${S.onlyOpap?'checked':''}> Μόνο αγώνες του κουπονιού ΟΠΑΠ (${G.length} αγώνες)</label>
+    ${G.length ? G.map(card).join('') : '<div class="empty">Κανένα fact για αγώνα του κουπονιού σε αυτό το σημείο.</div>'}`;
 }
 function render(){
   document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === S.tab));
