@@ -28,8 +28,9 @@ async function run(){
   /* 1. Server */
   const st = await J('status.json');
   chk(st && st.apply === 'ok' && Object.values(st.services || {}).every(v => v === 'active'), 'Server: όλες οι υπηρεσίες ενεργές', JSON.stringify(st && st.services));
-  const live = await J('live.json');
-  chk(live && mins(live.updated) < 10, 'Ζωντανά σκορ ενημερωμένα (τελευταία ' + (live ? Math.round(mins(live.updated)) : '?') + ' λεπτά)', 'live.json παλιό');
+    const lm1 = await J('live_meta.json'); await new Promise(r => setTimeout(r, 32000)); const lm2 = await J('live_meta.json');
+  const age = lm2 ? Math.round(mins(lm2.updated) * 60) : 1e9, moved = lm1 && lm2 && lm1.updated !== lm2.updated;
+  chk(age <= 35 && moved, 'Ζωντανά σκορ: ενημέρωση κάθε 30 δευτερόλεπτα το πολύ (τελευταία πριν από ' + age + '΄΄)', 'Δεν ανανεώθηκαν μέσα σε 32 δευτερόλεπτα');
   const cpm = mins(D.upd);
   add(cpm < 180 ? 'ok' : 'warn', 'Κουπόνι ΟΠΑΠ από τον υπολογιστή: ' + (D.upd ? 'τελευταία ενημέρωση πριν από ' + Math.round(cpm/60) + ' ώρες' : 'άγνωστο'), cpm < 180 ? '' : 'Η επέκταση στον υπολογιστή δεν έστειλε πρόσφατα. Χρειάζεται ανοιχτός υπολογιστής με Chrome και ξαναφόρτωμα της v1.4.');
 

@@ -219,7 +219,7 @@ function rowsFor(d){
     case 'x': {const o = R.filter(up).map(r => ({...r, xr: xRule(r.a)})).filter(r => r.xr).map(r => ({...r, k:'Χ', p:xScore(r.a, r.P), o:oo(r)['Χ'], low:false}));
       return {R: o.sort((x,y) => y.xr.s - x.xr.s).slice(0, 25), note:'Μόνο αγώνες όπου και οι δύο ομάδες φέρνουν πολλά Χ στη σεζόν (η καθεμία 25%+ ισοπαλίες) και φέρνουν Χ και μεταξύ τους (τουλάχιστον 1 στα 4 τελευταία τους ματς). Πρώτα τα πιο δυνατά. Ακόμη και τα καλύτερα Χ πιάνουν περίπου 1 στις 3.'}}
     case 'fav': return {R: R.filter(r => fav(r.m.h) || fav(r.m.a)), note: (S.favs.length ? 'Οι αγώνες των ομάδων που ακολουθείς. Προσθέτεις ομάδα με το ☆ μέσα στον αγώνα.' : 'Δεν ακολουθείς ακόμη ομάδες. Άνοιξε έναν αγώνα και πάτα ☆ δίπλα στην ομάδα.') + (ls.get('favImp', false) ? '' : '<br><button class="btn" data-favimp="1" style="margin-top:8px">⭐ Φέρε τις ομάδες της παλιάς εφαρμογής</button>')};
-    case 'live': return {R: R.filter(r => {const l = live(d, r.m); return l && (l.st === 'live' || l.st === 'ht')}), note:'Αγώνες σε εξέλιξη (ενημέρωση κάθε λεπτό).'};
+    case 'live': return {R: R.filter(r => {const l = live(d, r.m); return l && (l.st === 'live' || l.st === 'ht')}), note:'Αγώνες σε εξέλιξη (ενημέρωση κάθε 30 δευτερόλεπτα το πολύ).'};
     default: return {R: R.sort((x,y) => x.m.t.localeCompare(y.m.t) || (isX(x.m) - isX(y.m)) || x.m.c - y.m.c), note:''};
   }
 }
@@ -870,7 +870,7 @@ if (S.push) swReg().then(() => pushSync());
 load(true); setInterval(() => {if (!document.hidden) load()}, 60000);
 // ζωντανά σκορ κάθε 15'' (μόνο το live.json)
 setInterval(async () => {if (document.hidden || !['games', 'slip', 'lad'].includes(S.tab)) return; const l = await getJ('live.json'); if (!l || l.updated === (D.live || {}).updated) return;
-  D.live = l; if ($('sheet').classList.contains('on') && S.open) openMatch(S.open.d, S.open.c, true); else if (!(document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))) render()}, 15000); document.addEventListener('visibilitychange', () => {if (!document.hidden) load()});
+  D.live = l; if ($('sheet').classList.contains('on') && S.open) openMatch(S.open.d, S.open.c, true); else if (!(document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))) render()}, 10000); document.addEventListener('visibilitychange', () => {if (!document.hidden) load()});
 
 (function(){const b = document.getElementById('thm'); if (!b) return;
   const set = () => {const dk = document.documentElement.classList.contains('dark'); b.textContent = dk ? '☀️' : '🌙'};

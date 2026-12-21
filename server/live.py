@@ -201,7 +201,8 @@ if __name__ == '__main__':
         print(len(rows)); print(json.dumps(rows[:5], ensure_ascii=False, indent=1)); sys.exit()
     try: prev = json.load(open(OUT, encoding='utf-8'))
     except Exception: prev = {}
-    while True:
+    while True:   # νέος κύκλος κάθε ~20'' από την αρχή του προηγούμενου (όχι 15'' μετά το τέλος του), ώστε τα σκορ να μην είναι ποτέ πάνω από 30'' πίσω
+        t0 = time.time()
         try: prev = run_once(prev)
         except Exception as e: print('σφάλμα', e, flush=True)
-        time.sleep(15)   # σήμερα κάθε 15'' (γκολ χωρίς καθυστέρηση)
+        time.sleep(max(3, 20 - (time.time() - t0)))
