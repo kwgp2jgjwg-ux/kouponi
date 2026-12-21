@@ -97,7 +97,9 @@ def scrape(pg, mid):
         for _ in range(25):
             if 'hh' in got: break
             pg.wait_for_timeout(1000)
-        pg.wait_for_timeout(1500)
+        try: pg.wait_for_selector('text=Will not play', timeout=8000)
+        except Exception: pass
+        pg.wait_for_timeout(800)
         info = pg.evaluate(JS_ABSENT)
         title = pg.title()
     finally:
