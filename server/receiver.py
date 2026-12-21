@@ -447,6 +447,74 @@ def ai_check(b):
     json.dump(CA, open(ck + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(ck + '.tmp', ck)
     return 200, {'ok': True, 'check': out}
 
+FAV_OUT = '/var/www/smartbet/data/aifav.json'
+FAV_PROMPT = """Είσαι αναλυτής ποδοσφαίρου και βοηθάς έναν παίκτη να διαλέξει τι θα παίξει από τους αγώνες των ομάδων που ακολουθεί.
+Σου δίνω τα στοιχεία κάθε αγώνα (φόρμα με σκορ, ρεκόρ σεζόν Ν-Ι-Η, εντός/εκτός, προϊστορία, βαθμολογία, απουσίες). Δεν σου δίνω αποδόσεις: κρίνε μόνο από το ποδόσφαιρο.
+Χώρισε τους αγώνες:
+- «play»: οι πιο καθαροί, το πολύ 5. Για τον καθένα ΕΝΑ σημείο από: 1, Χ, 2, 1Χ, Χ2, Over 1.5, Under 1.5, Over 2.5, Under 2.5, Over 3.5, Under 3.5, GG, NG. Όταν μια ομάδα είναι καθαρό φαβορί διάλεξε τη νίκη της, όχι διπλή ευκαιρία. Βάλε μόνο ό,τι πιστεύεις πραγματικά (pc 60+).
+- «trap»: αγώνες που φαίνονται εύκολοι (συνήθως φαβορί) αλλά έχουν κίνδυνο: απουσίες βασικών, κακή φόρμα, δύσκολη έδρα, κούραση, προϊστορία που δεν ταιριάζει. Πες σύντομα γιατί.
+- Οι υπόλοιποι δεν χρειάζεται να αναφερθούν.
+- «slip»: 2 ή 3 από τους «play» με τη μεγαλύτερη σιγουριά για ένα μικρό δελτίο, με μία πρόταση σχολίου.
+Τα κείμενα στα ελληνικά, σύντομα (1-2 προτάσεις), χωρίς πηγές, αποδόσεις ή αναφορά ότι είσαι AI. Χρησιμοποίησε τους κωδικούς των αγώνων.
+Δώσε την απάντηση ΠΑΝΤΑ καλώντας το εργαλείο «epiloges» (χωρίς άλλο κείμενο)."""
+FAV_TOOL = {'name': 'epiloges', 'description': 'Τι παίζεται από τους αγώνες.',
+            'input_schema': {'type': 'object', 'required': ['play', 'trap', 'slip'], 'properties': {
+                'play': {'type': 'array', 'items': {'type': 'object', 'required': ['c', 'k', 'pc', 'why'], 'properties': {
+                    'c': {'type': 'integer'}, 'k': {'type': 'string', 'enum': AI_KEYS}, 'pc': {'type': 'integer', 'minimum': 0, 'maximum': 100}, 'why': {'type': 'string'}}}},
+                'trap': {'type': 'array', 'items': {'type': 'object', 'required': ['c', 'why'], 'properties': {'c': {'type': 'integer'}, 'why': {'type': 'string'}}}},
+                'slip': {'type': 'object', 'required': ['cs', 'note'], 'properties': {'cs': {'type': 'array', 'items': {'type': 'integer'}}, 'note': {'type': 'string'}}}}}}
+
+def ai_fav(b):
+    """Το AI διαλέγει τι παίζεται από τους αγώνες των ομάδων που ακολουθεί ο χρήστης (μία ερώτηση για όλους)."""
+    d = str(b.get('d', ''))
+    if not re.fullmatch(r'\d{4}-\d\d-\d\d', d): return 400, {'err': 'άκυρη ημέρα'}
+    cs = sorted({str(x) for x in (b.get('cs') or []) if str(x).isdigit()}, key=int)[:14]
+    with AI_LOCK:
+        try: ALL = json.load(open(FAV_OUT, encoding='utf-8'))
+        except Exception: ALL = {}
+        old = ALL.get(d)
+        now = ath_now()
+        parts, keep = [], []
+        for c in cs:
+            try: D, txt = ai_dossier(d, c)
+            except Exception: D, txt = None, None
+            if not D: continue
+            if now.replace(tzinfo=None) >= datetime.strptime(f"{d} {D['t']}", '%Y-%m-%d %H:%M'): continue
+            keep.append((c, D)); parts.append(f"=== Κωδικός {c}: {D['h']} – {D['a']} ===\n{txt}")
+        fresh = old and set(old.get('cs') or []) >= {c for c, _ in keep} and (now.replace(tzinfo=None) - datetime.strptime(old['at'], '%Y-%m-%dT%H:%M')).total_seconds() < 3 * 3600
+        if old and (b.get('peek') or fresh or not keep): return 200, {'ok': True, 'fav': old}
+        if b.get('peek'): return 200, {'ok': True, 'fav': None}
+        if not keep: return 400, {'err': 'Δεν υπάρχουν αγώνες των ομάδων σου που δεν έχουν αρχίσει και έχουν ανάλυση.'}
+        if not ai_budget(): return 429, {'err': 'Έφτασε το όριο των 60 ερωτήσεων AI για σήμερα.'}
+        j, err = claude_call(FAV_PROMPT, '\n\n'.join(parts), FAV_TOOL, 2500)
+        if err: return 502, {'err': err}
+        M = {c: D for c, D in keep}
+        def row(x, need_k):
+            c = str(x.get('c', ''))
+            if c not in M: return None
+            e = {'c': int(c), 'h': M[c]['h'], 'a': M[c]['a'], 't': M[c]['t'], 'why': str(x.get('why') or '')[:300]}
+            if need_k:
+                if x.get('k') not in AI_KEYS: return None
+                try: e['pc'] = max(0, min(100, int(x.get('pc') or 0)))
+                except Exception: e['pc'] = 0
+                e['k'] = x['k']
+            return e
+        play = [e for e in (row(x, True) for x in (j.get('play') or [])[:6]) if e]
+        pc_ = {e['c'] for e in play}
+        trap = [e for e in (row(x, False) for x in (j.get('trap') or [])[:6]) if e and e['c'] not in pc_]
+        sl = j.get('slip') or {}
+        scs = [int(c) for c in (sl.get('cs') or []) if str(c).isdigit() and int(c) in pc_][:3]
+        out = {'at': now.strftime('%Y-%m-%dT%H:%M'), 'cs': [c for c, _ in keep], 'play': play, 'trap': trap,
+               'slip': {'cs': scs, 'note': str(sl.get('note') or '')[:300]}}
+        if old:   # κρατάμε τις επιλογές αγώνων που έχουν ήδη αρχίσει (για τον Απολογισμό)
+            done = [e for e in old.get('play') or [] if str(e['c']) not in M and e['c'] not in pc_]
+            out['play'] = done + out['play']
+        ALL[d] = out
+        lim = (now.date() - timedelta(days=60)).isoformat()
+        ALL = {k: v for k, v in ALL.items() if k >= lim}
+        json.dump(ALL, open(FAV_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(FAV_OUT + '.tmp', FAV_OUT)
+        return 200, {'ok': True, 'fav': out}
+
 def save_favs(b):
     dev = str(b.get('dev', ''))
     if not re.fullmatch(r'[a-z0-9]{8,32}', dev): raise ValueError('άκυρη συσκευή')
@@ -485,6 +553,9 @@ class H(BaseHTTPRequestHandler):
                 return self._send(code, msg)
             if self.path.startswith('/in/aicheck'):  # το AI κρίνει ένα δελτίο της Σκάλας
                 code, msg = ai_check(body)
+                return self._send(code, msg)
+            if self.path.startswith('/in/aifav'):  # το AI διαλέγει από τους αγώνες των ομάδων μου
+                code, msg = ai_fav(body)
                 return self._send(code, msg)
             if self.path.startswith('/in/ai'):  # «Γνώμη AI» για έναν αγώνα (με κουμπί)
                 code, msg = ai_pick(body)

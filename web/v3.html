@@ -129,9 +129,9 @@ const MIN_ODD = 1.30;
 
 async function getJ(u){try{const r = await fetch(u, {cache:'no-cache'}); return r.ok ? await r.json() : null}catch(e){return null}}
 async function load(first){
-  const [cpl, live, map, ag, ex, arch, ai, air] = await Promise.all([getJ('data/cpl.json'), getJ('live.json'), getJ('fsd/map.json'), getJ('data/agstats.json'), getJ('data/agextra.json'), getJ('data/arch.json'), getJ('data/ai.json'), getJ('data/ai_res.json')]);
+  const [cpl, live, map, ag, ex, arch, ai, air, aifav] = await Promise.all([getJ('data/cpl.json'), getJ('live.json'), getJ('fsd/map.json'), getJ('data/agstats.json'), getJ('data/agextra.json'), getJ('data/arch.json'), getJ('data/ai.json'), getJ('data/ai_res.json'), getJ('data/aifav.json')]);
   if (cpl){ D.cp = cpl.coupons || {}; D.mk = cpl.markets || {}; D.upd = cpl.updated }
-  if (live) D.live = live; if (map) D.map = map; if (ag){ D.ag = ag; D.agIx = null }; if (ex) D.ex = ex; if (arch) D.arch = arch; if (ai) D.ai = {...ai, ...Object.fromEntries(Object.entries(D.ai || {}).map(([d, v]) => [d, {...(ai[d] || {}), ...v}]))}; if (air) D.air = air;
+  if (live) D.live = live; if (map) D.map = map; if (ag){ D.ag = ag; D.agIx = null }; if (ex) D.ex = ex; if (arch) D.arch = arch; if (ai) D.ai = {...ai, ...Object.fromEntries(Object.entries(D.ai || {}).map(([d, v]) => [d, {...(ai[d] || {}), ...v}]))}; if (air) D.air = air; if (aifav) D.aifav = {...aifav, ...(D.aifavMine || {})};
   await Promise.all(Object.keys(D.cp).filter(d => d >= ymd(-1)).map(async d => { const j = await getJ('data/sb_'+d+'.json'); if (j) D.sb[d] = j.m || {} }));
   if (Date.now() - D.fxAt > 30*60000){D.fxAt = Date.now(); Promise.all([getJ('data/fx.json'), D.of ? D.of : getJ('old_favs.json')]).then(([f, o]) => {if (f) D.fx = f; if (o) D.of = o; if (S.flt === 'fav' && S.tab === 'games') renderGames()})}
   if (first && S.favs.length && ls.get('favPost', '') !== ymd(0)) postFavs();
@@ -229,7 +229,7 @@ function renderGames(){
    ${note ? `<div class="note">${note}</div>` : ''}
    ${S.flt === 'x' ? `<div class="chips"><button data-xv="day" aria-pressed="${S.xView!=='sys'}">Της ημέρας</button><button data-xv="sys" aria-pressed="${S.xView==='sys'}">🎯 Συστήματα Χ (4 ημέρες)</button></div>` : ''}
    ${S.flt === 'fav' && S.favs.length ? `<div class="chips"><button data-favv="day" aria-pressed="${S.favView!=='all'}">Αγώνες ημέρας</button><button data-favv="all" aria-pressed="${S.favView==='all'}">Όλες οι ομάδες (${favMain().length})</button></div>` : ''}
-   ${S.flt === 'x' && S.xView === 'sys' ? xSysHtml() : S.flt === 'fav' && S.favView === 'all' ? favAllHtml() : R.length ? `<div class="list">${R.map(rowHtml).join('')}</div>` : '<div class="empty">Κανένας αγώνας εδώ.</div>'}`;
+   ${S.flt === 'x' && S.xView === 'sys' ? xSysHtml() : S.flt === 'fav' && S.favView === 'all' ? favAllHtml() : (S.flt === 'fav' && S.favs.length ? favAiBox(S.day) : '') + (R.length ? `<div class="list">${R.map(rowHtml).join('')}</div>` : '<div class="empty">Κανένας αγώνας εδώ.</div>')}`;
 }
 
 /* ===== Συστήματα Χ: τα πιο δυνατά Χ των επόμενων ημερών, σε συστήματα από το πιο δυνατό ===== */
@@ -601,10 +601,39 @@ async function aiAsk(id){const [d, c] = id.split('|'); S.aiBusy = id; S.aiErr = 
     if (r.ok && j.ai){D.ai = D.ai || {}; (D.ai[d] = D.ai[d] || {})[c] = j.ai} else S.aiErr = {id, t: (j.err || 'Δεν απάντησε. Δοκίμασε ξανά.') + (j.detail ? ' [' + j.detail + ']' : '')}}
   catch(e){S.aiErr = {id, t: 'Δεν υπάρχει σύνδεση. Δοκίμασε ξανά.'}}
   S.aiBusy = null; if (S.open && S.open.d + '|' + S.open.c === id && $('sheet').classList.contains('on')) openMatch(d, c, true)}
-function renderResAI(){
-  const ds = Object.keys(D.ai || {}).sort().reverse(), H = []; let W = 0, N = 0, P = 0;
+/* ===== AI: τι παίζουμε από τις ομάδες μου ===== */
+function favAiBox(d){
+  const ms = (D.cp[d]?.matches || []).filter(m => fav(m.h) || fav(m.a)); if (!ms.length) return '';
+  const up = ms.filter(m => !started(d, m) && pick(d, m).a), F = (D.aifav || {})[d], busy = S.favAiBusy === d;
+  const mOf = c => ms.find(m => String(m.c) === String(c)) || (D.cp[d]?.matches || []).find(m => String(m.c) === String(c));
+  const err = S.favAiErr && S.favAiErr.d === d ? `<div class="why" style="margin-top:0">⚠️ ${esc(S.favAiErr.t)}</div>` : '';
+  const btn = t => busy ? '<div class="why" style="margin-top:6px">⏳ Το AI κοιτάζει όλους τους αγώνες των ομάδων σου… (20–40 δευτερόλεπτα)</div>' : `<button class="btn" data-favai="${d}" style="margin-top:8px">${t}</button>`;
+  let H = `<div class="sec" style="margin:0 0 10px"><h4>🤖 Τι παίζουμε από τις ομάδες μου</h4>${err}`;
+  if (!F){
+    if (!up.length) return '';
+    return H + `<div class="why" style="margin-top:0">Το AI κοιτάζει μαζί τους ${up.length} αγώνες των ομάδων σου (${esc(dayLbl(d))}) και σου λέει ποιους να παίξεις, ποιοι είναι παγίδες, και σου φτιάχνει ένα μικρό δελτίο. Κρίνει μόνο από το ποδόσφαιρο, χωρίς αποδόσεις.</div>${btn('🤖 Ρώτα το AI')}</div>`}
+  const row = e => {const m = mOf(e.c), o = m ? odds(d, m)[e.k] : null, sc = m ? aiScore(d, m) : ((D.air || {})[d] || {})[e.c], ok = sc ? settle(e.k, sc[0], sc[1]) : null;
+    return `<div class="fr" ${m ? `data-open="${d}|${e.c}"` : ''} style="display:block;cursor:pointer;padding:7px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px"><span>${+e.c >= 100000 ? '<small>εκτός</small>' : '<b>' + e.c + '</b>'} ${esc(e.t)} · ${esc(e.h)} – ${esc(e.a)}</span><span style="white-space:nowrap"><b>${esc(PK[e.k] || e.k)}</b> <span class="pp ${pclass(e.pc / 100)}" style="display:inline-block;border-radius:8px;padding:1px 6px;color:#fff;background:var(--acc);font-weight:800;font-size:12.5px">${e.pc}%</span> ${o ? f2(o) : '—'}</span></div><small style="color:var(--mut)">${esc(e.why)}${o && o < 1.30 ? ' · <b>κάτω από 1.30, δεν προτείνεται</b>' : ''}${ok === null ? '' : ok ? ' · <b class="won">✔ βγήκε</b>' : ' · <b class="lost">✖ δεν βγήκε</b>'}</small></div>`};
+  H += `<h4 style="margin-top:4px">✅ Παίξ' το</h4>` + (F.play.length ? F.play.map(row).join('') : '<div class="why" style="margin-top:0">Κανένας αγώνας δεν είναι αρκετά καθαρός.</div>');
+  if (F.trap.length) H += `<h4 style="margin-top:12px">⚠️ Παγίδες</h4>` + F.trap.map(e => `<div class="fr" ${mOf(e.c) ? `data-open="${d}|${e.c}"` : ''} style="display:block;cursor:pointer;padding:7px 0;border-bottom:1px solid var(--line)"><span>${+e.c >= 100000 ? '<small>εκτός</small>' : '<b>' + e.c + '</b>'} ${esc(e.t)} · ${esc(e.h)} – ${esc(e.a)}</span><br><small style="color:var(--mut)">${esc(e.why)}</small></div>`).join('');
+  const legs = favAiLegs(d);
+  if (legs.length) H += `<h4 style="margin-top:12px">🎫 Έτοιμο δελτίο</h4><div class="why" style="margin-top:0">${legs.map(l => `${esc(l.h)} – ${esc(l.a)}: <b>${esc(PK[l.k] || l.k)}</b> ${f2(l.o)}`).join('<br>')}<br>Συνολική απόδοση <b>${f2(legs.reduce((x, l) => x * l.o, 1))}</b>${F.slip.note ? '<br>' + esc(F.slip.note) : ''}</div><button class="btn" data-favslip="${d}" style="margin-top:8px">Βάλ' το στα Δελτία</button>`;
+  const miss = up.filter(m => !(F.cs || []).map(String).includes(String(m.c)));
+  H += `<div class="lg" style="margin-top:10px">Γνώμη AI στις ${esc(F.at.slice(11))}${miss.length ? ` · ${miss.length} νέοι αγώνες δεν έχουν κριθεί` : ''}</div>` + (miss.length ? btn('🤖 Ξανά, μαζί με τους νέους') : '');
+  return H + '</div>'}
+function favAiLegs(d){const F = (D.aifav || {})[d]; if (!F) return [];
+  return (F.slip.cs || []).map(c => {const e = F.play.find(x => x.c === c), m = (D.cp[d]?.matches || []).find(x => String(x.c) === String(c)); if (!e || !m || started(d, m)) return null; const o = odds(d, m)[e.k]; return o && o >= 1.30 ? {c: m.c, k: e.k, o, h: m.h, a: m.a} : null}).filter(Boolean)}
+async function favAiAsk(d){S.favAiBusy = d; S.favAiErr = null; renderGames();
+  const cs = (D.cp[d]?.matches || []).filter(m => (fav(m.h) || fav(m.a)) && !started(d, m) && pick(d, m).a).map(m => m.c);
+  try{const r = await fetch('in/aifav', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({d, cs})}); const j = await r.json();
+    if (r.ok && j.fav){D.aifav = D.aifav || {}; D.aifav[d] = j.fav; D.aifavMine = {...(D.aifavMine || {}), [d]: j.fav}} else S.favAiErr = {d, t: j.err || 'Δεν απάντησε. Δοκίμασε ξανά.'}}
+  catch(e){S.favAiErr = {d, t: 'Δεν υπάρχει σύνδεση. Δοκίμασε ξανά.'}}
+  S.favAiBusy = null; if (S.tab === 'games') renderGames()}
+function favAiMap(){const o = {}; for (const [d, F] of Object.entries(D.aifav || {})) for (const e of F.play || []) (o[d] = o[d] || {})[e.c] = e; return o}
+function renderResAI(SRC){
+  SRC = SRC || D.ai || {}; const ds = Object.keys(SRC).sort().reverse(), H = []; let W = 0, N = 0, P = 0;
   for (const d of ds){
-    const R = Object.entries(D.ai[d]).map(([c, e]) => {const m = (D.cp[d]?.matches || []).find(x => String(x.c) === c); const sc = ((D.air || {})[d] || {})[c] || (m ? aiScore(d, m) : null);
+    const R = Object.entries(SRC[d]).map(([c, e]) => {const m = (D.cp[d]?.matches || []).find(x => String(x.c) === c); const sc = ((D.air || {})[d] || {})[c] || (m ? aiScore(d, m) : null);
       return {c, e, m, sc, ok: sc && e.k ? settle(e.k, sc[0], sc[1]) : null}});
     const pl = R.filter(x => x.e.k), fin = pl.filter(x => x.ok !== null), w = fin.filter(x => x.ok).length; W += w; N += fin.length; P += R.length - pl.length;
     H.push(`<h2>${esc(dayLbl(d))}: ${w}/${fin.length} σωστές${fin.length ? ' (' + Math.round(100*w/fin.length) + '%)' : ''}${pl.length - fin.length ? ' · ' + (pl.length - fin.length) + ' σε αναμονή' : ''}</h2><div class="list">${R.sort((x,y) => x.e.t.localeCompare(y.e.t)).map(x => `<div class="row" ${x.m ? `data-open="${d}|${x.c}"` : ''}><div class="cd">${+x.c >= 100000 ? '<div class="x">εκτός</div>' : `<b>${x.c}</b>`}<small>${esc(x.e.t)}</small></div><div><div class="tm">${esc(x.e.h)} – ${esc(x.e.a)}</div><div class="lg">${x.e.k ? esc(PK[x.e.k] || x.e.k) + ' ' + x.e.pc + '%' : 'Δεν παίζεται'}</div></div><div class="pk">${!x.e.k ? (x.sc ? `<span>${x.sc[0]}-${x.sc[1]}</span>` : '') : x.ok === null ? '<span>αναμονή</span>' : `<b class="${x.ok?'won':'lost'}">${x.sc[0]}-${x.sc[1]} ${x.ok?'✔':'✖'}</b>`}</div></div>`).join('')}</div>`);
@@ -620,8 +649,9 @@ function renderRes(){
     if (!R.length) continue;
     H.push(`<h2>${esc(dayLbl(d))}: ${w}/${fin.length} σωστές${fin.length ? ' (' + Math.round(100*w/fin.length) + '%)' : ''}${R.length - fin.length ? ' · ' + (R.length - fin.length) + ' σε αναμονή' : ''}</h2><div class="list">${R.sort((x,y) => x.e.t.localeCompare(y.e.t)).map(x => `<div class="row" ${D.cp[d] ? `data-open="${d}|${x.c}"` : ''}><div class="cd">${x.c >= 100000 ? '<div class="x">εκτός</div>' : `<b>${x.c}</b>`}<small>${esc(x.e.t)}</small></div><div><div class="tm">${esc(x.e.h)} – ${esc(x.e.a)}</div><div class="lg">${esc(PK[x.e.k]||x.e.k)} ${Math.round((x.e.p||0)*100)}% · ${x.e.o ? f2(x.e.o) : '—'}</div></div><div class="pk">${x.ok === null ? '<span>αναμονή</span>' : `<b class="${x.ok?'won':'lost'}">${x.e.s[0]}-${x.e.s[1]} ${x.ok?'✔':'✖'}</b>`}</div></div>`).join('')}</div>`);
   }
-  const tabs = `<div class="chips" style="margin-bottom:8px"><button data-resv="sb" aria-pressed="${S.resV !== 'ai'}">SmartBet</button><button data-resv="ai" aria-pressed="${S.resV === 'ai'}">🤖 AI</button></div>`;
+  const tabs = `<div class="chips" style="margin-bottom:8px"><button data-resv="sb" aria-pressed="${S.resV !== 'ai' && S.resV !== 'aifav'}">SmartBet</button><button data-resv="ai" aria-pressed="${S.resV === 'ai'}">🤖 AI</button><button data-resv="aifav" aria-pressed="${S.resV === 'aifav'}">⭐ AI ομάδες</button></div>`;
   if (S.resV === 'ai') return $('main').innerHTML = tabs + renderResAI();
+  if (S.resV === 'aifav') return $('main').innerHTML = tabs + `<div class="note">Οι «Παίξ' το» του AI από τις ομάδες σου.</div>` + renderResAI(favAiMap());
   $('main').innerHTML = tabs + `<div class="tools"><label class="tog"><input type="checkbox" id="onlyCp" ${S.onlyCp?'checked':''}>Μόνο κουπόνι</label></div>` + (N ? `<div class="sec" style="margin:0 0 8px"><div class="big"><div class="c ${pclass(W/N)}">${Math.round(100*W/N)}%</div><div><b>${W} από ${N} σωστές</b><span>όλες οι προτάσεις που παίχτηκαν (χωρίς τις κάτω από 1.30)</span></div></div></div>` : '') + (H.join('') || '<div class="empty">Δεν υπάρχουν ακόμη αποτελέσματα. Το αρχείο γεμίζει μόνο του από εδώ και πέρα.</div>');
 }
 
@@ -733,6 +763,10 @@ document.addEventListener('click', e => {
   if (b.dataset.flt){S.flt = b.dataset.flt; return renderGames()}
   if (b.id === 'aiSave') return aiSave();
   if (b.dataset.aiask) return aiAsk(b.dataset.aiask);
+  if (b.dataset.favai) return favAiAsk(b.dataset.favai);
+  if (b.dataset.favslip){const d = b.dataset.favslip, L = favAiLegs(d); if (!L.length) return toast('Δεν υπάρχουν επιλογές για δελτίο');
+    S.slip = S.slip.filter(x => !L.some(l => l.c === x.c && x.d === d)); for (const l of L){const m = (D.cp[d]?.matches || []).find(x => x.c === l.c); S.slip.push({d, c: l.c, k: l.k, o: l.o, h: m.h, a: m.a, t: m.t, x: isX(m) ? 1 : 0})}
+    ls.set('slip', S.slip); badge(); return toast(`Μπήκαν ${L.length} επιλογές στο δελτίο`)}
   if (/^lad(Go|Play|Stop|X|Auto|Fav|All|AI)$/.test(b.id)) return ladAct(b.id);
   if (b.dataset.resv){S.resV = b.dataset.resv; return renderRes()}
   if (b.id === 'scango'){const f = $('scanf'); f.value = ''; return f.click()}

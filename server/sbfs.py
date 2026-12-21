@@ -368,6 +368,7 @@ def archive(d, c, R, M, now):
     keep = (now + timedelta(hours=2) - timedelta(days=60)).date().isoformat()
     try:   # τελικά σκορ για τη «Γνώμη AI» (ο Απολογισμός του AI)
         AI = (load(f'{WWW}/data/ai.json', {}) or {}).get(d) or {}
+        AI = {**AI, **{str(e['c']): 1 for e in ((load(f'{WWW}/data/aifav.json', {}) or {}).get(d) or {}).get('play') or []}}
         if AI:
             AR = load(f'{WWW}/data/ai_res.json', {}) or {}; ad = AR.setdefault(d, {})
             for m in c.get('matches') or []:
