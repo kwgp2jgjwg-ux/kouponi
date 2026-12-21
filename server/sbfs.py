@@ -12,6 +12,8 @@ import sbcore as C
 WWW = '/var/www/smartbet'
 DAY = 86400
 
+TIER_UP, TIER_DOWN = 1.25, 0.70  # μεγάλη / μικρή κατηγορία σε μπαράζ
+
 def load(p, d=None):
     try: return json.load(open(p, encoding='utf-8'))
     except Exception: return d
@@ -120,11 +122,33 @@ def analyse(m, fd, now_ts, mk=None):
                 'doubt': {s: [p['n'] for p in (ab.get('doubt') or {}).get(s, [])] for s in ('home', 'away')},
                 'season': [len(sH), len(sA)], 'mid': fd.get('mid'), 'at': fd.get('at')})
     if basis: res['basis'] = basis
-    if basis and basis[0] != basis[1]:
-        # ομάδες από διαφορετική κατηγορία: η φόρμα δεν συγκρίνεται (νίκες στη 2η κατηγορία ≠ νίκες στην 1η) → καμία πρόταση
-        res.update(pick=None, pp=None, verdict='avoid', tops=None, fav=None,
-                   nopick='Οι ομάδες παίζουν σε διαφορετική κατηγορία, οπότε η φόρμα τους δεν συγκρίνεται σωστά. Δεν δίνεται πρόταση.')
-        return res
+    # πρώτος αγώνας ζευγαριού (μπαράζ/κύπελλο με δύο αγώνες): μεταξύ τους αγώνας τις τελευταίες 21 μέρες
+    l1 = [x for x in hs if now_ts - x['ts'] < 21 * DAY]
+    if l1:
+        x = l1[0]; res['leg1'] = {'d': time.strftime('%d/%m', time.gmtime(x['ts'])), 'h': m['h'] if x['hid'] == hid else m['a'],
+                                   'a': m['a'] if x['hid'] == hid else m['h'], 's': f"{x['hg']}-{x['ag']}"}
+    if basis and basis[0] != basis[1] and 'lh' in res:
+        # ομάδες διαφορετικής κατηγορίας: η ομάδα της μεγάλης κατηγορίας είναι αυτή που το πρωτάθλημά της δίνει το όνομα στο μπαράζ
+        top = 'h' if basis[0] == comp else 'a' if basis[1] == comp else None
+        if not top:
+            res.update(pick=None, pp=None, odd=None, verdict='avoid', tops=None, fav=None,
+                       nopick='Οι ομάδες παίζουν σε διαφορετική κατηγορία, οπότε η φόρμα τους δεν συγκρίνεται σωστά. Δεν δίνεται πρόταση.')
+            return res
+        # διόρθωση κατηγορίας: τα γκολ της μικρής κατηγορίας μετράνε λιγότερο απέναντι σε ομάδα της μεγάλης
+        lh, la = res['lh'], res['la']
+        if top == 'h': lh, la = lh * TIER_UP, la * TIER_DOWN
+        else: lh, la = lh * TIER_DOWN, la * TIER_UP
+        P = C.sb_probs(lh, la); M = C.sb_matrix(lh, la); n = len(M)
+        P['Over 1.5'] = sum(M[i][j] for i in range(n) for j in range(n) if i + j >= 2)
+        cands = sorted([(0, -P[k], k) for k in ('1', '2') if P[k] >= C.SB_NEED['win']] +
+                       [(1, -P[k], k) for k in ('Over 2.5', 'GG') if P[k] >= C.SB_NEED['goals']] +
+                       [(2, -P[k], k) for k in ('1Χ', 'Χ2') if P[k] >= C.SB_NEED['dc']])
+        k = cands[0][2] if cands else None
+        res.update(lh=round(lh, 2), la=round(la, 2), top='%d-%d' % P['top'], fav=None,
+                   p={x: round(P[x], 3) for x in ('1', 'Χ', '2', 'Over 2.5', 'GG', 'Over 1.5')},
+                   tier=m['h'] if top == 'h' else m['a'], odd=None, pick=k, pp=round(P[k], 3) if k else None,
+                   verdict='avoid' if not k else 'play',
+                   tops=[f'{i}-{j}' for _, i, j in sorted(((M[i][j], i, j) for i in range(n) for j in range(n) if C.sb_grade(k, i, j)), reverse=True)[:3]] if k else None)
     # αποδόσεις: ΜΟΝΟ για να κρυφτεί ό,τι είναι κάτω από 1.30 (ο άσσος/διπλός από το κουπόνι)
     if res.get('pick'):
         res['odd'] = C.sb_odd_of(m, mk, res['pick'])  # 1/Χ/2 από το κουπόνι, 1Χ/Χ2/Over/GG από τις αγορές του Agones

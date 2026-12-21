@@ -264,7 +264,9 @@ function openMatch(d, c, keep){
   const pn = $('pn'), y = keep ? pn.scrollTop : 0; pn.innerHTML = H.join(''); pn.scrollTop = y; $('sheet').classList.add('on'); document.body.style.overflow = 'hidden';
 }
 function why(m, a){const o = [];
+  if (a.leg1) o.push(`<b>Επαναληπτικός:</b> 1ος αγώνας ${esc(a.leg1.d)} ${esc(a.leg1.h)} <b>${esc(a.leg1.s)}</b> ${esc(a.leg1.a)}.`);
   if (a.basis) o.push(`<b>Κύπελλο / μπαράζ:</b> η φόρμα κάθε ομάδας μετριέται στο δικό της πρωτάθλημα (${esc(a.basis[0])} · ${esc(a.basis[1])}).`);
+  if (a.tier) o.push(`Η ${esc(a.tier)} παίζει σε μεγαλύτερη κατηγορία, οπότε τα γκολ και οι νίκες της άλλης ομάδας στη μικρότερη κατηγορία μετράνε λιγότερο.`);
   if (a.fav) o.push(`<b>Δυνατό φαβορί:</b> η φόρμα και η έδρα στηρίζουν τη νίκη, γι' αυτό η πρόταση είναι νίκη και όχι διπλή ευκαιρία.`);
   if (a.lh != null) o.push(`Αναμενόμενα γκολ: ${esc(m.h)} <b>${a.lh}</b> – <b>${a.la}</b> ${esc(m.a)} (σύνολο ${(a.lh+a.la).toFixed(1)}).`);
   if (a.tops && a.tops.length) o.push(`Πιθανότερα σκορ: ${a.tops.map(esc).join(', ')}.`);
