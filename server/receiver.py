@@ -346,7 +346,7 @@ def ai_pick(b):
             try: msg = json.loads(e.read().decode()).get('error', {}).get('message', '')
             except Exception: msg = ''
             if 'credit' in msg.lower(): return 502, {'err': 'Τελείωσαν οι μονάδες στον λογαριασμό της Anthropic.'}
-            return 502, {'err': f'Η Anthropic απάντησε με σφάλμα ({e.code}). Δοκίμασε ξανά.'}
+            return 502, {'err': f'Η Anthropic απάντησε με σφάλμα ({e.code}). Δοκίμασε ξανά.', 'detail': msg[:300]}
         except Exception: return 502, {'err': 'Δεν απάντησε η Anthropic. Δοκίμασε ξανά σε λίγο.'}
         j = next((x.get('input') for x in r.get('content') or [] if x.get('type') == 'tool_use'), None)
         if not isinstance(j, dict):

@@ -430,7 +430,7 @@ function aiMatchBox(d, m, a, l, O){
 function aiScore(d, m){const r = ((D.air || {})[d] || {})[m.c]; if (r) return r; const l = live(d, m); return l && l.st === 'fin' ? [l.hg, l.ag] : null}
 async function aiAsk(id){const [d, c] = id.split('|'); S.aiBusy = id; S.aiErr = null; if (S.open) openMatch(S.open.d, S.open.c, true);
   try{const r = await fetch('in/ai', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({d, c})}); const j = await r.json();
-    if (r.ok && j.ai){D.ai = D.ai || {}; (D.ai[d] = D.ai[d] || {})[c] = j.ai} else S.aiErr = {id, t: j.err || 'Δεν απάντησε. Δοκίμασε ξανά.'}}
+    if (r.ok && j.ai){D.ai = D.ai || {}; (D.ai[d] = D.ai[d] || {})[c] = j.ai} else S.aiErr = {id, t: (j.err || 'Δεν απάντησε. Δοκίμασε ξανά.') + (j.detail ? ' [' + j.detail + ']' : '')}}
   catch(e){S.aiErr = {id, t: 'Δεν υπάρχει σύνδεση. Δοκίμασε ξανά.'}}
   S.aiBusy = null; if (S.open && S.open.d + '|' + S.open.c === id && $('sheet').classList.contains('on')) openMatch(d, c, true)}
 function renderResAI(){
