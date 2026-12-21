@@ -98,6 +98,58 @@ def save_opap(days):
     json.dump(doc, open(OPAP + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(OPAP + '.tmp', OPAP)
     return res
 
+EXTRA = '/var/www/smartbet/data/agextra.json'
+
+def save_extra(x):
+    """Agones: τζίροι ανά κωδικό (1/Χ/2/Over/Under), προτάσεις των top tipsters, βαθμολογίες (συνολική/εντός/εκτός)."""
+    try: prev = json.load(open(EXTRA, encoding='utf-8'))
+    except Exception: prev = {}
+    D_ok = lambda d: bool(re.fullmatch(r'\d{4}-\d\d-\d\d', d))
+    tz = dict(prev.get('tz') or {}); tips = dict(prev.get('tips') or {}); st = dict(prev.get('st') or {})
+    for D, o in (x.get('tz') or {}).items():
+        if not D_ok(D): continue
+        tz[D] = {str(int(c)): [[int(a), float(b)] for a, b in v[:5]] for c, v in list(o.items())[:400] if str(c).isdigit() and len(v) == 5}
+    for D, o in (x.get('tips') or {}).items():
+        if not D_ok(D): continue
+        tips[D] = {str(int(c)): [[str(u)[:40], float(sc), str(pk)[:20], float(od)] for u, sc, pk, od in v[:30]] for c, v in list(o.items())[:400] if str(c).isdigit()}
+    for L, o in list((x.get('st') or {}).items())[:200]:
+        rows = {}
+        for k in ('total', 'home', 'away'):
+            rows[k] = [[int(r[0]), str(r[1])[:60]] + [int(v) for v in r[2:9]] for r in (o.get(k) or [])[:40] if len(r) == 9]
+        if len(rows['total']) >= 4: st[str(L)[:80]] = rows
+    now = ath_now(); keep = (now.date() - timedelta(days=1)).isoformat()
+    doc = {'updated': now.strftime('%Y-%m-%dT%H:%M:%S+02:00'), 'tz': {k: v for k, v in tz.items() if k >= keep}, 'tips': {k: v for k, v in tips.items() if k >= keep}, 'st': st}
+    json.dump(doc, open(EXTRA + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(EXTRA + '.tmp', EXTRA)
+    return {'tz': {k: len(v) for k, v in doc['tz'].items()}, 'tips': {k: len(v) for k, v in doc['tips'].items()}, 'st': len(st)}
+
+SUBS = '/var/lib/smartbet/subs.json'
+PUSH_HOSTS = ('fcm.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com', '.notify.windows.com', 'push.services.mozilla.com')
+
+def save_sub(b):
+    """Συνδρομή ειδοποιήσεων ενός κινητού: ποια σημεία των δελτίων του και ποιες ομάδες παρακολουθεί, και τι θέλει να ειδοποιείται."""
+    from urllib.parse import urlparse
+    sub = b.get('sub') or {}; ep = str(sub.get('endpoint', ''))
+    u = urlparse(ep)
+    if u.scheme != 'https' or not any(u.hostname == h or (h.startswith('.') and (u.hostname or '').endswith(h)) for h in PUSH_HOSTS): raise ValueError('άκυρη συνδρομή')
+    keys = sub.get('keys') or {}
+    if not keys.get('p256dh') or not keys.get('auth'): raise ValueError('άκυρη συνδρομή')
+    sid = hashlib.sha256(ep.encode()).hexdigest()[:16]
+    try: S = json.load(open(SUBS, encoding='utf-8'))
+    except Exception: S = {}
+    if b.get('off'):
+        S.pop(sid, None)
+    else:
+        watch = []
+        for w in (b.get('watch') or [])[:200]:
+            if re.fullmatch(r'\d{4}-\d\d-\d\d', str(w.get('d', ''))) and str(w.get('c', '')).isdigit():
+                watch.append({'d': w['d'], 'c': int(w['c']), 'k': str(w.get('k', ''))[:20], 'slip': str(w.get('slip', ''))[:40]})
+        pr = {k: bool((b.get('prefs') or {}).get(k, True)) for k in ('goals', 'slips', 'favs')}
+        S[sid] = {'id': sid, 'sub': {'endpoint': ep, 'keys': {'p256dh': str(keys['p256dh'])[:200], 'auth': str(keys['auth'])[:100]}},
+                  'prefs': pr, 'favs': [str(x)[:60] for x in (b.get('favs') or [])[:100]], 'watch': watch, 'at': int(time.time())}
+    os.makedirs(os.path.dirname(SUBS), exist_ok=True)
+    json.dump(S, open(SUBS + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(SUBS + '.tmp', SUBS)
+    return {'id': sid, 'watch': len((S.get(sid) or {}).get('watch') or [])}
+
 def rebuild():
     try:
         import cplmerge; cplmerge.build()
@@ -115,9 +167,14 @@ class H(BaseHTTPRequestHandler):
             n = int(self.headers.get('Content-Length') or 0)
             if n <= 0 or n > 3_000_000: return self._send(413, {'err': 'μέγεθος'})
             body = json.loads(self.rfile.read(n).decode('utf-8'))
+            if self.path.startswith('/in/sub'):
+                if n > 200_000: return self._send(413, {'err': 'μέγεθος'})
+                return self._send(200, {'ok': save_sub(body)})
             if hashlib.sha256(str(body.get('token', '')).encode()).hexdigest() != SHA: return self._send(403, {'err': 'κλειδί'})
             if body.get('stats'):
                 return self._send(200, {'ok': save_stats(body['stats'])})
+            if body.get('extra'):
+                return self._send(200, {'ok': save_extra(body['extra'])})
             if body.get('opap'):
                 r = save_opap(body['opap']); rebuild()
                 return self._send(200, {'ok': r})

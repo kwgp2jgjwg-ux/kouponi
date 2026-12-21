@@ -85,9 +85,22 @@ def analyse(m, fd, now_ts, mk=None):
         ok = [(M[i][j], i, j) for i in range(n) for j in range(n) if C.sb_grade(res['pick'], i, j)]
         ok.sort(reverse=True)
         res['tops'] = [f'{i}-{j}' for _, i, j in ok[:3]]
+    # Δυνατό φαβορί: όταν η φόρμα και η έδρα το στηρίζουν, πρόταση νίκη (όχι 1Χ/Χ2 «για σιγουριά»)
+    if 'lh' in res:
+        wins = lambda rows: sum(r['gf'] > r['ga'] for r in rows)
+        for side, k, dc, form8, ven in (('h', '1', '1Χ', f8h, hl), ('a', '2', 'Χ2', f8a, al)):
+            Pk = res['p'].get(k, 0)
+            if (res.get('pick') in (dc, None) or res.get('verdict') == 'avoid') and Pk >= 0.50 and len(form8) >= 6 and wins(form8) >= 6 and len(ven) >= 5 and wins(ven) >= len(ven) - 2:
+                res.update(pick=k, pp=round(Pk, 3), verdict='play', fav=1)
+                M = C.sb_matrix(res['lh'], res['la']); n = len(M)
+                ok = sorted(((M[i][j], i, j) for i in range(n) for j in range(n) if C.sb_grade(k, i, j)), reverse=True)
+                res['tops'] = [f'{i}-{j}' for _, i, j in ok[:3]]
+                break
     ab = fd.get('absent') or {}
     res.update({'league': f'{cc}: {comp}', 'hf': st['hf'], 'af': st['af'],
                 'hhf': form_str(hl), 'aaf': form_str(al), 'h2h': [f"{a}-{b}" for a, b in h2hs],
+                'h2hl': [{'d': time.strftime('%d/%m/%Y', time.gmtime(x['ts'])), 'h': m['h'] if x['hid'] == hid else m['a'], 'a': m['a'] if x['hid'] == hid else m['h'],
+                          's': f"{x['hg']}-{x['ag']}", 'c': x['comp'] or ''} for x in hs],
                 'h2hr': [sum(a > b for a, b in h2hs), sum(a == b for a, b in h2hs), sum(a < b for a, b in h2hs)],
                 'out': {s: [p['n'] for p in (ab.get('out') or {}).get(s, [])] for s in ('home', 'away')},
                 'doubt': {s: [p['n'] for p in (ab.get('doubt') or {}).get(s, [])] for s in ('home', 'away')},
@@ -109,6 +122,27 @@ def markets_merged():
     import cplmerge
     return cplmerge.coupons()[1]
 
+ARCH = f'{WWW}/data/arch.json'
+
+def archive(d, c, R, M, now):
+    """Απολογισμός: κρατά την πρόταση κάθε αγώνα όπως ήταν στην έναρξη και το τελικό σκορ (60 μέρες)."""
+    A = load(ARCH, {}) or {}
+    day = A.setdefault(d, {})
+    live = {r['id']: r for r in ((load(f'{WWW}/live.json', {}) or {}).get('days') or {}).get(d, [])}
+    for m in c.get('matches') or []:
+        k = str(m['c']); a = R.get(k) or {}; e = day.get(k) or {}
+        ko = datetime.fromisoformat(f"{d}T{m['t']}:00+02:00")
+        if now < ko and a.get('pick'):   # πριν την έναρξη ενημερώνεται, μετά μένει όπως ήταν
+            e.update(h=m['h'], a=m['a'], t=m['t'], l=m.get('l', ''), x=1 if m.get('xo') else 0, k=a['pick'], p=a.get('pp'), o=a.get('odd'), v=a.get('verdict'))
+        elif now < ko and e: e.clear()
+        r = live.get(M.get(f"{d}|{m['c']}"))
+        if e and r and r.get('st') == 'fin' and r.get('hg') is not None: e['s'] = [r['hg'], r['ag']]
+        if e: day[k] = e
+        elif k in day and now < ko: del day[k]
+    keep = (now + timedelta(hours=2) - timedelta(days=60)).date().isoformat()
+    A = {k: v for k, v in A.items() if k >= keep and v}
+    json.dump(A, open(ARCH + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(ARCH + '.tmp', ARCH)
+
 def run(now=None):
     B = (load(f'{WWW}/data/bundle.json', {}) or {}).get('docs') or {}
     M = load(f'{WWW}/fsd/map.json', {}) or {}
@@ -117,6 +151,10 @@ def run(now=None):
     out = {}
     CP = coupons_merged(B)
     MKS = markets_merged()
+    yd = (ath.date() - timedelta(days=1)).isoformat()
+    if CP.get(yd):  # χθεσινοί αγώνες που τελείωσαν μετά τα μεσάνυχτα
+        try: archive(yd, CP[yd], (load(f'{WWW}/data/sb_{yd}.json', {}) or {}).get('m') or {}, M, now)
+        except Exception as e: print('arch', e)
     for i in (0, 1):
         d = (ath.date() + timedelta(days=i)).isoformat()
         c = CP.get(d)
@@ -128,6 +166,7 @@ def run(now=None):
             fd = load(f'{WWW}/fsd/{mid}.json') if mid else None
             ko = datetime.fromisoformat(f"{d}T{m['t']}:00+02:00").timestamp()
             R[str(m['c'])] = analyse(m, fd, ko, MK.get(str(m['c']))) if fd else {'verdict': 'pending', 'why': 'δεν βρέθηκε στο Flashscore' if not mid else 'αναμονή στοιχείων'}
+        archive(d, c, R, M, now)
         doc = {'date': d, 'updated': ath.strftime('%Y-%m-%dT%H:%M'), 'm': R}
         p = f'{WWW}/data/sb_{d}.json'
         json.dump(doc, open(p + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(p + '.tmp', p)

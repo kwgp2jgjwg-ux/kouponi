@@ -6,7 +6,6 @@ DIR=/opt/smartbet
 export DEBIAN_FRONTEND=noninteractive
 HOST=136-144-254-191.sslip.io   # δωρεάν όνομα που δείχνει στην IP του σέρβερ· με αυτό παίρνει πιστοποιητικό https
 
-install -o sbapp -g sbapp -m 0644 "$DIR/web/app.html" /var/www/smartbet/index.html
 install -o sbapp -g sbapp -m 0644 "$DIR/web/index.html" /var/www/smartbet/live.html
 install -d -o sbapp -g sbapp /var/www/smartbet/data
 [ -f "$DIR/data/bundle.json" ] && install -o sbapp -g sbapp -m 0644 "$DIR/data/bundle.json" /var/www/smartbet/data/bundle.json
@@ -15,6 +14,12 @@ install -o sbapp -g sbapp -m 0644 "$DIR/web/proto.html" /var/www/smartbet/proto.
 install -o sbapp -g sbapp -m 0644 "$DIR/web/stats_proto.html" /var/www/smartbet/stats_proto.html
 install -o sbapp -g sbapp -m 0644 "$DIR/web/stats_proto.html" /var/www/smartbet/stats.html
 install -o sbapp -g sbapp -m 0644 "$DIR/web/v3.html" /var/www/smartbet/v3.html
+install -o sbapp -g sbapp -m 0644 "$DIR/web/v3.html" /var/www/smartbet/index.html
+install -o sbapp -g sbapp -m 0644 "$DIR/web/app.html" /var/www/smartbet/old.html
+install -o sbapp -g sbapp -m 0644 "$DIR/web/sw.js" /var/www/smartbet/sw.js
+install -o sbapp -g sbapp -m 0644 "$DIR/web/icon.svg" /var/www/smartbet/icon.svg
+install -o sbapp -g sbapp -m 0644 "$DIR/web/icon180.png" /var/www/smartbet/icon180.png
+install -o sbapp -g sbapp -m 0644 "$DIR/web/icon512.png" /var/www/smartbet/icon512.png
 
 # Η παλιά απλή σελίδα (http, python) σταματά: τη θύρα 80/443 την παίρνει ο Caddy (https αυτόματα, Let's Encrypt)
 if systemctl list-unit-files smartbet-status.service >/dev/null 2>&1; then
@@ -113,3 +118,39 @@ UNIT
 systemctl daemon-reload; systemctl enable smartbet-recv; systemctl restart smartbet-recv
 systemctl reload caddy || systemctl restart caddy
 echo "apply: δέκτης Agones OK"
+
+# Ειδοποιήσεις push: κλειδιά VAPID (το ιδιωτικό μένει εκτός site) + υπηρεσία που στέλνει
+install -d -o sbapp -g sbapp -m 0700 /var/lib/smartbet
+/opt/sbvenv/bin/python -c "import pywebpush" 2>/dev/null || /opt/sbvenv/bin/pip install -q pywebpush
+if [ ! -f /var/lib/smartbet/vapid_private.pem ]; then
+  /opt/sbvenv/bin/python - <<'PY'
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives import serialization
+k = ec.generate_private_key(ec.SECP256R1())
+open('/var/lib/smartbet/vapid_private.pem', 'wb').write(k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+PY
+  chown sbapp:sbapp /var/lib/smartbet/vapid_private.pem; chmod 600 /var/lib/smartbet/vapid_private.pem
+fi
+/opt/sbvenv/bin/python - <<'PY'
+import base64, json
+from cryptography.hazmat.primitives import serialization
+k = serialization.load_pem_private_key(open('/var/lib/smartbet/vapid_private.pem', 'rb').read(), None)
+pub = k.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+json.dump({'key': base64.urlsafe_b64encode(pub).decode().rstrip('=')}, open('/var/www/smartbet/data/vapid.json', 'w'))
+PY
+chown sbapp:sbapp /var/www/smartbet/data/vapid.json
+cat > /etc/systemd/system/smartbet-notify.service <<'UNIT'
+[Unit]
+Description=SmartBet – ειδοποιήσεις push
+After=network-online.target
+[Service]
+User=sbapp
+ExecStart=/opt/sbvenv/bin/python /opt/smartbet/server/notifier.py
+Restart=always
+RestartSec=20
+NoNewPrivileges=true
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload; systemctl enable smartbet-notify; systemctl restart smartbet-notify
+echo "apply: ειδοποιήσεις OK"
