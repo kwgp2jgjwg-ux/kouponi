@@ -282,6 +282,13 @@ def scan_slip(b):
 AI_OUT = '/var/www/smartbet/data/ai.json'
 AI_KEYS = ['1', 'Χ', '2', '1Χ', 'Χ2', 'Over 1.5', 'Under 1.5', 'Over 2.5', 'Under 2.5', 'Over 3.5', 'Under 3.5', 'GG', 'NG']
 AI_LOCK = threading.Lock()
+NEWS_RULES = """
+Ειδήσεις: πριν απαντήσεις, κάνε αναζήτηση στο internet ΜΟΝΟ για επιβεβαιωμένα νέα των τελευταίων ημερών για τις ομάδες: τραυματίες και τιμωρημένους, επίσημες ή επιβεβαιωμένες ενδεκάδες, δηλώσεις προπονητή (π.χ. ότι θα ξεκουράσει βασικούς), αλλαγή προπονητή.
+- Μην ψάχνεις και μη χρησιμοποιείς αποδόσεις, προγνωστικά, tips ή γνώμες τρίτων. Η κρίση είναι δική σου, από τα στοιχεία και τα γεγονότα.
+- Στο «news» γράψε ΜΟΝΟ γεγονότα που αναφέρονται ρητά (π.χ. «Ο Χ είναι τραυματίας», «Ο προπονητής δήλωσε ότι θα ξεκουράσει βασικούς»). Χωρίς εικασίες, χωρίς «μάλλον/ίσως», χωρίς πηγές ή ονόματα ιστοσελίδων.
+- Αγνόησε ό,τι δεν είσαι σίγουρος ότι αφορά ΑΥΤΟΝ τον αγώνα και αυτή την εβδομάδα. Αν δεν βρεις κάτι επιβεβαιωμένο, άφησε το «news» κενό.
+- Αν μια είδηση δεν συμφωνεί με τις απουσίες που σου δίνω, κράτα αυτό που είναι πιο πρόσφατο και επιβεβαιωμένο."""
+NEWS_PROP = {'type': 'string', 'description': 'επιβεβαιωμένα νέα που αφορούν τον αγώνα (1-2 σύντομες προτάσεις), ή κενό'}
 AI_PROMPT = """Είσαι αναλυτής ποδοσφαίρου. Σου δίνω τα στοιχεία ενός αγώνα: φόρμα των ομάδων με σκορ, ρεκόρ σεζόν (Ν=νίκες, Ι=ισοπαλίες, Η=ήττες), εντός/εκτός, προϊστορία μεταξύ τους και απουσίες.
 Δεν σου δίνω αποδόσεις: κρίνε μόνο από το ποδόσφαιρο.
 Βγάλε τη δική σου πρόβλεψη για ΕΝΑ σημείο από αυτά: 1, Χ, 2, 1Χ, Χ2, Over 1.5, Under 1.5, Over 2.5, Under 2.5, Over 3.5, Under 3.5, GG, NG.
@@ -296,7 +303,7 @@ AI_TOOL = {'name': 'prognosi', 'description': 'Η πρόβλεψη για τον
            'input_schema': {'type': 'object', 'required': ['k', 'pc', 'why'], 'properties': {
                'k': {'type': 'string', 'enum': AI_KEYS + ['καμία'], 'description': 'το σημείο, ή «καμία» αν δεν παίζεται'},
                'pc': {'type': 'integer', 'minimum': 0, 'maximum': 100, 'description': 'πιθανότητα 0-100 να βγει το σημείο'},
-               'why': {'type': 'string', 'description': '2-3 σύντομες προτάσεις στα ελληνικά'}}}}
+               'why': {'type': 'string', 'description': '2-3 σύντομες προτάσεις στα ελληνικά'}, 'news': NEWS_PROP}}}
 
 def ai_dossier(d, c):
     D = (json.load(open(f'/var/lib/smartbet/dos_{d}.json', encoding='utf-8')) or {}).get(c)
@@ -337,7 +344,7 @@ def ai_pick(b):
             F = next((e for e in ((json.load(open(FAV_OUT, encoding='utf-8')) or {}).get(d) or {}).get('play') or [] if str(e['c']) == c), None)
         except Exception: F = None
         if F:
-            e = {'k': F['k'], 'pc': F['pc'], 'why': F['why'], 'h': F['h'], 'a': F['a'], 't': F['t'], 'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'src': 'fav'}
+            e = {'k': F['k'], 'pc': F['pc'], 'why': F['why'], 'news': F.get('news', ''), 'h': F['h'], 'a': F['a'], 't': F['t'], 'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'src': 'fav'}
             ALL.setdefault(d, {})[c] = e
             json.dump(ALL, open(AI_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(AI_OUT + '.tmp', AI_OUT)
             return 200, {'ok': True, 'ai': e}
@@ -355,60 +362,56 @@ def ai_pick(b):
         if cnt.get('d') != today: cnt = {'d': today, 'n': 0}
         if cnt['n'] >= 60: return 429, {'err': 'Έφτασε το όριο των 60 ερωτήσεων για σήμερα.'}
         cnt['n'] += 1; json.dump(cnt, open(cp, 'w', encoding='utf-8'))
-        import urllib.request, urllib.error
-        payload = {'model': 'claude-sonnet-5-5', 'max_tokens': 800, 'system': AI_PROMPT, 'messages': [{'role': 'user', 'content': txt}],
-                   'tools': [AI_TOOL], 'tool_choice': {'type': 'auto'}}
-        req = urllib.request.Request('https://api.anthropic.com/v1/messages', method='POST', data=json.dumps(payload).encode(),
-                                     headers={'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'})
-        try: r = json.loads(urllib.request.urlopen(req, timeout=90).read().decode())
-        except urllib.error.HTTPError as e:
-            try: msg = json.loads(e.read().decode()).get('error', {}).get('message', '')
-            except Exception: msg = ''
-            if 'credit' in msg.lower(): return 502, {'err': 'Τελείωσαν οι μονάδες στον λογαριασμό της Anthropic.'}
-            return 502, {'err': f'Η Anthropic απάντησε με σφάλμα ({e.code}). Δοκίμασε ξανά.', 'detail': msg[:300]}
-        except Exception: return 502, {'err': 'Δεν απάντησε η Anthropic. Δοκίμασε ξανά σε λίγο.'}
-        j = next((x.get('input') for x in r.get('content') or [] if x.get('type') == 'tool_use'), None)
-        if not isinstance(j, dict):   # χωρίς εργαλείο: JSON μέσα στο κείμενο
-            out = ''.join(x.get('text', '') for x in r.get('content') or [] if x.get('type') == 'text')
-            for cand in re.findall(r'\{[^{}]*\}', out, re.S)[::-1]:
-                try: j = json.loads(cand.replace('“', '"').replace('”', '"')); break
-                except Exception: j = None
-            if isinstance(j, dict) and j.get('k') is None and 'k' in j: j['k'] = 'καμία'
-        if not isinstance(j, dict) or 'k' not in j:
-            try: open('/var/lib/smartbet/ai_last_error.json', 'w', encoding='utf-8').write(json.dumps(r, ensure_ascii=False)[:20000])
-            except Exception: pass
-            return 502, {'err': 'Η απάντηση δεν διαβάστηκε. Δοκίμασε ξανά.'}
+        j, err = claude_call(AI_PROMPT, txt, AI_TOOL, 1500, search=3)
+        if err: return 502, {'err': err}
+        if j.get('k') is None and 'k' in j: j['k'] = 'καμία'
+        if 'k' not in j: return 502, {'err': 'Η απάντηση δεν διαβάστηκε. Δοκίμασε ξανά.'}
         k = j.get('k'); k = k if k in AI_KEYS else None
         try: pc = max(0, min(100, int(round(float(j.get('pc') or 0)))))
         except Exception: pc = None
-        u = r.get('usage') or {}
-        e = {'k': k, 'pc': pc if k else None, 'why': str(j.get('why') or '')[:600], 'h': D['h'], 'a': D['a'], 't': D['t'],
-             'at': now.strftime('%Y-%m-%dT%H:%M'), 'tok': [u.get('input_tokens'), u.get('output_tokens')]}
+        e = {'k': k, 'pc': pc if k else None, 'why': str(j.get('why') or '')[:600], 'news': str(j.get('news') or '')[:400], 'h': D['h'], 'a': D['a'], 't': D['t'],
+             'at': now.strftime('%Y-%m-%dT%H:%M')}
         ALL.setdefault(d, {})[c] = e
         keep = (now.date() - timedelta(days=60)).isoformat()
         ALL = {k2: v for k2, v in ALL.items() if k2 >= keep}
         json.dump(ALL, open(AI_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(AI_OUT + '.tmp', AI_OUT)
         return 200, {'ok': True, 'ai': e}
 
-def claude_call(system, text, tool, max_tokens=1200):
-    """Κλήση στην Anthropic με εργαλείο (απάντηση JSON)· επιστρέφει (dict ή None, σφάλμα ή None)."""
+def claude_call(system, text, tool, max_tokens=1200, search=0):
+    """Κλήση στην Anthropic με εργαλείο (απάντηση JSON)· με search>0 το AI ψάχνει πρώτα ειδήσεις στο internet (έως τόσες αναζητήσεις).
+    Επιστρέφει (dict ή None, σφάλμα ή None)."""
     import urllib.request, urllib.error
     key = aikey()
     if not key: return None, 'Δεν έχει μπει το κλειδί της Anthropic.'
-    payload = {'model': 'claude-sonnet-5-5', 'max_tokens': max_tokens, 'system': system, 'messages': [{'role': 'user', 'content': text}],
-               'tools': [tool], 'tool_choice': {'type': 'auto'}}
-    req = urllib.request.Request('https://api.anthropic.com/v1/messages', method='POST', data=json.dumps(payload).encode(),
-                                 headers={'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'})
-    try: r = json.loads(urllib.request.urlopen(req, timeout=120).read().decode())
-    except urllib.error.HTTPError as e:
-        try: msg = json.loads(e.read().decode()).get('error', {}).get('message', '')
-        except Exception: msg = ''
-        if 'credit' in msg.lower(): return None, 'Τελείωσαν οι μονάδες στον λογαριασμό της Anthropic.'
-        return None, f'Η Anthropic απάντησε με σφάλμα ({e.code}). Δοκίμασε ξανά.'
-    except Exception: return None, 'Δεν απάντησε η Anthropic. Δοκίμασε ξανά σε λίγο.'
-    j = next((x.get('input') for x in r.get('content') or [] if x.get('type') == 'tool_use'), None)
+    def call(msgs, use_search):
+        tools = [tool] + ([{'type': 'web_search_20250305', 'name': 'web_search', 'max_uses': search}] if use_search else [])
+        payload = {'model': 'claude-sonnet-5-5', 'max_tokens': max_tokens, 'system': system + (NEWS_RULES if use_search else ''),
+                   'messages': msgs, 'tools': tools, 'tool_choice': {'type': 'auto'}}
+        req = urllib.request.Request('https://api.anthropic.com/v1/messages', method='POST', data=json.dumps(payload).encode(),
+                                     headers={'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'})
+        return json.loads(urllib.request.urlopen(req, timeout=180).read().decode())
+    msgs = [{'role': 'user', 'content': text}]; use = search > 0; r = None
+    for _ in range(4):
+        try: r = call(msgs, use)
+        except urllib.error.HTTPError as e:
+            try: msg = json.loads(e.read().decode()).get('error', {}).get('message', '')
+            except Exception: msg = ''
+            if 'credit' in msg.lower(): return None, 'Τελείωσαν οι μονάδες στον λογαριασμό της Anthropic.'
+            if use and e.code == 400 and ('web_search' in msg or 'tool' in msg.lower()):   # χωρίς αναζήτηση αν δεν επιτρέπεται στον λογαριασμό
+                use = False; msgs = [{'role': 'user', 'content': text}]; continue
+            return None, f'Η Anthropic απάντησε με σφάλμα ({e.code}). Δοκίμασε ξανά.'
+        except Exception: return None, 'Δεν απάντησε η Anthropic. Δοκίμασε ξανά σε λίγο.'
+        if r.get('stop_reason') == 'pause_turn':   # μεγάλη αναζήτηση: συνέχεια από εκεί που σταμάτησε
+            msgs = msgs + [{'role': 'assistant', 'content': r.get('content') or []}]; continue
+        break
+    try:
+        u = (r or {}).get('usage') or {}
+        open('/var/lib/smartbet/ai_usage.log', 'a').write(json.dumps({'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'tool': tool['name'], 'in': u.get('input_tokens'), 'out': u.get('output_tokens'),
+                                                                     'search': (u.get('server_tool_use') or {}).get('web_search_requests', 0)}) + '\n')
+    except Exception: pass
+    j = next((x.get('input') for x in (r or {}).get('content') or [] if x.get('type') == 'tool_use'), None)
     if not isinstance(j, dict):
-        out = ''.join(x.get('text', '') for x in r.get('content') or [] if x.get('type') == 'text')
+        out = ''.join(x.get('text', '') for x in (r or {}).get('content') or [] if x.get('type') == 'text')
         m = re.search(r'\{.*\}', out, re.S)
         try: j = json.loads(m.group(0)) if m else None
         except Exception: j = None
@@ -434,7 +437,7 @@ CHECK_TOOL = {'name': 'elegxos', 'description': 'Κρίση για κάθε επ
                       'c': {'type': 'integer', 'description': 'ο κωδικός του αγώνα'},
                       'keep': {'type': 'boolean', 'description': 'θα την κρατούσες στη σκάλα;'},
                       'pc': {'type': 'integer', 'minimum': 0, 'maximum': 100},
-                      'why': {'type': 'string', 'description': '1-2 σύντομες προτάσεις'}}}},
+                      'why': {'type': 'string', 'description': '1-2 σύντομες προτάσεις'}, 'news': NEWS_PROP}}},
                   'overall': {'type': 'string', 'description': '1-2 προτάσεις για όλο το δελτίο'}}}}
 
 def ai_check(b):
@@ -453,14 +456,14 @@ def ai_check(b):
         except Exception: D, txt = None, None
         if not D: return 400, {'err': f'Δεν υπάρχουν ακόμη αρκετά στοιχεία για τον αγώνα {c}.'}
         pr = prior_ai(d, c)
-        parts.append(f"=== Επιλογή: κωδικός {c}, σημείο «{k}» ({D['h']} – {D['a']}) ===\n{txt}" + (f"\nΗ γνώμη που έχεις ήδη δώσει γι' αυτόν τον αγώνα: «{pr['k']}» {pr['pc']}% ({pr['why']}). Μείνε συνεπής με αυτήν." if pr and pr.get('k') else ''))
+        parts.append(f"=== Επιλογή: κωδικός {c}, σημείο «{k}» ({D['h']} – {D['a']}) ===\n{txt}" + (f"\nΗ γνώμη που έχεις ήδη δώσει γι' αυτόν τον αγώνα: «{pr['k']}» {pr['pc']}% ({pr['why']})" + (f" Νέα που είχες βρει: {pr['news']}" if pr.get('news') else '') + ". Μείνε συνεπής με αυτήν." if pr and pr.get('k') else ''))
     if not ai_budget(): return 429, {'err': 'Έφτασε το όριο των 60 ερωτήσεων AI για σήμερα.'}
     with AI_LOCK: pass
-    j, err = claude_call(CHECK_PROMPT, '\n\n'.join(parts), CHECK_TOOL, 1500)
+    j, err = claude_call(CHECK_PROMPT, '\n\n'.join(parts), CHECK_TOOL, 2500, search=min(8, 2 * len(legs)))
     if err: return 502, {'err': err}
     out = {'legs': [], 'overall': str(j.get('overall') or '')[:500], 'at': ath_now().strftime('%Y-%m-%dT%H:%M')}
     for x in j.get('legs') or []:
-        try: out['legs'].append({'c': int(x.get('c')), 'keep': bool(x.get('keep')), 'pc': max(0, min(100, int(x.get('pc') or 0))), 'why': str(x.get('why') or '')[:300]})
+        try: out['legs'].append({'c': int(x.get('c')), 'keep': bool(x.get('keep')), 'pc': max(0, min(100, int(x.get('pc') or 0))), 'why': str(x.get('why') or '')[:300], 'news': str(x.get('news') or '')[:400]})
         except Exception: pass
     CA[key] = out
     CA = dict(list(CA.items())[-300:])
@@ -480,8 +483,8 @@ FAV_PROMPT = """Είσαι αναλυτής ποδοσφαίρου και βοη
 FAV_TOOL = {'name': 'epiloges', 'description': 'Τι παίζεται από τους αγώνες.',
             'input_schema': {'type': 'object', 'required': ['play', 'trap', 'slip'], 'properties': {
                 'play': {'type': 'array', 'items': {'type': 'object', 'required': ['c', 'k', 'pc', 'why'], 'properties': {
-                    'c': {'type': 'integer'}, 'k': {'type': 'string', 'enum': AI_KEYS}, 'pc': {'type': 'integer', 'minimum': 0, 'maximum': 100}, 'why': {'type': 'string'}}}},
-                'trap': {'type': 'array', 'items': {'type': 'object', 'required': ['c', 'why'], 'properties': {'c': {'type': 'integer'}, 'why': {'type': 'string'}}}},
+                    'c': {'type': 'integer'}, 'k': {'type': 'string', 'enum': AI_KEYS}, 'pc': {'type': 'integer', 'minimum': 0, 'maximum': 100}, 'why': {'type': 'string'}, 'news': NEWS_PROP}}},
+                'trap': {'type': 'array', 'items': {'type': 'object', 'required': ['c', 'why'], 'properties': {'c': {'type': 'integer'}, 'why': {'type': 'string'}, 'news': NEWS_PROP}}},
                 'slip': {'type': 'object', 'required': ['cs', 'note'], 'properties': {'cs': {'type': 'array', 'items': {'type': 'integer'}}, 'note': {'type': 'string'}}}}}}
 
 def prior_ai(d, c):
@@ -510,19 +513,19 @@ def ai_fav(b):
             if not D: continue
             if now.replace(tzinfo=None) >= datetime.strptime(f"{d} {D['t']}", '%Y-%m-%d %H:%M'): continue
             keep.append((c, D)); pr = prior_ai(d, c)
-            parts.append(f"=== Κωδικός {c}: {D['h']} – {D['a']} ===\n{txt}" + (f"\nΗ γνώμη που έχεις ήδη δώσει γι' αυτόν τον αγώνα: «{pr['k']}» {pr['pc']}% ({pr['why']}). Μείνε συνεπής: αν τον βάλεις στα «play» κράτα το ίδιο σημείο." if pr and pr.get('k') else ''))
+            parts.append(f"=== Κωδικός {c}: {D['h']} – {D['a']} ===\n{txt}" + (f"\nΗ γνώμη που έχεις ήδη δώσει γι' αυτόν τον αγώνα: «{pr['k']}» {pr['pc']}% ({pr['why']})" + (f" Νέα που είχες βρει: {pr['news']}" if pr.get('news') else '') + ". Μείνε συνεπής: αν τον βάλεις στα «play» κράτα το ίδιο σημείο." if pr and pr.get('k') else ''))
         fresh = old and set(old.get('cs') or []) >= {c for c, _ in keep} and (now.replace(tzinfo=None) - datetime.strptime(old['at'], '%Y-%m-%dT%H:%M')).total_seconds() < 3 * 3600
         if old and (b.get('peek') or fresh or not keep): return 200, {'ok': True, 'fav': old}
         if b.get('peek'): return 200, {'ok': True, 'fav': None}
         if not keep: return 400, {'err': 'Δεν υπάρχουν αγώνες των ομάδων σου που δεν έχουν αρχίσει και έχουν ανάλυση.'}
         if not ai_budget(): return 429, {'err': 'Έφτασε το όριο των 60 ερωτήσεων AI για σήμερα.'}
-        j, err = claude_call(FAV_PROMPT, '\n\n'.join(parts), FAV_TOOL, 2500)
+        j, err = claude_call(FAV_PROMPT, '\n\n'.join(parts), FAV_TOOL, 4000, search=min(10, 2 * len(keep)))
         if err: return 502, {'err': err}
         M = {c: D for c, D in keep}
         def row(x, need_k):
             c = str(x.get('c', ''))
             if c not in M: return None
-            e = {'c': int(c), 'h': M[c]['h'], 'a': M[c]['a'], 't': M[c]['t'], 'why': str(x.get('why') or '')[:300]}
+            e = {'c': int(c), 'h': M[c]['h'], 'a': M[c]['a'], 't': M[c]['t'], 'why': str(x.get('why') or '')[:300], 'news': str(x.get('news') or '')[:400]}
             if need_k:
                 if x.get('k') not in AI_KEYS: return None
                 try: e['pc'] = max(0, min(100, int(x.get('pc') or 0)))
@@ -532,7 +535,7 @@ def ai_fav(b):
         play = [e for e in (row(x, True) for x in (j.get('play') or [])[:6]) if e]
         for e in play:   # ίδια γνώμη με πριν για τον ίδιο αγώνα (δεν αλλάζει γνώμη από ερώτηση σε ερώτηση)
             pr = prior_ai(d, e['c'])
-            if pr and pr.get('k'): e.update({'k': pr['k'], 'pc': pr['pc'], 'why': pr['why'] or e['why']})
+            if pr and pr.get('k'): e.update({'k': pr['k'], 'pc': pr['pc'], 'why': pr['why'] or e['why'], 'news': pr.get('news') or e['news']})
         pc_ = {e['c'] for e in play}
         trap = [e for e in (row(x, False) for x in (j.get('trap') or [])[:6]) if e and e['c'] not in pc_]
         sl = j.get('slip') or {}
