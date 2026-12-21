@@ -81,7 +81,7 @@ JS_ABSENT = r"""() => {
  }
  const bc = document.querySelector('nav[aria-label="Breadcrumbs"]');
  const art = document.querySelector('article');
- return {absent: out, bc: bc ? bc.innerText.replace(/\n+/g, ' > ') : '', preview: art ? art.innerText.slice(0, 5000) : ''};
+ return {absent: out, bc: bc ? [...bc.querySelectorAll('a')].map(a => a.textContent.trim()).filter(Boolean).join(' > ') : '', preview: art ? art.innerText.slice(0, 5000) : ''};
 }"""
 
 def scrape(pg, mid):
@@ -112,6 +112,7 @@ def scrape(pg, mid):
 def due(d, m, mid, now):
     p = f'{OUT}/{mid}.json'
     if not os.path.exists(p): return 0  # πρώτα όσα δεν έχουν τίποτα
+    if ' > ' not in ((load(p, {}) or {}).get('bc') or ''): return 0  # παλιά μορφή διοργάνωσης
     ko = datetime.fromisoformat(f"{d}T{m['t']}:00")
     age = (time.time() - os.path.getmtime(p)) / 3600
     left = (ko - now).total_seconds() / 3600
