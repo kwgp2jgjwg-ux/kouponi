@@ -179,7 +179,11 @@ def loop():
             total = sum(len(c.get('matches') or []) for c in coupons.values())
             save(f'{OUT}/status.json', {'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'coupon': total, 'mapped': len(M), 'with_data': have,
                                          'this_loop': done, 'waiting': max(0, len(todo) - done), 'errors': errs[-10:]})
-            time.sleep(60 if len(todo) > PER_LOOP else 600)
+            # αναμονή, αλλά ξεκινάει αμέσως νέος κύκλος όταν φτάσει νέο κουπόνι (νέοι αγώνες αναλύονται σε λίγα λεπτά)
+            cpl = f'{WWW}/data/cpl.json'; m0 = os.path.getmtime(cpl) if os.path.exists(cpl) else 0
+            for _ in range(4 if len(todo) > PER_LOOP else 40):
+                time.sleep(15)
+                if os.path.exists(cpl) and os.path.getmtime(cpl) > m0 + 1: break
         except Exception:
             traceback.print_exc(); time.sleep(300)
 
