@@ -46,6 +46,64 @@ def mapping(coupons, live_days, old):
                 out[key] = best[3]['id']
     return out
 
+# ---------- αγώνες του κουπονιού που λείπουν από το πρόγραμμα του Flashscore ----------
+# Το Flashscore μερικές φορές δεν έχει έναν αγώνα στη μέρα του (π.χ. αλλαγή ημερομηνίας). Τότε βρίσκουμε τις δύο ομάδες
+# με την αναζήτηση του Flashscore και παίρνουμε τη φόρμα/προϊστορία από άλλον αγώνα των ΙΔΙΩΝ ομάδων με την ΙΔΙΑ έδρα
+# (η φόρμα και η προϊστορία είναι ίδιες ως σήμερα, όποιος κι αν είναι ο αγώνας). Γράφεται χωριστά (fsd/proxy.json),
+# ώστε τα ζωντανά σκορ να μη δεθούν ποτέ με λάθος αγώνα.
+PROXY = f'{OUT}/proxy.json'
+YOUTH = re.compile(r'\b(U\d\d|B|II|W|Women|Res\.?|Reserves)\b', re.I)
+
+def _search(pg, q):
+    js = """async (q) => { const u = 'https://s.livesport.services/api/v2/search/?q=' + encodeURIComponent(q) +
+      '&lang-id=1&type-ids=2&project-id=2&project-type-id=1&sport-ids=1';
+      const r = await fetch(u); return r.ok ? await r.json() : [] }"""
+    try: return pg.evaluate(js, q) or []
+    except Exception: return []
+
+def _team(pg, names):
+    """Η ομάδα του Flashscore για ένα από τα ονόματα (αγγλικό του κουπονιού, Futbol24): ίδια ηλικία/φύλο, πιο όμοιο όνομα."""
+    best = None
+    for q in [n for n in names if n]:
+        want_y = bool(YOUTH.search(q))
+        for t in _search(pg, re.sub(r'\b(FC|SC|CD|CF|AC|SD|UD|AD|GD|CA)\b\.?', '', q).strip() or q):
+            if (t.get('type') or {}).get('id') != 2 or (t.get('sport') or {}).get('id') != 1: continue
+            nm = t.get('name') or ''
+            if bool(YOUTH.search(nm)) != want_y: continue
+            sc = max(E.sim_mb(nm, q), E.sim_mb(q, nm))
+            if not best or sc > best[0]: best = (sc, t['id'], t.get('url'), nm)
+        if best and best[0] >= 0.8: break
+    return best if best and best[0] >= 0.5 else None
+
+def _pair_matches(pg, team, other_id):
+    """Όλοι οι αγώνες (πρόγραμμα και αποτελέσματα) της ομάδας με την άλλη ομάδα: [(mid, ημ/νία κειμένου)]."""
+    out = []
+    for tab in ('fixtures', 'results'):
+        try:
+            pg.goto(f'https://www.flashscore.com/team/{team[2]}/{team[1]}/{tab}/', wait_until='domcontentloaded', timeout=45000)
+            pg.wait_for_timeout(2500)
+            for h in pg.evaluate("() => [...document.querySelectorAll('a[href*=\"/match/\"]')].map(a => a.href)"):
+                mm = re.search(r'[?&]mid=([A-Za-z0-9]{8})', h)
+                if mm and other_id in h and mm.group(1) not in out: out.append(mm.group(1))
+        except Exception: pass
+    return out
+
+def find_proxy(pg, m, f24names):
+    hs, as_ = [m.get('he'), f24names[0] if f24names else None], [m.get('ae'), f24names[1] if f24names else None]
+    th, ta = _team(pg, hs), _team(pg, as_)
+    if not th or not ta or th[1] == ta[1]: return None, f'ομάδες: {th and th[3]} / {ta and ta[3]}'
+    for mid in _pair_matches(pg, th, ta[1])[:6]:
+        try: v = scrape(pg, mid)
+        except Exception: continue
+        ov = (v.get('hh') or {}).get('Overall') or {}
+        bl = [k for k in ov if k.startswith('Last matches')]
+        if len(bl) < 2: continue
+        from collections import Counter
+        tid = lambda lst: (Counter([x['hid'] for x in lst] + [x['aid'] for x in lst]).most_common(1) or [[None]])[0][0]
+        if tid(ov[bl[0]]) == th[1] and tid(ov[bl[1]]) == ta[1]:   # ίδιος γηπεδούχος: η ανάλυση μένει σωστή
+            v['proxy'] = 1; v['absent'] = {}; v['preview'] = ''; return v, f'{th[3]} – {ta[3]} ({mid})'
+    return None, f'χωρίς αγώνα {th[3]} – {ta[3]} με την ίδια έδρα'
+
 # ---------- ανάλυση του feed προϊστορίας (df_hh) ----------
 def parse_hh(txt):
     secs, sec, blk = {}, None, None
@@ -146,13 +204,46 @@ def loop():
                     euro = 0 if E.is_euro(m['l']) else 1
                     todo.append((pr, d, euro, m['t'], m['c'], mid))  # πρώτα οι πιο κοντινές μέρες
             todo.sort()
+            # αγώνες σήμερα/αύριο χωρίς αγώνα στο πρόγραμμα του Flashscore: αναζήτηση των ομάδων (ξαναδοκιμάζει ανά 3 ώρες)
+            PX = load(PROXY, {}) or {}
+            PX = {k: v for k, v in PX.items() if k[:10] >= days[0]}
+            F24 = load(f'{WWW}/f24.json', {}) or {}
+            need = []
+            for d in days[:2]:
+                for m in (coupons.get(d) or {}).get('matches') or []:
+                    k = f"{d}|{m['c']}"
+                    if k in M or (PX.get(k) or {}).get('mid'): continue
+                    if datetime.fromisoformat(f"{d}T{m['t']}:00") <= now: continue
+                    if time.time() - (PX.get(k) or {}).get('tried', 0) < 3 * 3600: continue
+                    fm = (F24.get('m') or {}).get(str((F24.get('cp') or {}).get(k) or ''))
+                    need.append((k, d, m, [fm['h'], fm['a']] if fm else None))
+            for k, v in PX.items():   # οι αγώνες-αντικαταστάτες ανανεώνονται όπως όλοι
+                if v.get('mid'):
+                    d = k[:10]; m = next((x for x in (coupons.get(d) or {}).get('matches') or [] if f"{d}|{x['c']}" == k), None)
+                    pr = due(d, m, v['mid'], now) if m else None
+                    if pr is not None: todo.append((pr, d, 1, m['t'], m['c'], v['mid']))
             done, errs = 0, []
-            if todo:
+            if todo or need:
                 with sync_playwright() as p:
                     b = p.chromium.launch(args=['--disable-dev-shm-usage'])
                     ctx = b.new_context(locale='en-GB', timezone_id='Europe/Athens', viewport={'width': 1280, 'height': 1600})
                     ctx.route(re.compile(r'.*\.(png|jpg|jpeg|gif|webp|woff2?|mp4)(\?.*)?$'), lambda r: r.abort())
                     pg = ctx.new_page()
+                    if need:
+                        try: pg.goto('https://www.flashscore.com/', wait_until='domcontentloaded', timeout=45000)
+                        except Exception: pass
+                    for k, d, m, fn in need[:6]:
+                        try:
+                            v, note = find_proxy(pg, m, fn)
+                        except Exception as e:
+                            v, note = None, str(e)[:120]
+                        if v:
+                            v['date'] = d; v['code'] = m['c']; save(f"{OUT}/{v['mid']}.json", v); done += 1
+                            PX[k] = {'mid': v['mid'], 'note': note, 'at': ath_now().strftime('%Y-%m-%dT%H:%M')}
+                        else:
+                            PX[k] = {'tried': time.time(), 'note': note}; errs.append(f'{k}: {note}')
+                        save(PROXY, PX)
+                    save(PROXY, PX)
                     for pr, d, eu, t, c, mid in todo[:PER_LOOP]:
                         try:
                             v = scrape(pg, mid); v['date'] = d; v['code'] = c

@@ -49,7 +49,9 @@ async function run(){
   /* 2. Ανάλυση για κάθε αγώνα */
   let miss = [], pend = [];
   for (const d of days) for (const m of D.cp[d].matches || []){ if (f('started')(d, m)) continue; const a = (D.sb[d] || {})[m.c];
-    if (!a) miss.push(d + ' ' + m.c + ' ' + m.h + '–' + m.a); else if (a.verdict === 'pending' && /μαζεύονται/.test(a.why || '')) pend.push(m.c + ' ' + m.h) }
+    if (!a) miss.push(d + ' ' + m.c + ' ' + m.h + '–' + m.a + ' (καμία εγγραφή)');
+    else if (a.verdict === 'pending' && /μαζεύονται/.test(a.why || '')) pend.push(m.c + ' ' + m.h);
+    else if (a.verdict === 'pending') miss.push(d + ' ' + m.c + ' ' + m.h + '–' + m.a + ' (' + (a.why || 'χωρίς ανάλυση') + ')') }
   chk(!miss.length, 'Κάθε αγώνας κουπονιού (σήμερα, αύριο) έχει ανάλυση', miss.slice(0, 15).join('\n'));
   add(pend.length < 15 ? 'ok' : 'warn', 'Αναλύσεις σε εκκρεμότητα: ' + pend.length, pend.slice(0, 10).join('\n'));
 
@@ -99,8 +101,8 @@ async function run(){
   for (const d of days){ const A = (D.ai || {})[d] || {};
     for (const [c, e] of Object.entries(A)){ if (!e || e.err) continue; const a = (D.sb[d] || {})[c]; const m = (D.cp[d].matches || []).find(x => String(x.c) === c);
       if (!m || f('started')(d, m)) continue;
-      if ((e.v || 0) < 2) ae.push(c + ' παλιά έκδοση γνώμης (θα ξαναζητηθεί)'); else if (a && a.cup && !('fmt' in e)) ae.push(c + ' κύπελλο χωρίς μορφή') }}
-  add(!ae.length ? 'ok' : 'warn', 'AI ανά αγώνα: όλες οι γνώμες με τα νέα κριτήρια', ae.join('\n'));
+      if ((e.v || 0) < 2) ae.push(c + ' παλιά έκδοση γνώμης'); else if (a && a.cup && !('fmt' in e)) ae.push(c + ' κύπελλο χωρίς μορφή') }}
+  chk(!ae.length, 'AI ανά αγώνα: όλες οι γνώμες με την τρέχουσα έκδοση', ae.join('\n'));
   const fe = [];
   for (const d of days){ const F = (D.aifav || {})[d]; if (!F) continue;
     for (const e of F.play || []) if ((e.v || 0) < 2) fe.push(d + ' ' + e.c + ' παλιά γνώμη');

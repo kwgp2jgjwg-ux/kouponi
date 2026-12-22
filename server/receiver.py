@@ -926,6 +926,35 @@ def cup_loop():
         except Exception as e: print('cup', e)
         time.sleep(900)
 
+def ai_upgrade():
+    """Κάθε γνώμη AI για αγώνα που δεν έχει αρχίσει δουλεύει ΠΑΝΤΑ με την τρέχουσα έκδοση: όσες είναι παλιότερες
+    (ή κύπελλο χωρίς δικό του έλεγχο μορφής) ξαναζητούνται αυτόματα, χωρίς να πατήσει κανείς κουμπί."""
+    try: ALL = json.load(open(AI_OUT, encoding='utf-8')) or {}
+    except Exception: return
+    now = ath_now(); today = now.date().isoformat()
+    for d in sorted(k for k in ALL if k >= today):
+        for c, e in list((ALL.get(d) or {}).items()):
+            if not isinstance(e, dict) or e.get('err'): continue
+            try:
+                if now.replace(tzinfo=None) >= datetime.strptime(f"{d} {e.get('t') or '00:00'}", '%Y-%m-%d %H:%M'): continue
+            except Exception: continue
+            code, r = ai_pick({'d': d, 'c': c, 'peek': 1})
+            if not (r or {}).get('redo'): continue
+            last = AIUP.get(f'{d}|{c}', 0)
+            if time.time() - last < 1800: continue   # αν αποτύχει, ξαναδοκιμάζει σε μισή ώρα
+            AIUP[f'{d}|{c}'] = time.time()
+            code, r = ai_pick({'d': d, 'c': c})
+            print('ai-upgrade', d, c, code, (r or {}).get('err', 'ok'))
+
+AIUP = {}
+
+def ai_upgrade_loop():
+    time.sleep(90)
+    while True:
+        try: ai_upgrade()
+        except Exception as e: print('ai-upgrade', e)
+        time.sleep(300)
+
 def learn_loop():
     while True:
         try: ai_learn()
@@ -935,4 +964,5 @@ def learn_loop():
 if __name__ == '__main__':
     threading.Thread(target=learn_loop, daemon=True).start()
     threading.Thread(target=cup_loop, daemon=True).start()
+    threading.Thread(target=ai_upgrade_loop, daemon=True).start()
     ThreadingHTTPServer(('127.0.0.1', 8091), H).serve_forever()

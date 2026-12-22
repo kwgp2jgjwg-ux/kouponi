@@ -437,6 +437,9 @@ def archive(d, c, R, M, now):
 def run(now=None):
     B = (load(f'{WWW}/data/bundle.json', {}) or {}).get('docs') or {}
     M = load(f'{WWW}/fsd/map.json', {}) or {}
+    MX = dict(M)   # για τα στοιχεία μόνο (όχι για σκορ): και οι αγώνες που λείπουν από το πρόγραμμα του Flashscore
+    for k, v in (load(f'{WWW}/fsd/proxy.json', {}) or {}).items():
+        if v.get('mid') and k not in MX: MX[k] = v['mid']
     now = now or datetime.now(timezone.utc)
     ath = now + timedelta(hours=2)
     out = {}
@@ -455,12 +458,13 @@ def run(now=None):
         MK = (MKS.get(d) or {}).get('m') or (B.get(f'markets/{d}') or {}).get('m') or {}
         R = {}; CUR['d'] = d
         for m in c.get('matches') or []:
-            mid = M.get(f"{d}|{m['c']}")
+            mid = MX.get(f"{d}|{m['c']}")
             fd = load(f'{WWW}/fsd/{mid}.json') if mid else None
             ko = datetime.fromisoformat(f"{d}T{m['t']}:00+02:00").timestamp()
             g = ((AGM.get('days') or {}).get(d) or {}).get(str(m['c']))
             if fd:
                 R[str(m['c'])] = analyse(m, fd, ko, MK.get(str(m['c'])), g)
+                if fd.get('proxy'): R[str(m['c'])].pop('out', None); R[str(m['c'])].pop('doubt', None)   # απουσίες άλλου αγώνα: δεν ισχύουν
             elif g:  # δεν υπάρχει στο Flashscore: ανάλυση από τη σελίδα του αγώνα στο Agones (+ βαθμολογία του)
                 r = analyse(m, fd_from_ag(g, d), ko, MK.get(str(m['c'])), g)
                 r['src'] = 'ag'; r.pop('out', None); r.pop('doubt', None); R[str(m['c'])] = r
