@@ -21,8 +21,9 @@ def athens_now():
     dst = last_sun(u.year, 3) <= u < last_sun(u.year, 10)
     return u + timedelta(hours=3 if dst else 2)
 
-def fetch(url):
-    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'en'})
+DESK = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
+def fetch(url, ua=None):
+    req = urllib.request.Request(url, headers={'User-Agent': ua or UA, 'Accept-Language': 'en'})
     with urllib.request.urlopen(req, timeout=25) as r:
         return r.read().decode('utf-8', 'replace')
 
@@ -74,8 +75,9 @@ def parse_ag(page):
         elif re.search(r'\d', txt) or n in (2, 3): st = 'live'
         else: st = 'sched'
         mn = re.sub(r"[^0-9+]", '', txt) if st == 'live' else None
-        cd = re.search(r'href="[^"]*/livescore/[^"]*"[^>]*>\s*(\d{1,6})\s*</a>', r)   # κωδικός ΟΠΑΠ της γραμμής (ή «-»)
-        out[hr.group(1)] = {'st': st, 'min': mn or None, 'hg': g[0] if g else None, 'ag': g[1] if g else None, 'c': cd.group(1) if cd else None}
+        cd = next((t for t in (html.unescape(re.sub(r'<[^>]+>', '', a)).strip() for a in re.findall(r'<a\b[^>]*>(.*?)</a>', r, re.S))
+                   if re.fullmatch(r'\d{1,6}', t)), None)   # κωδικός ΟΠΑΠ της γραμμής: σύνδεσμος με μόνο αριθμό (αλλιώς «-»)
+        out[hr.group(1)] = {'st': st, 'min': mn or None, 'hg': g[0] if g else None, 'ag': g[1] if g else None, 'c': cd}
     return out
 
 # ---- live στατιστικά (flashscore.mobi/match/<id>/?t=stats) για τα «ανατροπή;» ----
@@ -161,7 +163,7 @@ def run_once(prev):
     for d in agdays:
         url = 'https://agones.gr/?date=' + d
         try:
-            page = fetch(url); rows = parse_ag(page)
+            page = fetch(url, DESK); rows = parse_ag(page)   # η σελίδα υπολογιστή δείχνει και τον κωδικό ΟΠΑΠ κάθε γραμμής
             if rows and len(rows) >= 5: ag[d] = rows; ERRS.pop(url, None)
             else:
                 tt = re.search(r'<title[^>]*>(.*?)</title>', page, re.S)
