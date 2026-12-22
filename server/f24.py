@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 WWW = '/var/www/smartbet'
 OUT = f'{WWW}/f24.json'
-URL = 'https://www.futbol24.com/api/live?lang=en&sort=kickoff&tz=%2B02:00&_={}'
+URL = 'https://www.futbol24.com/api/live?_=0&lang=en&sort=kickoff&tz=%2B02:00'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
 EVERY = 5
 
@@ -52,9 +52,22 @@ def parse(j):
                          'st': st, 'min': m.get('minute') if st == 'live' else None, 'hg': hg, 'ag': ag}
     return out
 
-def fetch():
-    req = urllib.request.Request(URL.format(int(time.time() * 1000)), headers={'User-Agent': UA, 'Accept': 'application/json', 'Referer': 'https://www.futbol24.com/'})
+HDR = [{'User-Agent': UA, 'Accept': 'application/json, text/plain, */*', 'Referer': 'https://www.futbol24.com/', 'X-Requested-With': 'XMLHttpRequest'},
+       {'User-Agent': UA, 'Accept': 'application/json, text/plain, */*', 'Referer': 'https://www.futbol24.com/'},
+       {'User-Agent': UA, 'Accept': '*/*'}]
+GOOD = [0]
+
+def get(h):
+    req = urllib.request.Request(URL, headers=h)
     with urllib.request.urlopen(req, timeout=15) as r: return json.loads(r.read().decode('utf-8', 'replace'))
+
+def fetch():
+    err = None
+    for i in [GOOD[0]] + [k for k in range(len(HDR)) if k != GOOD[0]]:
+        try:
+            j = get(HDR[i]); GOOD[0] = i; return j
+        except Exception as e: err = e
+    raise err
 
 # ---------- αντιστοίχιση ----------
 CC = {'turkiye': 'turkey', 'korea republic': 'south korea', 'usa': 'united states', 'czech rep': 'czech republic', 'czechia': 'czech republic',
@@ -193,5 +206,7 @@ def loop():
 if __name__ == '__main__':
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     if len(sys.argv) > 1 and sys.argv[1] == 'once':
-        F = parse(fetch()); print(len(F), 'αγώνες', sum(1 for f in F.values() if f['st'] in ('live', 'ht')), 'σε εξέλιξη')
+        for i, h in enumerate(HDR):
+            try: F = parse(get(h)); print('παραλλαγή', i, len(F), 'αγώνες', sum(1 for f in F.values() if f['st'] in ('live', 'ht')), 'σε εξέλιξη')
+            except Exception as e: print('παραλλαγή', i, type(e).__name__, str(e)[:120])
     else: loop()

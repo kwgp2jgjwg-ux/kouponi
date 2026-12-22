@@ -87,7 +87,7 @@ UNIT
 systemctl daemon-reload
 systemctl enable smartbet-f24
 systemctl restart smartbet-f24
-echo "apply: Futbol24 $(timeout 30 /usr/bin/python3 $DIR/server/f24.py once 2>&1 | tail -1 | cut -c1-200)"
+echo "apply: Futbol24 $(timeout 60 /usr/bin/python3 $DIR/server/f24.py once 2>&1 | tail -3 | tr "\n" " " | cut -c1-400)"
 
 # Βήμα 1 (δοκιμή): Chrome χωρίς οθόνη για το flashscore.com
 if [ ! -x /opt/sbvenv/bin/python ]; then
