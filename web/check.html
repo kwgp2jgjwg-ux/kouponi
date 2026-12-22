@@ -81,12 +81,23 @@ async function run(){
   const tabs = [['play'], ['win'], ['goals','over'], ['goals','gg'], ['x']];
   for (const d of days){ S.day = d;
     for (const [flt, gv] of tabs){ S.flt = flt; S.gView = gv; const {R: rows} = f('rowsFor')(d); const e = [];
-      for (const r of rows){ if (f('started')(d, r.m)) e.push(r.m.c + ' έχει αρχίσει');
+      rows.forEach((r, i) => { if (i && r.sec < rows[i-1].sec) e.push(r.m.c + ' λάθος σειρά (Επόμενοι → Παίζονται → Τελικά)') });
+      for (const r of rows){
         if (r.two){ if (r.two.length !== 1 || r.two[0].k !== (gv === 'gg' ? 'GG' : 'Over 2.5')) e.push(r.m.c + ' λάθος σημείο'); if (!r.two.some(x => x.ok)) e.push(r.m.c + ' κάτω από όριο') }
         else { if (r.o && r.o < 1.30 && flt !== 'x') e.push(r.m.c + ' απόδοση ' + r.o) }
         if (flt === 'x' && !r.xr) e.push(r.m.c + ' Χ χωρίς κανόνα') }
       const name = {play:'Προτάσεις', win:'Νίκες', x:'Χ'}[flt] || (gv === 'gg' ? 'Γκολ › Γκολ-Γκολ' : 'Γκολ › Over 2.5');
       chk(!e.length, `${d} · ${name}: ${rows.length} αγώνες, όλοι σωστοί`, e.join('\n')) }}
+  { // Μετά τη σέντρα: ο αγώνας μένει στις λίστες όπως ήταν πριν την έναρξη (αρχείο απολογισμού)
+    const fe = []; let nfz = 0;
+    for (const d of days) for (const m of D.cp[d].matches || []){ const e = ((D.arch || {})[d] || {})[m.c]; if (!e || !e.P || !f('started')(d, m)) continue; nfz++;
+      const FO = f('oddsOf')(e.mo || m.o, e.mk || {}), low = k => !!(FO[k] && FO[k] < 1.30), ls = e.ls || {};
+      const want = {play: e.v === 'play' && !((FO[e.k] || e.o) && (FO[e.k] || e.o) < 1.30), o: !!ls.o && !low('Over 2.5'), gg: !!ls.gg && !low('GG'), x: !!(e.xs && e.xs.ok && ls.x)};
+      for (const [flt, gv, key] of [['play', '', 'play'], ['goals', 'over', 'o'], ['goals', 'gg', 'gg'], ['x', '', 'x']]){ S.day = d; S.flt = flt; S.gView = gv;
+        const row = f('rowsFor')(d).R.find(r => r.m.c === m.c);
+        if (!!row !== want[key]) fe.push(`${d} ${m.c} ${m.h}–${m.a} ${key}: στη λίστα ${row ? 'ναι' : 'όχι'}, στη σέντρα ${want[key] ? 'ναι' : 'όχι'}`);
+        if (row && JSON.stringify(row.a.p) !== JSON.stringify(e.P)) fe.push(`${d} ${m.c}: πιθανότητες άλλαξαν μετά τη σέντρα`) } }
+    chk(!fe.length, `Λίστες: οι αγώνες που άρχισαν μένουν όπως ήταν στη σέντρα (${nfz})`, fe.slice(0, 20).join('\n')) }
   { const fe2 = [], fe3 = [];   // «Όλοι» σήμερα/αύριο χωρίς τελικά· «Τελικά» μόνο τελικά
     for (const d of days){ S.day = d; S.flt = 'all'; for (const r of f('rowsFor')(d).R) if (f('isFin')(d, r.m)) fe2.push(d + ' ' + r.m.c);
       S.flt = 'fin'; for (const r of f('rowsFor')(d).R) if (!f('isFin')(d, r.m)) fe3.push(d + ' ' + r.m.c) }

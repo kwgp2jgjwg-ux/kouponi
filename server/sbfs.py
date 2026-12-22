@@ -506,8 +506,10 @@ def markets_merged():
 
 ARCH = f'{WWW}/data/arch.json'
 
-def archive(d, c, R, M, now):
-    """Απολογισμός: κρατά την πρόταση κάθε αγώνα όπως ήταν στην έναρξη και το τελικό σκορ (60 μέρες)."""
+def archive(d, c, R, M, now, MK=None):
+    """Απολογισμός: κρατά την πρόταση κάθε αγώνα όπως ήταν στην έναρξη και το τελικό σκορ (60 μέρες).
+    Κρατά και ό,τι χρειάζονται οι λίστες της εφαρμογής για να δείχνουν τον αγώνα «κλειδωμένο» μετά τη σέντρα:
+    πιθανότητες (P), κανόνα Χ (xs) και αποδόσεις ΟΠΑΠ (mo, mk) της στιγμής πριν την έναρξη."""
     A = load(ARCH, {}) or {}
     day = A.setdefault(d, {})
     LJ = load(f'{WWW}/live.json', {}) or {}
@@ -517,7 +519,7 @@ def archive(d, c, R, M, now):
     for m in c.get('matches') or []:
         k = str(m['c']); a = R.get(k) or {}; e = day.get(k) or {}
         ko = datetime.fromisoformat(f"{d}T{m['t']}:00+02:00")
-        if now < ko and (a.get('pick') or a.get('ls')):   # πριν την έναρξη ενημερώνεται, μετά μένει όπως ήταν
+        if now < ko and (a.get('pick') or a.get('ls') or a.get('p')):   # πριν την έναρξη ενημερώνεται, μετά μένει όπως ήταν
             e.clear()
             e.update(h=m['h'], a=m['a'], t=m['t'], l=m.get('l', ''), x=1 if m.get('xo') else 0)
             if a.get('pick'): e.update(k=a['pick'], p=a.get('pp'), o=a.get('odd'), v=a.get('verdict'))
@@ -525,6 +527,12 @@ def archive(d, c, R, M, now):
                 e['ls'] = a['ls']
                 mk = {kk: v[0] for kk, v in (AM.get(k) or {}).items() if kk in a['ls'] and isinstance(v, list)}
                 if mk: e['ai'] = mk
+            if a.get('p'): e['P'] = a['p']
+            if a.get('xs'): e['xs'] = a['xs']
+            if a.get('nt'): e['nt'] = 1
+            if m.get('o'): e['mo'] = m['o']
+            q = {kk: v for kk, v in ((MK or {}).get(k) or {}).items() if kk in ('dc', 'ou', 'ou15', 'gg')}
+            if q: e['mk'] = q
         elif now < ko and e: e.clear()
         r = live.get(M.get(f"{d}|{m['c']}")) or agl.get(a.get('agu') or e.get('agu') or '')
         if a.get('agu') and e: e['agu'] = a['agu']
@@ -597,7 +605,7 @@ def run(now=None):
             json.dump(DOS, open(f'/var/lib/smartbet/dos_{d}.json.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
             os.replace(f'/var/lib/smartbet/dos_{d}.json.tmp', f'/var/lib/smartbet/dos_{d}.json')
         except Exception as e: print('dos', e)
-        archive(d, c, R, M, now)
+        archive(d, c, R, M, now, MK)
         doc = {'date': d, 'updated': ath.strftime('%Y-%m-%dT%H:%M'), 'm': R}
         p = f'{WWW}/data/sb_{d}.json'
         json.dump(doc, open(p + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(p + '.tmp', p)
