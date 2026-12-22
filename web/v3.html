@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light only">
 <meta name="theme-color" content="#0a2a1f">
-<script>try{if(localStorage.getItem('thm')!=='light')document.documentElement.classList.add('dark')}catch(e){document.documentElement.classList.add('dark')}</script><script>try{const p=new URLSearchParams(location.search).get('pal');if(/^[1-5]$/.test(p)){document.documentElement.classList.add('pal-'+p);if(p==='4')document.documentElement.classList.remove('dark')}}catch(e){}</script>
+<script>try{if(localStorage.getItem('thm')!=='light')document.documentElement.classList.add('dark')}catch(e){document.documentElement.classList.add('dark')}</script><script>try{const p=new URLSearchParams(location.search).get('pal');if(/^[1-7]$/.test(p)){document.documentElement.classList.add('pal-'+p);if(p==='4')document.documentElement.classList.remove('dark')}}catch(e){}</script>
 <title>SmartBet</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SmartBet">
 <style>
@@ -145,6 +145,50 @@ html.pal-5 .pk.lean .pp{background:transparent;color:var(--leant);border:1.5px d
 html.pal-5 .pk.lean b{color:var(--leant);font-weight:600}html.pal-5 .pk.lean span:last-child{color:var(--lean)}
 html.pal-5 .big.lean .c{background:transparent;color:var(--leant);border:2px dashed var(--lean);box-shadow:none}
 html.pal-5 .big.lean b{color:var(--leant)}html.pal-5 .big.lean small{color:var(--lean)!important}
+html.pal-6{--bg:#15233d;--card:#1e2f50;--ink:#eaf1fb;--mut:#b8c6da;--line:#33476e;--acc:#22c3e6;--acc2:#67dcf2;--hi:#ffcf5a;--w:#2fbf6a;--d:#c9a227;--l:#ff6b6b;--live:#ff4d4d;--sel:#1b4a5e;--okb:#16391f;--okt:#85e0a8;--nob:#4a1f24;--not:#ffb3b3;--onacc:#03121a;--lean:#f5a524;--leant:#ffc864;color-scheme:dark}
+html.pal-6 header{background:#1a2a49}html.pal-6 nav.tabs{background:#1a2a49}html.pal-6 .days button[aria-pressed=true]{color:#1a1400}
+html.pal-6 .chips button,html.pal-6 .btn.g,html.pal-6 .sh .top .x,html.pal-6 .sh .top .bell{background:#2a3d63;color:var(--ink)}html.pal-6 .sh .top .bell.on{background:var(--acc)}
+html.pal-6 .chips button[aria-pressed=true],html.pal-6 .btn,html.pal-6 .odds button.in,html.pal-6 .odds button.in b{color:var(--onacc)}html.pal-6 .btn.g{color:var(--ink)}html.pal-6 .chips button[aria-pressed=true]{background:var(--acc)}
+html.pal-6 .bars div{background:#25375b}html.pal-6 .bars div.sel{background:var(--sel)}html.pal-6 .odds button{background:#25375b}html.pal-6 .tools input[type=search]{background:var(--card);color:var(--ink)}
+html.pal-6 .ag span,html.pal-6 table.st tr.me td{background:#3b3212;color:#f3d878}html.pal-6 .sl .rm{background:#4a2323}html.pal-6 .toast{background:#eaf1fb;color:#15233d}
+/* πραγματικές προτάσεις: φωτεινές, με λάμψη */
+html.pal-6 .pk .pp{background:#22d3ee;color:#03121a;box-shadow:0 0 10px rgba(34,211,238,.65)}
+html.pal-6 .pk .pp.m{background:#0fb5d6;color:#03121a;box-shadow:0 0 6px rgba(34,211,238,.45)}
+html.pal-6 .pk .pp.lo{background:transparent;color:#67dcf2;border:1.5px solid #22c3e6;box-shadow:none}
+html.pal-6 .big .c{background:#22d3ee;color:#03121a;box-shadow:0 0 18px rgba(34,211,238,.6),0 0 4px rgba(34,211,238,.9)}
+html.pal-6 .big .c.m{background:#0fb5d6;color:#03121a;box-shadow:0 0 12px rgba(34,211,238,.45)}
+html.pal-6 .big .c.lo{background:transparent;color:#67dcf2;border:2px solid #22c3e6;box-shadow:none}
+html.pal-6 .pk:not(.lean):not(.low) b,html.pal-6 .big:not(.lean) b{color:#ffffff}
+/* κάτω από 1.30: πραγματική αλλά δεν προτείνεται */
+html.pal-6 .pk.low .pp{background:#3a4660;color:#cfd8e6;box-shadow:none}html.pal-6 .pk.low b{color:var(--mut)}
+/* «αν έπαιζες κάτι»: πορτοκαλί περίγραμμα, χωρίς λάμψη */
+html.pal-6 .pk.lean,html.pal-6 .big.lean{opacity:1!important}
+html.pal-6 .pk.lean .pp{background:transparent;color:var(--leant);border:1.5px dashed var(--lean);box-shadow:none}
+html.pal-6 .pk.lean b{color:var(--leant);font-weight:600}html.pal-6 .pk.lean span:last-child{color:var(--lean)}
+html.pal-6 .big.lean .c{background:transparent;color:var(--leant);border:2px dashed var(--lean);box-shadow:none}
+html.pal-6 .big.lean b{color:var(--leant)}html.pal-6 .big.lean small{color:var(--lean)!important}
+html.pal-7{--bg:#1c2f52;--card:#263c64;--ink:#eaf1fb;--mut:#c2cfe2;--line:#3c5582;--acc:#22c3e6;--acc2:#67dcf2;--hi:#ffcf5a;--w:#2fbf6a;--d:#c9a227;--l:#ff6b6b;--live:#ff4d4d;--sel:#205a70;--okb:#16391f;--okt:#85e0a8;--nob:#4a1f24;--not:#ffb3b3;--onacc:#03121a;--lean:#f5a524;--leant:#ffc864;color-scheme:dark}
+html.pal-7 header{background:#21365d}html.pal-7 nav.tabs{background:#21365d}html.pal-7 .days button[aria-pressed=true]{color:#1a1400}
+html.pal-7 .chips button,html.pal-7 .btn.g,html.pal-7 .sh .top .x,html.pal-7 .sh .top .bell{background:#33497a;color:var(--ink)}html.pal-7 .sh .top .bell.on{background:var(--acc)}
+html.pal-7 .chips button[aria-pressed=true],html.pal-7 .btn,html.pal-7 .odds button.in,html.pal-7 .odds button.in b{color:var(--onacc)}html.pal-7 .btn.g{color:var(--ink)}html.pal-7 .chips button[aria-pressed=true]{background:var(--acc)}
+html.pal-7 .bars div{background:#2e4470}html.pal-7 .bars div.sel{background:var(--sel)}html.pal-7 .odds button{background:#2e4470}html.pal-7 .tools input[type=search]{background:var(--card);color:var(--ink)}
+html.pal-7 .ag span,html.pal-7 table.st tr.me td{background:#3b3212;color:#f3d878}html.pal-7 .sl .rm{background:#4a2323}html.pal-7 .toast{background:#eaf1fb;color:#1c2f52}
+/* πραγματικές προτάσεις: φωτεινές, με λάμψη */
+html.pal-7 .pk .pp{background:#22d3ee;color:#03121a;box-shadow:0 0 10px rgba(34,211,238,.65)}
+html.pal-7 .pk .pp.m{background:#0fb5d6;color:#03121a;box-shadow:0 0 6px rgba(34,211,238,.45)}
+html.pal-7 .pk .pp.lo{background:transparent;color:#67dcf2;border:1.5px solid #22c3e6;box-shadow:none}
+html.pal-7 .big .c{background:#22d3ee;color:#03121a;box-shadow:0 0 18px rgba(34,211,238,.6),0 0 4px rgba(34,211,238,.9)}
+html.pal-7 .big .c.m{background:#0fb5d6;color:#03121a;box-shadow:0 0 12px rgba(34,211,238,.45)}
+html.pal-7 .big .c.lo{background:transparent;color:#67dcf2;border:2px solid #22c3e6;box-shadow:none}
+html.pal-7 .pk:not(.lean):not(.low) b,html.pal-7 .big:not(.lean) b{color:#ffffff}
+/* κάτω από 1.30: πραγματική αλλά δεν προτείνεται */
+html.pal-7 .pk.low .pp{background:#3a4660;color:#cfd8e6;box-shadow:none}html.pal-7 .pk.low b{color:var(--mut)}
+/* «αν έπαιζες κάτι»: πορτοκαλί περίγραμμα, χωρίς λάμψη */
+html.pal-7 .pk.lean,html.pal-7 .big.lean{opacity:1!important}
+html.pal-7 .pk.lean .pp{background:transparent;color:var(--leant);border:1.5px dashed var(--lean);box-shadow:none}
+html.pal-7 .pk.lean b{color:var(--leant);font-weight:600}html.pal-7 .pk.lean span:last-child{color:var(--lean)}
+html.pal-7 .big.lean .c{background:transparent;color:var(--leant);border:2px dashed var(--lean);box-shadow:none}
+html.pal-7 .big.lean b{color:var(--leant)}html.pal-7 .big.lean small{color:var(--lean)!important}
 /* δοκιμαστικοί χρωματισμοί (μόνο με ?pal=1..4, για να διαλέξει ο χρήστης) */
 html.pal-1{--bg:#121417;--card:#1b1e23;--ink:#eef0f3;--mut:#a7afba;--line:#2c3139;--acc:#3b7cf5;--acc2:#6ea1ff;--hi:#ffc845;--w:#2fbf6a;--d:#c9a227;--l:#ff6b6b;--live:#ff4d4d;--sel:#1e335a;--okb:#16391f;--okt:#85e0a8;--nob:#4a1f24;--not:#ffb3b3;--onacc:#ffffff;color-scheme:dark}
 html.pal-1 header{background:#16191e}html.pal-1 nav.tabs{background:#16191e}html.pal-1 .days button[aria-pressed=true]{color:#1a1400}
