@@ -9,6 +9,8 @@ WWW = '/var/www/smartbet'
 LIB = '/var/lib/smartbet'
 SUBS, STATE, KEY = f'{LIB}/subs.json', f'{LIB}/notify_state.json', f'{LIB}/vapid_private.pem'
 
+OFF_T = {'post': 'Αναβολή', 'canc': 'Ακύρωση', 'abn': 'Διακοπή'}   # αγώνες που δεν παίχτηκαν/δεν ολοκληρώθηκαν
+
 def nrm(s):
     s = ''.join(c for c in unicodedata.normalize('NFD', str(s or '')) if not unicodedata.combining(c)).lower().replace('ς', 'σ')
     return re.sub(r'[^a-z0-9α-ω]+', ' ', s).strip()
@@ -99,6 +101,7 @@ def loop():
         o = st.get('m', {}).get(mid)
         if first or o is None: continue
         if r.get('st') in ('live', 'ht', 'fin') and o[2] == 'sched': ev.setdefault(mid, []).append('start')
+        if r.get('st') in OFF_T and o[2] not in OFF_T: ev.setdefault(mid, []).append('off')   # αναβολή / ακύρωση / διακοπή
         if s[0] is not None and o[0] is not None and (s[0], s[1]) != (o[0], o[1]) and (s[0] or 0) + (s[1] or 0) > (o[0] or 0) + (o[1] or 0): ev.setdefault(mid, []).append('goal')
         if 'goal' in ev.get(mid, []):
             try:   # καταγραφή: πότε το είδαμε και από ποια πηγή (για τη μέτρηση ταχύτητας)
@@ -154,6 +157,7 @@ def loop():
                 elif 'goal' in E and 'goal' in F: send(sub, '⚽ Γκολ', sc + mn + extra, f'g{mid}', dead)
                 elif 'void' in E and 'goal' in F: send(sub, '❌ Ακυρώθηκε γκολ', f'Το σκορ γύρισε: {sc}{mn}{extra}', f'g{mid}', dead)
                 if 'start' in E and 'start' in F: send(sub, '▶ Ξεκίνησε', f'{h} – {a}', f's{mid}', dead)
+                if 'off' in E: send(sub, '⛔ ' + OFF_T[r['st']], f'{h} – {a}', f'o{mid}', dead)
                 if 'ht' in E and 'ht' in F: send(sub, '⏸ Ημίχρονο', sc, f'h{mid}', dead)
                 if 'fin' in E and 'fin' in F: send(sub, '🏁 Τελικό', sc, f'f{mid}', dead)
                 continue
@@ -171,6 +175,8 @@ def loop():
                 send(sub, '❌ Ακυρώθηκε γκολ', f'Το σκορ γύρισε: {sc}{mn}{extra}', f'g{mid}', dead)
             elif 'start' in E and isfav and pr.get('favs', True):
                 send(sub, '▶ Ξεκίνησε', f'{h} – {a}', f's{mid}', dead)
+            if 'off' in E and (inslip or (isfav and pr.get('favs', True))):
+                send(sub, '⛔ ' + OFF_T[r['st']], f'{h} – {a}' + (' · στο δελτίο μετράει με απόδοση 1.00' if inslip and r['st'] != 'abn' else ''), f'o{mid}', dead)
             if 'fin' in E and (isfav and pr.get('favs', True)) and not inslip:
                 send(sub, '🏁 Τελικό', sc, f'f{mid}', dead)
         # δελτία: κερδίζει live / κέρδισε / χάθηκε
@@ -181,6 +187,7 @@ def loop():
             for w in W:
                 r = rows.get(rid(w['d'], w['c']), (None, None))[1]
                 if not r or r.get('st') == 'sched': stt.append('wait'); continue
+                if r.get('st') in ('post', 'canc'): stt.append('won'); continue   # αναβολή/ακύρωση: η επιλογή μετράει με απόδοση 1.00
                 ok = settle(w['k'], r.get('hg') or 0, r.get('ag') or 0)
                 stt.append(('won' if ok else 'lost') if r.get('st') == 'fin' else ('ok' if ok else 'no'))
             if 'lost' in stt: s = 'lost'

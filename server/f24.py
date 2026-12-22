@@ -30,7 +30,9 @@ def save(p, v):
 # ---------- ανάγνωση ----------
 def status(s):
     n = str((s or {}).get('name') or '').lower()
-    if 'postp' in n or 'canc' in n or 'aband' in n or 'susp' in n or 'int' == n[:3]: return 'post'
+    if 'postp' in n: return 'post'          # αναβολή
+    if 'canc' in n: return 'canc'           # ακύρωση
+    if 'aband' in n or 'susp' in n or 'int' == n[:3]: return 'abn'   # διακοπή
     if (s or {}).get('is_ended'): return 'fin'
     if n in ('ht', 'half time', 'halftime', 'h-t'): return 'ht'
     if (s or {}).get('in_play'): return 'live'
@@ -182,11 +184,15 @@ def base(r):
     o['hg'], o['ag'], o['st'], o['min'] = r['raw']
     return o
 
+OFF = ('post', 'canc', 'abn')   # αναβολή / ακύρωση / διακοπή
+
 def merge(r, f, ok=True):
     """Κύρια πηγή το Futbol24. Το Flashscore μένει όταν: το Futbol24 δεν δουλεύει, ο αγώνας δεν υπάρχει εκεί,
     έχει αναβληθεί, ή δεν έχει ξεκινήσει ακόμη στο Futbol24 (ενώ το Flashscore τον δείχνει σε εξέλιξη)."""
     r = base(r)
-    if not ok or not f or f.get('st') in ('post', 'sched') or f.get('hg') is None: return r
+    if ok and f and f.get('st') in OFF and r.get('st') in ('sched', None):   # αναβολή/ακύρωση/διακοπή από το Futbol24
+        o = dict(r); o.update(st=f['st'], min=None, src='f24', raw=[r.get('hg'), r.get('ag'), r.get('st'), r.get('min')]); return o
+    if not ok or not f or f.get('st') in OFF + ('sched',) or f.get('hg') is None: return r
     o = dict(r)
     o.update(hg=f['hg'], ag=f['ag'], st=f['st'], min=f.get('min') if f['st'] == 'live' else None, src='f24',
              raw=[r.get('hg'), r.get('ag'), r.get('st'), r.get('min')])
@@ -216,7 +222,7 @@ def guard(F, pairs, W, bad, dis, now, sure):
     dropped = []
     for key, fid in list(pairs.items()):
         r, f = W.get(key), F.get(fid)
-        if not r or not f or f['st'] in ('post', 'sched') or r.get('st') not in ('live', 'ht', 'fin'):
+        if not r or not f or f['st'] in OFF + ('sched',) or r.get('st') not in ('live', 'ht', 'fin'):
             dis.pop(key, None); continue          # αν ο μάρτυρας δεν έχει ξεκινήσει ακόμη: μπορεί να είναι απλή καθυστέρηση
         rh, ra, fh, fa = r.get('hg'), r.get('ag'), f.get('hg'), f.get('ag')
         if None in (rh, ra, fh, fa): dis.pop(key, None); continue

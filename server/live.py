@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 OUT = os.environ.get('SB_OUT', '/var/www/smartbet/live.json')
 UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
-ROW = re.compile(r'<span(?: class="(live)")?>([^<]*)</span>([^<]*)<a href="/match/([A-Za-z0-9]+)/[^"]*"(?: class="(sched|live|fin)")?>([^<]*)</a>')
+ROW = re.compile(r'<span(?: class="(live)")?>((?:[^<]|<del>[^<]*</del>|<s>[^<]*</s>)*)</span>([^<]*)<a href="/match/([A-Za-z0-9]+)/[^"]*"(?: class="(sched|live|fin)")?>([^<]*)</a>')
 COMP = re.compile(r'<h4>([^<]*)')
 
 def athens_now():
@@ -27,6 +27,14 @@ def fetch(url, ua=None):
     with urllib.request.urlopen(req, timeout=25) as r:
         return r.read().decode('utf-8', 'replace')
 
+def OFF_OF(txt):
+    """Αγώνας που δεν θα παιχτεί/δεν ολοκληρώθηκε: 'post' αναβολή, 'canc' ακύρωση, 'abn' διακοπή."""
+    t = str(txt or '').lower()
+    if re.search(r'postp|αναβολ|αναβλ', t): return 'post'
+    if re.search(r'cancel|canc\.|ακυρ', t): return 'canc'
+    if re.search(r'abandon|abn\.|interrupt|διακοπ', t): return 'abn'
+    return None
+
 def parse(page):
     i = page.find('id="score-data"')
     if i < 0: return None
@@ -40,7 +48,8 @@ def parse(page):
         teams = html.unescape(teams).strip()
         if ' - ' not in teams: continue
         h, a = teams.split(' - ', 1)
-        span = html.unescape(span).strip(); score = html.unescape(score).replace('\xa0', ' ').strip()
+        off = OFF_OF(re.sub(r'<[^>]+>', ' ', span))   # «18:30 Postponed»: αναβολή / ακύρωση / διακοπή
+        span = html.unescape(re.sub(r'<(del|s)>[^<]*</\1>', '', span)).strip(); score = html.unescape(score).replace('\xa0', ' ').strip()
         g = re.fullmatch(r'(\d+)\s*-\s*(\d+)', score)
         hg, ag = (int(g.group(1)), int(g.group(2))) if g else (None, None)
         t, mnt, st = None, None, cls
@@ -51,6 +60,7 @@ def parse(page):
             elif span.upper().startswith(('HALF', 'HT')): st = 'ht'
             else: mnt = span
         if cls == 'live' and st != 'ht': st = 'live'
+        if off: st, mnt = off, None
         out = [x for x in out if x['id'] != mid]  # η σελίδα δείχνει μερικούς αγώνες και στην κορυφή («προτεινόμενοι»)
         out.append({'id': mid, 'comp': comp, 't': t, 'h': h.strip(), 'a': a.strip(), 'st': st, 'min': mnt, 'hg': hg, 'ag': ag})
     return out
@@ -70,7 +80,8 @@ def parse_ag(page):
         nums = re.findall(r'(?<![\d:])(\d{1,2})(?![\d:])', re.sub(r'<[^>]+>', ' ', sc.group(1)) if sc else '')
         g = (int(nums[0]), int(nums[1])) if len(nums) >= 2 else None
         n = int(stt.group(1)) if stt else 0
-        if n == 4 or re.search(r'Τελ|FT', txt): st = 'fin'
+        if OFF_OF(txt): st = OFF_OF(txt)
+        elif n == 4 or re.search(r'Τελ|FT', txt): st = 'fin'
         elif re.search(r'Ημ|HT', txt): st = 'ht'
         elif re.search(r'\d', txt) or n in (2, 3): st = 'live'
         else: st = 'sched'
@@ -200,6 +211,22 @@ def run_once(prev):
                 if a.get('agu'): AGU[f'{d}|{c}'] = a['agu']
         for key, r in f24.cp_rows({'ag': ag}, load_json(f24.OUT, {}) or {}, CP, load_json(f'{WWW}/fsd/map.json', {}) or {}, AGU).items():
             d, c = key.split('|'); cpl.setdefault(d, {})[c] = r
+        # ΟΠΑΠ: αγώνας που έχει «παγώσει» (SUSPENDED/CANCELLED/POSTPONED) και 20΄ μετά την ώρα του δεν έχει ξεκινήσει σε καμία πηγή → αναβολή
+        OP = {}
+        for d, doc in ((load_json(f'{WWW}/data/opap.json', {}) or {}).get('days') or {}).items():
+            for x in doc.get('matches') or []: OP[(d, str(x.get('id')))] = str(x.get('st') or '').upper()
+        MAPX = load_json(f'{WWW}/fsd/map.json', {}) or {}
+        FSR = {r['id']: r for rows in days.values() for r in rows}
+        for d, c in CP.items():
+            for m in c.get('matches') or []:
+                st = OP.get((d, str(m.get('oid'))), '')
+                if not st or st in ('ACTIVE', 'FINISHED', 'OPEN', 'LIVE', 'INPLAY', 'IN_PLAY'): continue
+                try: ko = datetime.fromisoformat(f"{d}T{m['t']}:00+02:00")
+                except Exception: continue
+                if now.replace(tzinfo=None) < ko.replace(tzinfo=None) + timedelta(minutes=20): continue
+                key = f"{d}|{m['c']}"; fr = FSR.get(MAPX.get(key)); cr = (cpl.get(d) or {}).get(str(m['c']))
+                if (fr and fr.get('st') not in ('sched', None)) or (cr and cr.get('st') not in ('sched', None)): continue
+                cpl.setdefault(d, {})[str(m['c'])] = {'id': 'cp:' + key, 'st': 'canc' if 'CANC' in st else 'post', 'min': None, 'hg': None, 'ag': None, 'src': 'opap', 'opst': st}
     except Exception as e: ERRS['cp'] = f'{type(e).__name__}: {e}'[:200]
     doc = {'updated': now.strftime('%Y-%m-%dT%H:%M:%S'), 'tz': 'Europe/Athens', 'src': 'flashscore.mobi', 'err': err, 'jobs': [u for _, u in jobs], 'errs': ERRS, 'days': days, 'ag': ag, 'cp': cpl, 'lst': lst}
     tmp = OUT + '.tmp'

@@ -527,7 +527,10 @@ def archive(d, c, R, M, now):
         elif now < ko and e: e.clear()
         r = live.get(M.get(f"{d}|{m['c']}")) or agl.get(a.get('agu') or e.get('agu') or '')
         if a.get('agu') and e: e['agu'] = a['agu']
-        if e and r and r.get('st') == 'fin' and r.get('hg') is not None: e['s'] = [r['hg'], r['ag']]
+        if e and r and r.get('st') == 'fin' and r.get('hg') is not None: e['s'] = [r['hg'], r['ag']]; e.pop('off', None)
+        q = (((LJ.get('cp') or {}).get(d) or {}).get(k)) or {}
+        off = next((x.get('st') for x in (q, r or {}) if x.get('st') in ('post', 'canc', 'abn')), None)
+        if e and off and 's' not in e: e['off'] = off   # αναβολή / ακύρωση / διακοπή: δεν μετράει στον απολογισμό
         if e: day[k] = e
         elif k in day and now < ko: del day[k]
     keep = (now + timedelta(hours=2) - timedelta(days=60)).date().isoformat()

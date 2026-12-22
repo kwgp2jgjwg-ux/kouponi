@@ -99,6 +99,8 @@ async function run(){
       if (want.join() !== got.join()) le.push(`${d}: παίζονται ${want.join(',') || '—'} · στο Live ${got.join(',') || '—'}`);
       if (d === d0) for (const m of D.cp[d].matches || []){ const ko = new Date(d + 'T' + m.t + ':00+02:00').getTime(), l = f('live')(d, m);
         if (now > ko + 10*60000 && now < ko + 100*60000 && !(l && l.st !== 'sched')) lost.push(`${m.c} ${m.h}–${m.a} (${m.t}): άρχισε αλλά δεν έχει ζωντανό σκορ`) } }
+    { const offs = []; for (const d of days) for (const m of D.cp[d].matches || []){ const l = f('live')(d, m); if (l && ['post', 'canc', 'abn'].includes(l.st)) offs.push(`${m.c} ${m.h}–${m.a} (${d.slice(5)} ${m.t}): ${({post: 'Αναβολή', canc: 'Ακύρωση', abn: 'Διακοπή'})[l.st]}${l.src === 'opap' ? ' (ΟΠΑΠ)' : ''}`) }
+      add('ok', `Αναβολές / ακυρώσεις / διακοπές: ${offs.length}` + (offs.length ? ' — φαίνονται με κόκκινη ετικέτα, στα δελτία μετράνε 1.00' : ''), offs.join('\n')) }
     chk(!le.length, `🔴 Live: δείχνει ακριβώς τους αγώνες του κουπονιού που παίζονται τώρα (${ln})`, le.join('\n'));
     add(lost.length ? 'warn' : 'ok', 'Ζωντανό σκορ: κάθε αγώνας του κουπονιού που άρχισε φαίνεται στο Live' + (lost.length ? ' (λείπουν ' + lost.length + ')' : ''), lost.join('\n')) }
   Object.assign(S, save);
