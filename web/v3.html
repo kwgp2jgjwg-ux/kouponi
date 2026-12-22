@@ -96,6 +96,10 @@ input.num{width:90px;border:1px solid var(--line);border-radius:10px;padding:8px
 /* σκούρο θέμα (προεπιλογή): ξεκουράζει τα μάτια */
 html.dark{--bg:#0d1813;--card:#15231c;--ink:#e2ebe5;--mut:#98ab9f;--line:#26392f;--acc:#239a62;--acc2:#3cbf7c;--hi:#f2c94c;--l:#ef6b6b;--live:#ff5a5a;--sel:#1d3f2d;
   --okb:#173d28;--okt:#7fe0a6;--nob:#4a1f22;--not:#ffaaaa;color-scheme:dark}
+.gate{position:fixed;inset:0;z-index:999;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
+.gate[hidden]{display:none}.gate .bx{width:100%;max-width:340px;text-align:center}.gate h1{font-size:30px;margin:0 0 6px}.gate h1 i{color:var(--acc2);font-style:normal}
+.gate p{color:var(--mut);margin:0 0 18px;font-size:15px}.gate input{width:100%;box-sizing:border-box;font-size:20px;text-align:center;letter-spacing:1px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin-bottom:12px}
+.gate .btn{width:100%;font-size:17px}.gate .er{color:var(--l);min-height:22px;margin-top:10px;font-size:14px}
 html.dark .chips button,html.dark .btn.g,html.dark .sh .top .x{background:#22352b;color:var(--ink)}
 html.dark .chips button[aria-pressed=true]{background:var(--acc);color:#fff}
 html.dark .tools input[type=search]{background:var(--card);color:var(--ink)}
@@ -125,6 +129,8 @@ html.dark header{background:#0a2a1f}
 </nav>
 <div class="sheet" id="sheet"><div class="bg" data-close></div><div class="pn" id="pn"></div></div>
 <div class="toast" id="toast"></div>
+<div class="gate" id="gate" hidden><form class="bx" id="gform" autocomplete="off"><h1>SmartBet<i>.</i></h1><p>Γράψε τον προσωπικό σου κωδικό.<br>Θα τον ζητήσει μόνο αυτή τη φορά.</p>
+<input id="gcode" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="π.χ. GIORGOS-123456" aria-label="Κωδικός πρόσβασης"><button class="btn" type="submit" id="gbtn">Είσοδος</button><div class="er" id="gerr"></div></form></div>
 <script>
 'use strict';
 /* ================= Δεδομένα: ένα ενιαίο φύλλο ανά αγώνα =================
@@ -734,7 +740,7 @@ async function pushOff(){const reg = await swReg(); const sub = reg && await reg
 function pushBox(){
   const ios = /iPhone|iPad/.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const P = S.pushP;
-  return `<h2>Ειδοποιήσεις</h2><div class="sec" style="margin:0">${!PUSH.ok && ios && !standalone ? '<div class="why">Στο iPhone οι ειδοποιήσεις δουλεύουν όταν η εφαρμογή είναι στην αρχική οθόνη: Safari → κουμπί κοινοποίησης → «Προσθήκη στην αρχική οθόνη», και άνοιξέ την από εκεί.</div>' : !PUSH.ok ? '<div class="why">Αυτός ο browser δεν υποστηρίζει ειδοποιήσεις.</div>' :
+  return (S.me && S.me.admin ? '<a class="btn g" href="admin.html" style="display:block;text-align:center;text-decoration:none;margin:0 0 12px;line-height:22px">🔑 Κωδικοί πρόσβασης</a>' : '') + `<h2>Ειδοποιήσεις</h2><div class="sec" style="margin:0">${!PUSH.ok && ios && !standalone ? '<div class="why">Στο iPhone οι ειδοποιήσεις δουλεύουν όταν η εφαρμογή είναι στην αρχική οθόνη: Safari → κουμπί κοινοποίησης → «Προσθήκη στην αρχική οθόνη», και άνοιξέ την από εκεί.</div>' : !PUSH.ok ? '<div class="why">Αυτός ο browser δεν υποστηρίζει ειδοποιήσεις.</div>' :
     S.push ? `${[['goals','⚽ Γκολ στους αγώνες των δελτίων μου'],['slips','🎉 Δελτίο που κερδίζει live / κέρδισε / χάθηκε'],['favs','⭐ Γκολ, έναρξη και τελικό των ομάδων μου'],['comeback','🔥 Ανατροπή; Μεγάλο φαβορί που δεν κερδίζει αλλά πιέζει'],['sys','🖥️ Ο υπολογιστής σταμάτησε να στέλνει κουπόνι']].map(([k,l]) => `<label class="kv" style="align-items:center"><span>${l}</span><input type="checkbox" data-pp="${k}" ${P[k]!==false?'checked':''} style="width:22px;height:22px;accent-color:var(--acc2)"></label>`).join('')}<button class="btn" id="ptest" style="margin-top:8px">📨 Δοκιμαστική ειδοποίηση</button><div class="lg" style="margin-top:4px">Έρχεται σε 30 δευτερόλεπτα: πάτα το και κλείσε την οθόνη, για να δεις ότι έρχεται και με το κινητό αφημένο.</div><button class="btn g" id="poff" style="margin-top:8px">Απενεργοποίηση</button>`
     : `<div class="why" style="margin-top:0">Γκολ στα δελτία σου, δελτίο που κερδίζει live, και οι ομάδες που ακολουθείς — εσύ διαλέγεις τι θέλεις.</div><button class="btn" id="pon" style="margin-top:8px">Ενεργοποίηση ειδοποιήσεων</button>`}</div>`}
 
@@ -868,6 +874,32 @@ document.addEventListener('change', e => {if (e.target.id === 'scanf' && e.targe
   if (e.target.id === 'onlyCp'){S.onlyCp = e.target.checked; ls.set('onlyCp', S.onlyCp); render()}
   if (e.target.dataset.pp){S.pushP[e.target.dataset.pp] = e.target.checked; ls.set('pushP', S.pushP); pushSync()}});
 if (S.push) swReg().then(() => pushSync());
+/* ===== Προσωπικός κωδικός πρόσβασης (μία φορά ανά κινητό) ===== */
+const GATE = {chk: /[?&]check=1/.test(location.search)};
+const _fetch = window.fetch.bind(window);
+window.fetch = async (u, o) => {const r = await _fetch(u, o);
+  if (r.status === 401 && typeof u === 'string' && u.startsWith('in/') && !GATE.chk && !u.startsWith('in/me') && !u.startsWith('in/login')) gateCheck(true);
+  return r};
+function gateShow(msg){$('gate').hidden = false; $('gerr').textContent = msg || ''; setTimeout(() => {try{$('gcode').focus()}catch(e){}}, 50)}
+async function gateLogin(code){const r = await _fetch('in/login', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({code})}); let j = {}; try{j = await r.json()}catch(e){}
+  return {ok: r.ok && j.ok, j}}
+function gateOK(j){S.me = {name: j.name, admin: j.admin}; try{localStorage.setItem('sb3-gok', '1')}catch(e){} $('gate').hidden = true; if (j.admin) try{render()}catch(e){}}
+async function gateCheck(again){if (GATE.chk) return;
+  try{const r = await _fetch('in/me', {method:'POST', headers:{'Content-Type':'text/plain'}, body:'{}'});
+    if (r.ok){const j = await r.json(); gateOK(j); return}
+    if (r.status !== 401) return;   // ο server δεν απαντά σωστά: δεν κλειδώνει την εφαρμογή γι' αυτό
+    let saved = ''; try{saved = localStorage.getItem('sb3-code') || ''}catch(e){}
+    if (saved){const x = await gateLogin(saved); if (x.ok){gateOK(x.j); if (again) toast('Συνδέθηκες ξανά'); if (S.push) pushSync(); return}
+      if (x.j && x.j.err && /ισχύει|σωστός/.test(x.j.err)){try{localStorage.removeItem('sb3-code'); localStorage.removeItem('sb3-gok')}catch(e){} return gateShow('Ο κωδικός σου δεν ισχύει πια.')}}
+    gateShow()}
+  catch(e){let ok = ''; try{ok = localStorage.getItem('sb3-gok')}catch(x){} if (!ok) gateShow('Δεν υπάρχει σύνδεση.')}}
+$('gform').addEventListener('submit', async e => {e.preventDefault(); const v = $('gcode').value.trim(); if (!v) return;
+  $('gbtn').disabled = true; $('gerr').textContent = '';
+  try{const x = await gateLogin(v); if (x.ok){try{localStorage.setItem('sb3-code', v)}catch(e){} gateOK(x.j); toast('Καλώς ήρθες, ' + (x.j.name || '')); if (S.push) pushSync(); render()}
+    else $('gerr').textContent = (x.j && x.j.err) || 'Δεν έγινε. Δοκίμασε ξανά.'}
+  catch(e){$('gerr').textContent = 'Δεν υπάρχει σύνδεση. Δοκίμασε ξανά.'}
+  $('gbtn').disabled = false});
+gateCheck();
 load(true); setInterval(() => {if (!document.hidden) load()}, 60000);
 // ζωντανά σκορ κάθε 15'' (μόνο το live.json)
 setInterval(async () => {if (document.hidden || !['games', 'slip', 'lad'].includes(S.tab)) return; const l = await getJ('live.json'); if (!l || l.updated === (D.live || {}).updated) return;

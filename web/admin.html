@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<title>SmartBet · Κωδικοί πρόσβασης</title>
+<style>
+:root{--bg:#0d1813;--card:#15231c;--ink:#e2ebe5;--mut:#98ab9f;--line:#26392f;--acc:#239a62;--l:#ef6b6b;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;padding:14px 12px 40px;max-width:720px;margin:auto}
+h1{font-size:22px;margin:4px 0 2px}.mut{color:var(--mut);font-size:13px}
+.sec{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0}
+input{font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0f1d16;color:var(--ink);box-sizing:border-box}
+button{border:0;border-radius:10px;padding:9px 12px;font-weight:700;background:var(--acc);color:#fff;font-size:14px;min-height:40px}
+button.g{background:#22352b;color:var(--ink)}button.r{background:#5a2626}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.u{border-top:1px solid var(--line);padding:10px 0}.u:first-child{border-top:0}
+.code{font:700 18px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.5px;user-select:all}
+.off{opacity:.5}.tag{font-size:11px;border-radius:6px;padding:1px 6px;background:#22352b;margin-left:6px}
+.er{color:var(--l);min-height:20px}.ok{color:#3cbf7c}
+a{color:#3cbf7c}
+</style></head><body>
+<a href="./">← Πίσω στην εφαρμογή</a>
+<h1>Κωδικοί πρόσβασης</h1>
+<div class="mut">Κάθε άτομο έχει δικό του κωδικό. Τον γράφει μία φορά στο κινητό του. Αν τον κόψεις, η εφαρμογή σταματά να δουλεύει γι' αυτόν (και οι ειδοποιήσεις του).</div>
+<div id="err" class="er"></div>
+<div id="box" hidden>
+ <div class="sec"><b>Νέος κωδικός</b>
+  <div class="row" style="margin-top:8px"><input id="nm" placeholder="Όνομα (π.χ. Γιώργος)" maxlength="40" style="flex:1;min-width:160px">
+   <label class="mut">Όριο AI/ημέρα <input id="lim" type="number" min="0" max="1000" style="width:80px"></label>
+   <label class="mut"><input id="adm" type="checkbox"> διαχειριστής</label>
+   <button id="add">Φτιάξε κωδικό</button></div>
+  <div class="mut" style="margin-top:6px">0 στο όριο = χωρίς όριο. Ο διαχειριστής δεν έχει όριο και μπαίνει σε αυτή τη σελίδα.</div>
+  <div id="newc"></div>
+ </div>
+ <div class="sec" id="list"></div>
+</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+let TOK = '';
+try{const m = location.hash.match(/[#&]t=([^&]+)/); if (m){TOK = decodeURIComponent(m[1]); sessionStorage.setItem('sbadm', TOK); history.replaceState(null, '', location.pathname)} else TOK = sessionStorage.getItem('sbadm') || ''}catch(e){}
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const when = t => t ? new Date(t * 1000).toLocaleString('el-GR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : '—';
+async function call(b){const r = await fetch('in/users', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify(TOK ? {...b, token: TOK} : b)});
+  let j = {}; try{j = await r.json()}catch(e){} if (!r.ok) throw new Error(j.err || 'Σφάλμα ' + r.status); return j}
+function draw(j){$('box').hidden = false; $('err').textContent = ''; if ($('lim').value === '') $('lim').value = j.def;
+  $('list').innerHTML = '<b>Κωδικοί (' + j.codes.length + ')</b>' + (j.codes.length ? '' : '<div class="mut" style="margin-top:6px">Δεν υπάρχει ακόμη κανένας. Φτιάξε πρώτα τον δικό σου, με «διαχειριστής».</div>') +
+    j.codes.map(c => `<div class="u ${c.on ? '' : 'off'}"><div><b>${esc(c.name)}</b>${c.admin ? '<span class="tag">διαχειριστής</span>' : ''}${c.on ? '' : '<span class="tag">κομμένος</span>'}</div>
+      <div class="code">${esc(c.show)}</div>
+      <div class="mut">AI σήμερα: ${c.today}${c.admin ? '' : ' / ' + (c.lim || '∞')} · σύνολο ${c.tot} · τελευταία χρήση ${when(c.seen)}</div>
+      <div class="row" style="margin-top:6px">${c.on ? `<button class="g" data-op="off" data-c="${esc(c.code)}">Κόψε</button>` : `<button class="g" data-op="on" data-c="${esc(c.code)}">Άνοιξε ξανά</button>`}
+        ${c.admin ? '' : `<button class="g" data-op="lim" data-c="${esc(c.code)}" data-l="${c.lim}">Όριο AI</button>`}
+        <button class="r" data-op="del" data-c="${esc(c.code)}" data-n="${esc(c.name)}">Σβήσε</button></div></div>`).join('')}
+async function refresh(){try{draw(await call({op: 'list'}))}catch(e){$('box').hidden = true; $('err').textContent = e.message === 'Μόνο ο διαχειριστής.' ? 'Μπες από την εφαρμογή με κωδικό διαχειριστή, ή από την επέκταση στον υπολογιστή (κουμπί «Κωδικοί πρόσβασης»).' : e.message}}
+$('add').onclick = async () => {const name = $('nm').value.trim(); if (!name) return $('nm').focus();
+  try{const before = new Set(((await call({op: 'list'})).codes || []).map(c => c.code));
+    const j = await call({op: 'add', name, lim: +$('lim').value || 0, admin: $('adm').checked ? 1 : 0}); draw(j); $('nm').value = ''; $('adm').checked = false;
+    const n = j.codes.find(c => !before.has(c.code));
+    if (n) $('newc').innerHTML = `<div style="margin-top:10px" class="ok">Έτοιμος ο κωδικός για ${esc(n.name)}:</div><div class="code" style="font-size:22px">${esc(n.show)}</div><div class="mut">Στείλ' τον μόνο σε αυτό το άτομο. Τον γράφει μία φορά όταν ανοίξει την εφαρμογή.</div>`}
+  catch(e){$('err').textContent = e.message}};
+$('list').onclick = async e => {const b = e.target.closest('button[data-op]'); if (!b) return; const op = b.dataset.op, code = b.dataset.c; const x = {op, code};
+  if (op === 'del' && !confirm('Να σβηστεί οριστικά ο κωδικός του/της ' + b.dataset.n + ';')) return;
+  if (op === 'lim'){const v = prompt('Ερωτήσεις AI την ημέρα (0 = χωρίς όριο):', b.dataset.l); if (v === null) return; x.lim = Math.max(0, parseInt(v, 10) || 0)}
+  try{draw(await call(x))}catch(er){$('err').textContent = er.message}};
+refresh();
+</script></body></html>

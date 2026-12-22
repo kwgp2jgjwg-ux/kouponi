@@ -15,6 +15,7 @@ install -o sbapp -g sbapp -m 0644 "$DIR/web/stats_proto.html" /var/www/smartbet/
 install -o sbapp -g sbapp -m 0644 "$DIR/web/stats_proto.html" /var/www/smartbet/stats.html
 install -o sbapp -g sbapp -m 0644 "$DIR/web/v3.html" /var/www/smartbet/v3.html
 install -o sbapp -g sbapp -m 0644 "$DIR/web/check.html" /var/www/smartbet/check.html
+install -o sbapp -g sbapp -m 0644 "$DIR/web/admin.html" /var/www/smartbet/admin.html
 install -o sbapp -g sbapp -m 0644 "$DIR/web/v3.html" /var/www/smartbet/index.html
 install -o sbapp -g sbapp -m 0644 "$DIR/web/old_favs.json" /var/www/smartbet/old_favs.json
 rm -f /var/www/smartbet/scantest.html

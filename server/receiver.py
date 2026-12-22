@@ -2,6 +2,7 @@
 """SmartBet – δέκτης κουπονιού Agones. Τα στοιχεία τα στέλνει ο Chrome του χρήστη (από την ίδια τη σελίδα agones.gr).
 Δέχεται μόνο με σωστό κλειδί (ελέγχεται το sha256 του) και μόνο κουπόνι που περνά τους ελέγχους. Γράφει /var/www/smartbet/data/agones.json."""
 import hashlib, json, os, re, sys, threading, time, unicodedata
+import access
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
@@ -185,12 +186,20 @@ def save_sub(b):
                 watch.append({'d': w['d'], 'c': int(w['c']), 'k': str(w.get('k', ''))[:20], 'slip': str(w.get('slip', ''))[:40]})
         pr = {k: bool((b.get('prefs') or {}).get(k, True)) for k in ('goals', 'slips', 'favs', 'comeback', 'sys')}
         S[sid] = {'id': sid, 'sub': {'endpoint': ep, 'keys': {'p256dh': str(keys['p256dh'])[:200], 'auth': str(keys['auth'])[:100]}},
-                  'prefs': pr, 'favs': [str(x)[:60] for x in (b.get('favs') or [])[:400]], 'watch': watch, 'at': int(time.time())}
+                  'prefs': pr, 'favs': [str(x)[:60] for x in (b.get('favs') or [])[:400]], 'watch': watch, 'at': int(time.time()), 'u': str(b.get('_u') or '')}
     os.makedirs(os.path.dirname(SUBS), exist_ok=True)
     json.dump(S, open(SUBS + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(SUBS + '.tmp', SUBS)
     return {'id': sid, 'watch': len((S.get(sid) or {}).get('watch') or [])}
 
 AIKEY = '/var/lib/smartbet/anthropic.key'
+
+def drop_subs(code):
+    """Κομμένος/σβησμένος κωδικός: σταματούν και οι ειδοποιήσεις των κινητών του."""
+    try: S = json.load(open(SUBS, encoding='utf-8'))
+    except Exception: return
+    S2 = {k: v for k, v in S.items() if v.get('u') != code}
+    if len(S2) != len(S):
+        json.dump(S2, open(SUBS + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(SUBS + '.tmp', SUBS)
 
 def aikey():
     try: return open(AIKEY, encoding='utf-8').read().strip()
@@ -461,7 +470,7 @@ def ai_pick(b):
                     FD['slip']['cs'] = [y for y in (FD.get('slip') or {}).get('cs') or [] if str(y) != c]; FD['slip']['note'] = ''
             if ch: json.dump(FA, open(FAV_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(FAV_OUT + '.tmp', FAV_OUT)
         except Exception as ex: print('aifav sync', ex)
-        return 200, {'ok': True, 'ai': e}
+        return 200, {'ok': True, 'ai': e, 'fresh': 1}
 
 STYLE = '''
 Γλώσσα: γράψε σε σωστά, φυσικά ελληνικά, όπως ένας Έλληνας αναλυτής ποδοσφαίρου. Σύντομες, καθαρές προτάσεις. Όχι μεταφράσεις λέξη προς λέξη, όχι αργκό ή εκφράσεις όπως «γκολ-φεστιβάλ».
@@ -669,15 +678,43 @@ def rebuild():
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
-    def _send(self, code, msg):
+    def _send(self, code, msg, cookie=None):
         b = json.dumps(msg, ensure_ascii=False).encode()
         self.send_response(code); self.send_header('Content-Type', 'application/json'); self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Cache-Control', 'no-store')
+        if cookie: self.send_header('Set-Cookie', cookie)
         self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_POST(self):
         try:
             n = int(self.headers.get('Content-Length') or 0)
             if n <= 0 or n > 3_000_000: return self._send(413, {'err': 'μέγεθος'})
             body = json.loads(self.rfile.read(n).decode('utf-8'))
+            # ── προσωπικοί κωδικοί πρόσβασης ──
+            if self.path.startswith('/in/login'):
+                if n > 2000: return self._send(413, {'err': 'μέγεθος'})
+                code, msg, c = access.login(body, access.client_ip(self))
+                return self._send(code, msg, access.set_cookie(c) if c else None)
+            if self.path.startswith('/in/logout'):
+                return self._send(200, {'ok': True}, access.clear_cookie())
+            if self.path.startswith('/in/me'):
+                c, r = access.who(self.headers)
+                return self._send(200, {'ok': True, **access.pub(c, r)}) if c else self._send(401, {'err': 'Χρειάζεται κωδικός.', 'login': 1})
+            if self.path.startswith('/in/users'):   # διαχείριση: με κωδικό διαχειριστή ή με το κλειδί της επέκτασης του υπολογιστή
+                c, r = access.who(self.headers)
+                tok = str(body.get('token', ''))
+                ok = bool(r and r.get('admin')) or (bool(tok) and hashlib.sha256(tok.encode()).hexdigest() == SHA)
+                if not ok and tok: time.sleep(1)
+                code, msg = access.admin(body, ok, drop_subs)
+                return self._send(code, msg)
+            GATED = ('/in/scan', '/in/aicheck', '/in/aifav', '/in/ai', '/in/favs', '/in/sub')
+            if self.path.startswith(GATED) and not self.path.startswith('/in/aikey'):
+                uc, ur = access.who(self.headers)
+                if not uc: return self._send(401, {'err': 'Χρειάζεται κωδικός πρόσβασης.', 'login': 1})
+                body['_u'] = uc
+                costly = self.path.startswith(('/in/scan', '/in/aicheck', '/in/aifav')) or (self.path.startswith('/in/ai') and not self.path.startswith(('/in/aikey',)) and not body.get('peek'))
+                if costly:
+                    okk, why = access.ai_allowed(uc)
+                    if not okk: return self._send(429, {'err': why})
             if self.path.startswith('/in/aikey'):  # το κλειδί της Anthropic για την ανάγνωση δελτίων από φωτογραφία
                 if n > 4000: return self._send(413, {'err': 'μέγεθος'})
                 code, msg = save_aikey(body)
@@ -685,15 +722,19 @@ class H(BaseHTTPRequestHandler):
             if self.path.startswith('/in/scan'):  # φωτογραφία δελτίου → επιλογές (διαβάζει η Anthropic με το κλειδί του server)
                 if n > 3_000_000: return self._send(413, {'err': 'Η φωτογραφία είναι πολύ μεγάλη.'})
                 code, msg = scan_slip(body)
+                if code == 200: access.ai_count(uc)
                 return self._send(code, msg)
             if self.path.startswith('/in/aicheck'):  # το AI κρίνει ένα δελτίο της Σκάλας
                 code, msg = ai_check(body)
+                if code == 200: access.ai_count(uc)
                 return self._send(code, msg)
             if self.path.startswith('/in/aifav'):  # το AI διαλέγει από τους αγώνες των ομάδων μου
                 code, msg = ai_fav(body)
+                if code == 200: access.ai_count(uc)
                 return self._send(code, msg)
             if self.path.startswith('/in/ai'):  # «Γνώμη AI» για έναν αγώνα (με κουμπί)
                 code, msg = ai_pick(body)
+                if code == 200 and msg.get('fresh'): access.ai_count(uc)
                 return self._send(code, msg)
             if self.path.startswith('/in/favs'):  # οι ομάδες που ακολουθεί ένα κινητό, για να βρίσκει ο server το πρόγραμμά τους
                 if n > 40_000: return self._send(413, {'err': 'μέγεθος'})
