@@ -41,6 +41,14 @@ async function run(){
   chk(!miss.length, 'Κάθε αγώνας κουπονιού (σήμερα, αύριο) έχει ανάλυση', miss.slice(0, 15).join('\n'));
   add(pend.length < 15 ? 'ok' : 'warn', 'Αναλύσεις σε εκκρεμότητα: ' + pend.length, pend.slice(0, 10).join('\n'));
 
+  /* 2β. Κάθε αγώνας μία φορά */
+  const nz = x => String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/ς/g,'σ').replace(/\(.*?\)|\bu\s?\d\d\b/g,' ').replace(/[^0-9a-zα-ω]+/g,' ').trim();
+  const dupl = [];
+  for (const d of days){ const M = D.cp[d].matches || [];
+    for (let i = 0; i < M.length; i++) for (let j = i + 1; j < M.length; j++){ const x = M[i], y = M[j];
+      if (x.t === y.t && (nz(x.h) === nz(y.h) || nz(x.a) === nz(y.a) || (x.he && x.he === y.he))) dupl.push(`${d} ${x.c} ${x.h}–${x.a} = ${y.c} ${y.h}–${y.a}`) }}
+  chk(!dupl.length, 'Κάθε αγώνας εμφανίζεται μία φορά', dupl.slice(0, 15).join('\n'));
+
   /* 3. Κανόνες επιλογών */
   const bad13 = [], badDC = [], badOdds = [];
   for (const d of days) for (const m of D.cp[d].matches || []){ const p = f('pick')(d, m), a = p.a; if (!a || !a.pick) continue; const P = f('probs')(a);

@@ -4,7 +4,8 @@
   2. agones.json (Chrome του χρήστη: κωδικοί, ελληνικά ονόματα όπως στο Agones, σύνδεσμος αγώνα),
   3. opap.json  (Chrome του χρήστη, επίσημα δεδομένα Pamestoixima: κωδικοί, όλες οι αποδόσεις ΟΠΑΠ, αγώνες εκτός κουπονιού).
 Αποδόσεις: πάντα του ΟΠΑΠ όταν υπάρχουν. Αγώνες εκτός κουπονιού: ψευδο-κωδικός 100000+ και x=1."""
-import json, os
+import json, os, re, unicodedata
+from difflib import SequenceMatcher
 
 WWW = '/var/www/smartbet'
 OUT = f'{WWW}/data/cpl.json'
@@ -16,6 +17,38 @@ def load(p, d=None):
 def pseudo(eid):
     try: return 100000 + int(eid) % 900000
     except Exception: return 0
+
+def _n(x):
+    x = unicodedata.normalize('NFD', str(x or '').lower()); x = ''.join(ch for ch in x if unicodedata.category(ch) != 'Mn').replace('ς', 'σ')
+    x = re.sub(r'\(.*?\)|\bu\s?\d\d\b|\bρεζ\w*|\bαθλετικ\w*|\bfc\b', ' ', x)
+    return ' '.join(re.sub(r'[^0-9a-zα-ω]+', ' ', x).split())
+
+def _sim(a, b):
+    a, b = _n(a), _n(b)
+    return 1.0 if a and a == b else SequenceMatcher(None, a, b).ratio()
+
+def same_match(x, y):
+    """Ίδιος αγώνας γραμμένος διαφορετικά (Agones / ΟΠΑΠ): ίδια ώρα και ίδιες ομάδες με μικρές διαφορές στο όνομα."""
+    if x.get('t') != y.get('t'): return False
+    sh = max(_sim(x['h'], y['h']), _sim(x.get('he') or '', y.get('he') or '') if x.get('he') and y.get('he') else 0)
+    sa = max(_sim(x['a'], y['a']), _sim(x.get('ae') or '', y.get('ae') or '') if x.get('ae') and y.get('ae') else 0)
+    return (max(sh, sa) >= 0.85 and min(sh, sa) >= 0.5) or (sh + sa) / 2 >= 0.75
+
+def dedupe(ms, mk):
+    """Ένας αγώνας μία φορά: αν ο ΟΠΑΠ τον έχει «εκτός κουπονιού» και ο ίδιος υπάρχει με κωδικό, μένει μόνο ο κωδικός,
+    με τα στοιχεία ΟΠΑΠ (αγγλικά ονόματα, αποδόσεις) μεταφερμένα σε αυτόν."""
+    coded = [m for m in ms if not m.get('xo')]; out = list(coded)
+    for x in [m for m in ms if m.get('xo')]:
+        twin = next((m for m in coded if same_match(m, x)), None)
+        if not twin:
+            if not any(same_match(o, x) for o in out if o.get('xo')): out.append(x)
+            continue
+        for k in ('he', 'ae', 'oid'):
+            if x.get(k) and not twin.get(k): twin[k] = x[k]
+        if len(x.get('o') or []) == 3 and len(twin.get('o') or []) != 3: twin['o'] = x['o']
+        xm = mk.pop(str(x['c']), None)
+        if xm and str(twin['c']) not in mk: mk[str(twin['c'])] = xm
+    return out
 
 def build():
     B = (load(f'{WWW}/data/bundle.json', {}) or {}).get('docs') or {}
@@ -54,6 +87,7 @@ def build():
                 x = e.get('mk') or {}
                 if x.get('dc') or x.get('ou') or x.get('gg'):
                     mk[str(c)] = {k: v for k, v in x.items() if v} | {'at': od.get('updated', '')}
+        ms = dedupe(ms, mk)
         if not ms: continue
         coupons[d] = {'date': d, 'updated': max(upd), 'source': 'ΟΠΑΠ + Agones' if od else (base or {}).get('source', ''), 'matches': sorted(ms, key=lambda m: (m.get('xo', 0), m['c']))}
         if mk: markets[d] = {'date': d, 'm': mk, 'updated': max(upd)}
