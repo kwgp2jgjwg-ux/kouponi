@@ -181,12 +181,14 @@ function secR(){const v = SEC === 'r' ? 'o' : SEC.slice(2);
   let H = `<div class="chips">${T.map(([k, l]) => `<button data-s="r_${k}" aria-pressed="${k === v}">${l}</button>`).join('')}</div>`;
   if (!N || v === 'sb') return H + `<div class="note">Η καρτέλα <b>${v === 'sb' ? 'SmartBet' : v === 'ai' ? '🤖 AI' : '⭐ AI ομάδες'}</b> μένει όπως είναι σήμερα.</div>`;
   const [nm, w, n, aw, an, lbl] = N;
-  const ex = [['Μες Σάχρε – Εστεγκάλ', '1-1', true, true], ['Ελ Μασρί – Ελ Γκούνα', '2-1', false, true], ['Μας – Μαχρίμπ', '0-0', true, false], ['Μπράγκα – Βίσεου', '3-1', true, true]];
-  const ok = (s, i) => v === 'x' ? s[2] : i !== 1;
+  const SC = {o:['2-2','1-0','2-1','3-1'], gg:['1-1','2-0','1-2','2-1'], x:['1-1','2-1','0-0','2-0']}[v], AI = [1, 1, 0, 1];
+  const nmz = ['Ομάδα Α – Ομάδα Β', 'Ομάδα Γ – Ομάδα Δ', 'Ομάδα Ε – Ομάδα Ζ', 'Ομάδα Η – Ομάδα Θ'];
+  const hit = sc => {const [a, b] = sc.split('-').map(Number); return v === 'o' ? a + b >= 3 : v === 'gg' ? a > 0 && b > 0 : a === b};
+  const all = SC.filter(hit).length, ai = SC.filter((x, i) => AI[i]), aih = ai.filter(hit).length;
   return H + `<div class="note" style="color:var(--lean)"><b>Παράδειγμα με φανταστικούς αγώνες και νούμερα</b>, για να δεις τη μορφή. Τα πραγματικά ξεκινούν από την ημέρα που θα περάσει η αλλαγή.</div>
    <div class="sec" style="margin:0 0 8px"><div class="big"><div class="c ${pclass(w/n)}">${pc(w/n)}</div><div><b>${w} από ${n} σωστά</b><span>όλα τα ${nm} της λίστας</span></div></div>
    <div class="big" style="margin-top:10px"><div class="c ${pclass(aw/an)}">${pc(aw/an)}</div><div><b>${aw} από ${an} σωστά</b><span>μόνο όσα ${nm} συμφώνησε το 🤖 AI</span></div></div></div>
-   <h2>Χθες: 3/4 σωστά · με ✔ AI: 2/3</h2><div class="list">${ex.map((s, i) => `<div class="row"><div class="cd"><b>${130 + i}</b><small>20:00</small></div><div><div class="tm">${s[0]}</div><div class="lg">${lbl} · 🤖 ${s[3] ? '✔' : '✖'}</div></div><div class="pk"><b class="${ok(s, i) ? 'won' : 'lost'}">${s[1]} ${ok(s, i) ? '✔' : '✖'}</b></div></div>`).join('')}</div>`}
+   <h2>Χθες: ${all}/4 σωστά · με ✔ AI: ${aih}/${ai.length}</h2><div class="list">${SC.map((sc, i) => `<div class="row"><div class="cd"><b>${130 + i}</b><small>20:00</small></div><div><div class="tm">${nmz[i]}</div><div class="lg">${lbl} · 🤖 ${AI[i] ? '✔' : '✖'}</div></div><div class="pk"><b class="${hit(sc) ? 'won' : 'lost'}">${sc} ${hit(sc) ? '✔' : '✖'}</b></div></div>`).join('')}</div>`}
 function render(){$("o").className = ""; $("o").innerHTML = SEC === 'x' ? secX() : SEC === 'g' || SEC === 'gg' ? secG() : secR();
   document.querySelectorAll('main>.chips button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s[0] === SEC[0] || (b.dataset.s === 'g' && SEC === 'gg')))}
 document.addEventListener('click', e => {const b = e.target.closest('[data-s]'); if (!b) return; SEC = b.dataset.s; render(); scrollTo(0, 0)});
