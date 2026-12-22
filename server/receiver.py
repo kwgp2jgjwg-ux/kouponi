@@ -698,7 +698,11 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, {'ok': True}, access.clear_cookie())
             if self.path.startswith('/in/me'):
                 c, r = access.who(self.headers)
-                return self._send(200, {'ok': True, **access.pub(c, r)}) if c else self._send(401, {'err': 'Χρειάζεται κωδικός.', 'login': 1})
+                if not c: return self._send(401, {'err': 'Χρειάζεται κωδικός.', 'login': 1})
+                if not r.get('dev'):
+                    d = access.bind_legacy(c)
+                    if d: return self._send(200, {'ok': True, **access.pub(c, r), 'dev': d}, access.set_cookie(f'{c}.{d}'))
+                return self._send(200, {'ok': True, **access.pub(c, r)})
             if self.path.startswith('/in/users'):   # διαχείριση: με κωδικό διαχειριστή ή με το κλειδί της επέκτασης του υπολογιστή
                 c, r = access.who(self.headers)
                 tok = str(body.get('token', ''))

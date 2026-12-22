@@ -41,18 +41,37 @@ def save(U):
     with os.fdopen(fd, 'w', encoding='utf-8') as f: json.dump(U, f, ensure_ascii=False)
     os.replace(tmp, USERS)
 
-def cookie_code(headers):
+def cookie_val(headers):
+    """cookie = ΚΩΔΙΚΟΣ.κλειδί-συσκευής → (κωδικός, κλειδί συσκευής ή '')"""
     for part in (headers.get('Cookie') or '').split(';'):
         k, _, v = part.strip().partition('=')
-        if k == COOKIE: return norm(v)
-    return ''
+        if k == COOKIE:
+            c, _, d = v.partition('.')
+            return norm(c), re.sub(r'[^a-f0-9]', '', d)[:64]
+    return '', ''
+
+def cookie_code(headers):
+    return cookie_val(headers)[0]
+
+def dev_ok(r, d):
+    """Ένας κωδικός = μία συσκευή. Παλιά σύνδεση χωρίς κλειδί συσκευής περνά μόνο αν ο κωδικός δεν έχει δεθεί ποτέ."""
+    if r.get('dev'): return bool(d) and secrets.compare_digest(d, r['dev'])
+    return not d and not r.get('bound')
 
 def who(headers):
-    """(κωδικός, στοιχεία) για ενεργό κωδικό, αλλιώς (None, None)."""
-    c = cookie_code(headers)
+    """(κωδικός, στοιχεία) για ενεργό κωδικό από τη συσκευή του, αλλιώς (None, None)."""
+    c, d = cookie_val(headers)
     if not c: return None, None
     r = load()['codes'].get(c)
-    return (c, r) if r and r.get('on') else (None, None)
+    return (c, r) if r and r.get('on') and dev_ok(r, d) else (None, None)
+
+def bind_legacy(c):
+    """Παλιά σύνδεση (πριν από το δέσιμο): δένεται τώρα σε αυτή τη συσκευή."""
+    with LOCK:
+        U = load(); r = U['codes'].get(c)
+        if not r or r.get('dev') or r.get('bound'): return None
+        r['dev'] = secrets.token_hex(16); r['bound'] = True; r['devat'] = int(time.time())
+        save(U); return r['dev']
 
 def client_ip(handler):
     xf = (handler.headers.get('X-Forwarded-For') or '').split(',')
@@ -85,9 +104,18 @@ def login(b, ip):
             try: note_fail(c, U, 'κομμένος' if r else None)
             except Exception as e: print('note_fail', e)
             return 403, {'err': 'Ο κωδικός δεν είναι σωστός ή δεν ισχύει πια.'}, None
+        d = re.sub(r'[^a-f0-9]', '', str(b.get('dev') or ''))[:64]
+        if (r.get('dev') and not (d and secrets.compare_digest(d, r['dev']))) or (not r.get('dev') and d and d in (r.get('old') or [])):
+            FAILS.setdefault(ip, []).append(time.time())
+            try: note_fail(c, U, 'άλλη συσκευή')
+            except Exception as e: print('note_fail', e)
+            r['other'] = int(r.get('other', 0)) + 1; r['otherat'] = int(time.time()); save(U)
+            return 403, {'err': 'Αυτός ο κωδικός χρησιμοποιείται ήδη σε άλλη συσκευή.', 'other': 1}, None
+        if not r.get('dev'):   # πρώτη είσοδος (ή μετά από «νέα συσκευή»): δένεται εδώ
+            r['dev'] = secrets.token_hex(16); r['bound'] = True; r['devat'] = int(time.time())
         r['seen'] = int(time.time()); r['logins'] = int(r.get('logins', 0)) + 1
         save(U)
-        return 200, {'ok': True, **pub(c, r)}, c
+        return 200, {'ok': True, **pub(c, r), 'dev': r['dev']}, f"{c}.{r['dev']}"
 
 FAILLOG = '/var/lib/smartbet/login_fails.json'
 
@@ -150,7 +178,7 @@ def admin(b, is_admin, drop_subs):
             C[c] = {'name': name, 'on': True, 'admin': bool(b.get('admin')), 'lim': int(b.get('lim', DEF_LIM) or 0),
                     'created': int(time.time())}
             save(U)
-        elif op in ('off', 'on', 'del', 'lim', 'adm'):
+        elif op in ('off', 'on', 'del', 'lim', 'adm', 'free'):
             c = norm(b.get('code'))
             if c not in C: return 404, {'err': 'Δεν υπάρχει αυτός ο κωδικός.'}
             if op == 'off': C[c]['on'] = False
@@ -158,13 +186,17 @@ def admin(b, is_admin, drop_subs):
             elif op == 'del': del C[c]
             elif op == 'lim': C[c]['lim'] = max(0, min(1000, int(b.get('lim', DEF_LIM) or 0)))
             elif op == 'adm': C[c]['admin'] = bool(b.get('admin'))
+            elif op == 'free':
+                if C[c].get('dev'): C[c]['old'] = (C[c].get('old') or [])[-9:] + [C[c]['dev']]   # το παλιό κινητό δεν ξαναδένεται μόνο του
+                C[c]['dev'] = None; C[c]['bound'] = True; C[c].pop('devat', None)
             save(U)
-            if op in ('off', 'del'):
+            if op in ('off', 'del', 'free'):
                 try: drop_subs(c)
                 except Exception as e: print('drop_subs', e)
         today = day()
         L = [{'code': c, 'show': show(c), 'name': r.get('name', ''), 'on': bool(r.get('on')), 'admin': bool(r.get('admin')),
               'lim': int(r.get('lim', DEF_LIM)), 'today': (r.get('use') or {}).get('n', 0) if (r.get('use') or {}).get('d') == today else 0,
-              'tot': int(r.get('tot', 0)), 'seen': r.get('seen'), 'created': r.get('created')}
+              'tot': int(r.get('tot', 0)), 'seen': r.get('seen'), 'created': r.get('created'),
+              'dev': bool(r.get('dev')), 'devat': r.get('devat'), 'other': int(r.get('other', 0)), 'otherat': r.get('otherat')}
              for c, r in sorted(C.items(), key=lambda x: x[1].get('created', 0))]
         return 200, {'ok': True, 'codes': L, 'def': DEF_LIM}

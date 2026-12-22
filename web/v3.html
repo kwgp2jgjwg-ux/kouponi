@@ -881,15 +881,20 @@ window.fetch = async (u, o) => {const r = await _fetch(u, o);
   if (r.status === 401 && typeof u === 'string' && u.startsWith('in/') && !GATE.chk && !u.startsWith('in/me') && !u.startsWith('in/login')) gateCheck(true);
   return r};
 function gateShow(msg){$('gate').hidden = false; $('gerr').textContent = msg || ''; setTimeout(() => {try{$('gcode').focus()}catch(e){}}, 50)}
-async function gateLogin(code){const r = await _fetch('in/login', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({code})}); let j = {}; try{j = await r.json()}catch(e){}
+const gDev = () => {try{return localStorage.getItem('sb3-dev') || ''}catch(e){return ''}};
+// iPhone: ο κωδικός δένεται με το εικονίδιο της αρχικής οθόνης (το Safari έχει χωριστή μνήμη· αλλιώς ο κωδικός θα «δενόταν» στο Safari)
+GATE.iosWeb = /iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
+async function gateLogin(code){const r = await _fetch('in/login', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({code, dev: gDev()})}); let j = {}; try{j = await r.json()}catch(e){}
   return {ok: r.ok && j.ok, j}}
-function gateOK(j){S.me = {name: j.name, admin: j.admin}; try{localStorage.setItem('sb3-gok', '1')}catch(e){} $('gate').hidden = true; if (j.admin) try{render()}catch(e){}}
-async function gateCheck(again){if (GATE.chk) return;
+function gateOK(j){S.me = {name: j.name, admin: j.admin}; if (j.dev) try{localStorage.setItem('sb3-dev', j.dev)}catch(e){} try{localStorage.setItem('sb3-gok', '1')}catch(e){} $('gate').hidden = true; if (j.admin) try{render()}catch(e){}}
+function gateIOS(){$('gate').hidden = false; $('gform').innerHTML = '<h1>SmartBet<i>.</i></h1><p style="text-align:left;line-height:1.6">Στο iPhone η εφαρμογή ανοίγει από το εικονίδιο στην αρχική οθόνη:<br>1. Πάτα το κουμπί Κοινοποίηση (□↑) κάτω στο Safari.<br>2. «Προσθήκη στην οθόνη Αφετηρίας».<br>3. Άνοιξε το SmartBet από το εικονίδιο και γράψε εκεί τον κωδικό σου.</p>'}
+async function gateCheck(again){if (GATE.chk) return; if (GATE.iosWeb) return gateIOS();
   try{const r = await _fetch('in/me', {method:'POST', headers:{'Content-Type':'text/plain'}, body:'{}'});
     if (r.ok){const j = await r.json(); gateOK(j); return}
     if (r.status !== 401) return;   // ο server δεν απαντά σωστά: δεν κλειδώνει την εφαρμογή γι' αυτό
     let saved = ''; try{saved = localStorage.getItem('sb3-code') || ''}catch(e){}
     if (saved){const x = await gateLogin(saved); if (x.ok){gateOK(x.j); if (again) toast('Συνδέθηκες ξανά'); if (S.push) pushSync(); return}
+      if (x.j && x.j.other){try{localStorage.removeItem('sb3-code'); localStorage.removeItem('sb3-gok')}catch(e){} return gateShow(x.j.err)}
       if (x.j && x.j.err && /ισχύει|σωστός/.test(x.j.err)){try{localStorage.removeItem('sb3-code'); localStorage.removeItem('sb3-gok')}catch(e){} return gateShow('Ο κωδικός σου δεν ισχύει πια.')}}
     gateShow()}
   catch(e){let ok = ''; try{ok = localStorage.getItem('sb3-gok')}catch(x){} if (!ok) gateShow('Δεν υπάρχει σύνδεση.')}}

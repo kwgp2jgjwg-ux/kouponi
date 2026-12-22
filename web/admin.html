@@ -19,7 +19,7 @@ a{color:#3cbf7c}
 </style></head><body>
 <a href="./">← Πίσω στην εφαρμογή</a>
 <h1>Κωδικοί πρόσβασης</h1>
-<div class="mut">Κάθε άτομο έχει δικό του κωδικό. Τον γράφει μία φορά στο κινητό του. Αν τον κόψεις, η εφαρμογή σταματά να δουλεύει γι' αυτόν (και οι ειδοποιήσεις του).</div>
+<div class="mut">Κάθε άτομο έχει δικό του κωδικό. Τον γράφει μία φορά στο κινητό του και ο κωδικός δένεται σε αυτό το κινητό: σε δεύτερη συσκευή δεν δουλεύει. Αν αλλάξει κινητό, πάτα «Νέα συσκευή». Αν τον κόψεις, η εφαρμογή σταματά να δουλεύει γι' αυτόν (και οι ειδοποιήσεις του).</div>
 <div id="err" class="er"></div>
 <div id="box" hidden>
  <div class="sec"><b>Νέος κωδικός</b>
@@ -46,7 +46,9 @@ function draw(j){$('box').hidden = false; $('err').textContent = ''; if ($('lim'
     j.codes.map(c => `<div class="u ${c.on ? '' : 'off'}"><div><b>${esc(c.name)}</b>${c.admin ? '<span class="tag">διαχειριστής</span>' : ''}${c.on ? '' : '<span class="tag">κομμένος</span>'}</div>
       <div class="code">${esc(c.show)}</div>
       <div class="mut">AI σήμερα: ${c.today}${c.admin ? '' : ' / ' + (c.lim || '∞')} · σύνολο ${c.tot} · τελευταία χρήση ${when(c.seen)}</div>
+      <div class="mut">Συσκευή: ${c.dev ? 'δεμένη σε ένα κινητό' + (c.devat ? ' από ' + when(c.devat) : '') : 'ελεύθερη (δένεται στην πρώτη είσοδο)'}${c.other ? ` · <span style="color:var(--l)">${c.other} προσπάθειες από άλλη συσκευή (τελευταία ${when(c.otherat)})</span>` : ''}</div>
       <div class="row" style="margin-top:6px">${c.on ? `<button class="g" data-op="off" data-c="${esc(c.code)}">Κόψε</button>` : `<button class="g" data-op="on" data-c="${esc(c.code)}">Άνοιξε ξανά</button>`}
+        ${c.dev ? `<button class="g" data-op="free" data-c="${esc(c.code)}" data-n="${esc(c.name)}">Νέα συσκευή</button>` : ''}
         ${c.admin ? '' : `<button class="g" data-op="lim" data-c="${esc(c.code)}" data-l="${c.lim}">Όριο AI</button>`}
         <button class="r" data-op="del" data-c="${esc(c.code)}" data-n="${esc(c.name)}">Σβήσε</button></div></div>`).join('')}
 async function refresh(){try{draw(await call({op: 'list'}))}catch(e){$('box').hidden = true; $('err').textContent = e.message === 'Μόνο ο διαχειριστής.' ? 'Μπες από την εφαρμογή με κωδικό διαχειριστή, ή από την επέκταση στον υπολογιστή (κουμπί «Κωδικοί πρόσβασης»).' : e.message}}
@@ -57,6 +59,7 @@ $('add').onclick = async () => {const name = $('nm').value.trim(); if (!name) re
     if (n) $('newc').innerHTML = `<div style="margin-top:10px" class="ok">Έτοιμος ο κωδικός για ${esc(n.name)}:</div><div class="code" style="font-size:22px">${esc(n.show)}</div><div class="mut">Στείλ' τον μόνο σε αυτό το άτομο. Τον γράφει μία φορά όταν ανοίξει την εφαρμογή.</div>`}
   catch(e){$('err').textContent = e.message}};
 $('list').onclick = async e => {const b = e.target.closest('button[data-op]'); if (!b) return; const op = b.dataset.op, code = b.dataset.c; const x = {op, code};
+  if (op === 'free' && !confirm('Να λυθεί ο κωδικός του/της ' + b.dataset.n + ' από το κινητό του; Το παλιό κινητό βγαίνει αμέσως και ο κωδικός θα δεθεί στο επόμενο κινητό όπου θα γραφτεί.')) return;
   if (op === 'del' && !confirm('Να σβηστεί οριστικά ο κωδικός του/της ' + b.dataset.n + ';')) return;
   if (op === 'lim'){const v = prompt('Ερωτήσεις AI την ημέρα (0 = χωρίς όριο):', b.dataset.l); if (v === null) return; x.lim = Math.max(0, parseInt(v, 10) || 0)}
   try{draw(await call(x))}catch(er){$('err').textContent = er.message}};
