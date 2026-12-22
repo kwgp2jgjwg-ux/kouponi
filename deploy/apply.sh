@@ -104,6 +104,7 @@ UNIT
 systemctl daemon-reload; systemctl enable smartbet-fs; systemctl restart smartbet-fs
 free -m | head -2
 echo "apply: δοκιμή flashscore.com OK"
+sudo -u sbapp env PLAYWRIGHT_BROWSERS_PATH=/opt/pw HOME=/tmp timeout 120 /opt/sbvenv/bin/python "$DIR/tools/f24probe.py" /var/www/smartbet/fsd/f24probe.json 2>&1 | tail -2 | cut -c1-300 || echo "f24probe απέτυχε"
 # δοκιμή πρόσβασης του server στο futbol24 (εναλλακτική πηγή ζωντανών σκορ)
 B=$(curl -s -m 20 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" -w "\n%{http_code}" "https://www.futbol24.com/" 2>/dev/null)
 echo "apply: πρόσβαση futbol24 -> $(echo "$B" | tail -1) μέγεθος $(echo "$B" | wc -c) μπλοκ $(echo "$B" | grep -c -i -E 'challenge-platform|cf-chl|access denied') api: $(echo "$B" | grep -o -E 'https?://[a-z0-9.-]*(api|ws|live|feed|data)[a-z0-9.-]*\.[a-z]+[^\"'"'"' ]{0,40}' | sort -u | head -8 | tr '\n' ' ')"
