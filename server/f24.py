@@ -3,7 +3,7 @@
 Γράφει /var/www/smartbet/f24.json: {updated, m: {f24id: αγώνας}, fs: {flashscore id: f24id}, cp: {'ημέρα|κωδικός': f24id}}.
 Η αντιστοίχιση γίνεται με ώρα έναρξης, χώρα και ονόματα ομάδων· μόνο όταν είναι μοναδική και σίγουρη, αλλιώς ο αγώνας μένει στην άλλη πηγή.
 Το live.py και το notifier παίρνουν το σκορ από εδώ για κάθε αγώνα που έχει βρεθεί· το Flashscore μόνο αν το Futbol24 δεν δουλεύει,
-δεν έχει τον αγώνα, ή η αντιστοίχιση αποδειχθεί λάθος (επίμονη διαφωνία σκορ, βλ. guard)."""
+δεν έχει τον αγώνα, ή η αντιστοίχιση αποδειχθεί λάθος (βλ. guard: ποτέ λόγω καθυστέρησης του Flashscore)."""
 import json, os, re, sys, time, unicodedata, urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -198,33 +198,46 @@ def overlay_days(days):
     ok = fresh(F)
     return {d: [merge(r, M.get(FS.get(r['id'])), ok) for r in rows] for d, rows in days.items()}
 
-# ---------- φύλακας αντιστοίχισης: αν οι δύο πηγές διαφωνούν επίμονα, το ζευγάρι είναι λάθος ----------
-DIS_SEC = 240   # 4 λεπτά συνεχούς διαφωνίας (ένα γκολ το Flashscore το δείχνει το πολύ σε λίγα δευτερόλεπτα)
+# ---------- φύλακας αντιστοίχισης: σβήνει ζευγάρι ΜΟΝΟ με απόδειξη ότι είναι άλλος αγώνας ----------
+# Η καθυστέρηση του Flashscore ΔΕΝ είναι ποτέ λόγος: όσο αργεί κι αν αργήσει, το σκορ του είναι απλώς μια παλιότερη
+# κατάσταση του σκορ του Futbol24 (κάθε ομάδα ίσα ή λιγότερα γκολ), ή ο αγώνας δεν έχει «ξεκινήσει» ακόμη εκεί.
+# Απόδειξη λάθους = κάτι που καμία καθυστέρηση δεν εξηγεί, και που κρατάει 10 λεπτά συνεχόμενα:
+#   α) μια ομάδα έχει στο Flashscore ΠΕΡΙΣΣΟΤΕΡΑ γκολ απ' όσα στο Futbol24 (π.χ. 2-0 ενώ το Futbol24 λέει 0-1), ή
+#   β) και οι δύο παίζονται και το λεπτό τους διαφέρει πάνω από 10΄.
+# Ζευγάρι που έχει ήδη συμφωνήσει σε σκορ με γκολ (π.χ. και οι δύο 1-0) είναι επιβεβαιωμένο και δεν σβήνεται ποτέ.
+DIS_SEC = 600
 
-def guard(F, live, fs, bad, dis, now):
-    """Συγκρίνει κάθε ζευγάρι με το σκορ του Flashscore. Διαφωνία = άλλο σκορ (ή ανάποδο), ή ο ένας ξεκίνησε και ο άλλος όχι.
-    Αν κρατήσει 4 λεπτά, το ζευγάρι σβήνεται και μπαίνει στη μαύρη λίστα· ο αγώνας γυρίζει στο Flashscore."""
+def _min(v):
+    m = re.match(r'(\d+)', str(v or '')); return int(m.group(1)) if m else None
+
+def guard(F, live, fs, bad, dis, now, sure):
     rows = {}
     for L in (live.get('days') or {}).values():
         for r in L: rows[r['id']] = base(r)
     dropped = []
     for fsid, fid in list(fs.items()):
         r, f = rows.get(fsid), F.get(fid)
-        if not r or not f or f['st'] == 'post' or r.get('st') not in ('sched', 'live', 'ht', 'fin'):
-            dis.pop(fsid, None); continue
-        rs, fst = r['st'], f['st']
-        differ = (rs == 'sched') != (fst == 'sched') or (rs != 'sched' and (r.get('hg'), r.get('ag')) != (f.get('hg'), f.get('ag')))
-        if not differ: dis.pop(fsid, None); continue
+        if not r or not f or f['st'] in ('post', 'sched') or r.get('st') not in ('live', 'ht', 'fin'):
+            dis.pop(fsid, None); continue          # αν το Flashscore δεν έχει ξεκινήσει ακόμη: μπορεί να είναι απλή καθυστέρηση
+        rh, ra, fh, fa = r.get('hg'), r.get('ag'), f.get('hg'), f.get('ag')
+        if None in (rh, ra, fh, fa): dis.pop(fsid, None); continue
+        if (rh, ra) == (fh, fa) and rh + ra > 0: sure[fsid] = fid
+        if sure.get(fsid) == fid: dis.pop(fsid, None); continue
+        impossible = rh > fh or ra > fa
+        a, b = _min(r.get('min')), _min(f.get('min'))
+        if r['st'] == f['st'] == 'live' and a is not None and b is not None and abs(a - b) > 10: impossible = True
+        if not impossible: dis.pop(fsid, None); continue
         if now - dis.setdefault(fsid, now) >= DIS_SEC:
             bad[fsid] = fid; fs.pop(fsid, None); dis.pop(fsid, None)
-            dropped.append(f"{r.get('h')}–{r.get('a')} ≠ {f.get('h')}–{f.get('a')}")
-    for k in [k for k in bad if k not in rows]: bad.pop(k)   # η μαύρη λίστα κρατά μόνο αγώνες που υπάρχουν ακόμη
+            dropped.append(f"{r.get('h')}–{r.get('a')} {rh}-{ra} ≠ {f.get('h')}–{f.get('a')} {fh}-{fa}")
+    for D in (bad, sure):
+        for k in [k for k in D if k not in rows]: D.pop(k)
     return dropped
 
 def loop():
     prev, last_full = None, 0
     old0 = load(OUT, {}) or {}
-    bad, dis, drops = dict(old0.get('bad') or {}), {}, list(old0.get('drops') or [])
+    bad, dis, drops, sure = dict(old0.get('bad') or {}), {}, list(old0.get('drops') or []), dict(old0.get('sure') or {})
     while True:
         t0 = time.time()
         try:
@@ -232,13 +245,13 @@ def loop():
             live = load(f'{WWW}/live.json', {}) or {}
             old = load(OUT, {}) or {}
             fs = map_fs(F, live, old.get('fs'), bad)
-            for x in guard(F, live, fs, bad, dis, time.time()):
+            for x in guard(F, live, fs, bad, dis, time.time(), sure):
                 drops = (drops + [time.strftime('%H:%M') + ' ' + x])[-20:]
             CP = (load(f'{WWW}/data/cpl.json', {}) or {}).get('coupons') or {}
             cp = map_cp(F, CP, load(f'{WWW}/fsd/map.json', {}) or {}, old.get('cp'), fs)
-            sig = json.dumps([F, fs, cp, bad], sort_keys=True)
+            sig = json.dumps([F, fs, cp, bad, sure], sort_keys=True)
             if sig != prev or time.time() - last_full > 60:   # γράφει μόνο όταν αλλάξει κάτι (ή κάθε λεπτό), ώστε το notifier να τρέχει αμέσως στα γκολ
-                save(OUT, {'updated': ath(datetime.now(timezone.utc)).strftime('%Y-%m-%dT%H:%M:%S'), 'm': F, 'fs': fs, 'cp': cp, 'bad': bad, 'drops': drops, 'err': None})
+                save(OUT, {'updated': ath(datetime.now(timezone.utc)).strftime('%Y-%m-%dT%H:%M:%S'), 'm': F, 'fs': fs, 'cp': cp, 'bad': bad, 'sure': sure, 'drops': drops, 'err': None})
                 prev, last_full = sig, time.time()
         except Exception as e:
             print('f24', type(e).__name__, str(e)[:200], flush=True)
