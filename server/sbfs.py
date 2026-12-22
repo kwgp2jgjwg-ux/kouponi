@@ -347,6 +347,7 @@ def analyse(m, fd, now_ts, mk=None, g=None):
             else:
                 res.update(pick=None, pp=None, odd=None, verdict='avoid', tops=None, fav=None,
                            nopick=f'Κύπελλο ανάμεσα σε {basis[0]} και {basis[1]}: δεν ξέρουμε ποια κατηγορία είναι μεγαλύτερη, οπότε δεν δίνεται πρόταση.')
+                res['ls'] = lists_of(m, mk, res)   # οι λίστες Over/Γκολ-Γκολ της εφαρμογής τον δείχνουν κανονικά
                 return res
         # διόρθωση κατηγορίας: τα γκολ της μικρής κατηγορίας μετράνε λιγότερο απέναντι σε ομάδα της μεγάλης
         lh, la = res['lh'], res['la']

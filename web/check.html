@@ -94,7 +94,7 @@ async function run(){
   let xn = 0;
   for (const d of days) for (const m of D.cp[d].matches || []){ const x = ((D.sb[d] || {})[m.c] || {}).xs; if (!x) continue;
     if (['x', 'hd', 'ad', 'htd', 'atd', 'h2', 'ag'].some(k => k in x)) xold.push(m.c);
-    const pass = xok(x, 'htr', .30, 8) && xok(x, 'atr', .30, 8) && xok(x, 'hdr', .25, 4) && xok(x, 'adr', .25, 4) && xok(x, 'h2r', .30, 3);
+    const pass = !!(xok(x, 'htr', .30, 8) && xok(x, 'atr', .30, 8) && xok(x, 'hdr', .25, 4) && xok(x, 'adr', .25, 4) && xok(x, 'h2r', .30, 3));
     if (pass !== !!x.ok) xe.push(`${d} ${m.c} ${m.h}–${m.a}: ${pass ? 'περνάει αλλά λείπει' : 'μπήκε χωρίς να περνάει'}`); if (pass) xn++ }
   chk(!xe.length, `Χ: μόνο ο νέος κανόνας (σεζόν 30%+ από 8+, εντός/εκτός 25%+ από 4+, μεταξύ τους 30%+ από 3+) · ${xn} Χ`, xe.join('\n'));
   chk(!xold.length, 'Χ: δεν έχει μείνει τίποτα από τον παλιό κανόνα', xold.join(', '));
