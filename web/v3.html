@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light only">
 <meta name="theme-color" content="#0a2a1f">
-<script>try{if(localStorage.getItem('thm')!=='light')document.documentElement.classList.add('dark')}catch(e){document.documentElement.classList.add('dark')}</script><script>try{const p=new URLSearchParams(location.search).get('pal');if(/^[1-4]$/.test(p)){document.documentElement.classList.add('pal-'+p);if(p==='4')document.documentElement.classList.remove('dark')}}catch(e){}</script>
+<script>try{if(localStorage.getItem('thm')!=='light')document.documentElement.classList.add('dark')}catch(e){document.documentElement.classList.add('dark')}</script><script>try{const p=new URLSearchParams(location.search).get('pal');if(/^[1-5]$/.test(p)){document.documentElement.classList.add('pal-'+p);if(p==='4')document.documentElement.classList.remove('dark')}}catch(e){}</script>
 <title>SmartBet</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SmartBet">
 <style>
@@ -123,6 +123,28 @@ html.dark .pk .pp.lo,html.dark .pk.low .pp,html.dark .big .c.lo{background:#4f64
 html.dark .toast{background:#e2ebe5;color:#0d1813}
 html.dark header{background:#0a2a1f}
 .thm{border:0;background:rgba(255,255,255,.13);color:#fff;border-radius:999px;width:34px;height:34px;font-size:16px;flex:none}
+html.pal-5{--bg:#0b1322;--card:#131d31;--ink:#eaf1fb;--mut:#a9b8cd;--line:#24324e;--acc:#22c3e6;--acc2:#67dcf2;--hi:#ffcf5a;--w:#2fbf6a;--d:#c9a227;--l:#ff6b6b;--live:#ff4d4d;--sel:#123a4a;--okb:#16391f;--okt:#85e0a8;--nob:#4a1f24;--not:#ffb3b3;--onacc:#03121a;--lean:#f5a524;--leant:#ffc864;color-scheme:dark}
+html.pal-5 header{background:#0e1830}html.pal-5 nav.tabs{background:#0e1830}html.pal-5 .days button[aria-pressed=true]{color:#1a1400}
+html.pal-5 .chips button,html.pal-5 .btn.g,html.pal-5 .sh .top .x,html.pal-5 .sh .top .bell{background:#1c2944;color:var(--ink)}html.pal-5 .sh .top .bell.on{background:var(--acc)}
+html.pal-5 .chips button[aria-pressed=true],html.pal-5 .btn,html.pal-5 .odds button.in,html.pal-5 .odds button.in b{color:var(--onacc)}html.pal-5 .btn.g{color:var(--ink)}html.pal-5 .chips button[aria-pressed=true]{background:var(--acc)}
+html.pal-5 .bars div{background:#1a2640}html.pal-5 .bars div.sel{background:var(--sel)}html.pal-5 .odds button{background:#1a2640}html.pal-5 .tools input[type=search]{background:var(--card);color:var(--ink)}
+html.pal-5 .ag span,html.pal-5 table.st tr.me td{background:#3b3212;color:#f3d878}html.pal-5 .sl .rm{background:#4a2323}html.pal-5 .toast{background:#eaf1fb;color:#0b1322}
+/* πραγματικές προτάσεις: φωτεινές, με λάμψη */
+html.pal-5 .pk .pp{background:#22d3ee;color:#03121a;box-shadow:0 0 10px rgba(34,211,238,.65)}
+html.pal-5 .pk .pp.m{background:#0fb5d6;color:#03121a;box-shadow:0 0 6px rgba(34,211,238,.45)}
+html.pal-5 .pk .pp.lo{background:transparent;color:#67dcf2;border:1.5px solid #22c3e6;box-shadow:none}
+html.pal-5 .big .c{background:#22d3ee;color:#03121a;box-shadow:0 0 18px rgba(34,211,238,.6),0 0 4px rgba(34,211,238,.9)}
+html.pal-5 .big .c.m{background:#0fb5d6;color:#03121a;box-shadow:0 0 12px rgba(34,211,238,.45)}
+html.pal-5 .big .c.lo{background:transparent;color:#67dcf2;border:2px solid #22c3e6;box-shadow:none}
+html.pal-5 .pk:not(.lean):not(.low) b,html.pal-5 .big:not(.lean) b{color:#ffffff}
+/* κάτω από 1.30: πραγματική αλλά δεν προτείνεται */
+html.pal-5 .pk.low .pp{background:#3a4660;color:#cfd8e6;box-shadow:none}html.pal-5 .pk.low b{color:var(--mut)}
+/* «αν έπαιζες κάτι»: πορτοκαλί περίγραμμα, χωρίς λάμψη */
+html.pal-5 .pk.lean,html.pal-5 .big.lean{opacity:1!important}
+html.pal-5 .pk.lean .pp{background:transparent;color:var(--leant);border:1.5px dashed var(--lean);box-shadow:none}
+html.pal-5 .pk.lean b{color:var(--leant);font-weight:600}html.pal-5 .pk.lean span:last-child{color:var(--lean)}
+html.pal-5 .big.lean .c{background:transparent;color:var(--leant);border:2px dashed var(--lean);box-shadow:none}
+html.pal-5 .big.lean b{color:var(--leant)}html.pal-5 .big.lean small{color:var(--lean)!important}
 /* δοκιμαστικοί χρωματισμοί (μόνο με ?pal=1..4, για να διαλέξει ο χρήστης) */
 html.pal-1{--bg:#121417;--card:#1b1e23;--ink:#eef0f3;--mut:#a7afba;--line:#2c3139;--acc:#3b7cf5;--acc2:#6ea1ff;--hi:#ffc845;--w:#2fbf6a;--d:#c9a227;--l:#ff6b6b;--live:#ff4d4d;--sel:#1e335a;--okb:#16391f;--okt:#85e0a8;--nob:#4a1f24;--not:#ffb3b3;--onacc:#ffffff;color-scheme:dark}
 html.pal-1 header{background:#16191e}html.pal-1 nav.tabs{background:#16191e}html.pal-1 .days button[aria-pressed=true]{color:#1a1400}
@@ -296,7 +318,7 @@ function h2venue(a, m){const L = (a.h2hl || []).filter(x => x.h === m.h); if (!(
 function rowHtml(r){const m = r.m, d = r.d;
   const right = r.two ? `<div class="pk">${r.two.map(x => `<div style="${x.ok?'':'opacity:.55'}"><b style="font-size:13.5px;display:inline">${PK[x.k]}</b> <span class="pp ${x.ok?pclass(x.p):'lo'}">${Math.round(x.p*100)}%</span> <span>${x.o ? f2(x.o) : '—'}</span></div>`).join('')}</div>`
     : r.k ? `<div class="pk ${r.low?'low':''}"><b>${esc(r.lbl ? r.lbl + ' νίκη' : PK[r.k]||r.k)}</b><span class="pp ${pclass(r.p)}">${Math.round(r.p*100)}%</span> <span>${r.o ? f2(r.o) : '—'}</span>${r.low ? '<span style="display:block;font-size:11px">κάτω από 1.30</span>' : ''}</div>`
-    : (ln => ln ? `<div class="pk" style="opacity:.6"><b>${esc(PK[ln.k] || ln.k)}</b><span class="pp lo">${Math.round(ln.p*100)}%</span> <span>${ln.o ? f2(ln.o) : '—'}</span><span style="display:block;font-size:11px">αν έπαιζες κάτι</span></div>` : `<div class="pk"><span>${esc(noPick(r))}</span></div>`)(leanOf(d, m));
+    : (ln => ln ? `<div class="pk lean" style="opacity:.6"><b>${esc(PK[ln.k] || ln.k)}</b><span class="pp lo">${Math.round(ln.p*100)}%</span> <span>${ln.o ? f2(ln.o) : '—'}</span><span style="display:block;font-size:11px">αν έπαιζες κάτι</span></div>` : `<div class="pk"><span>${esc(noPick(r))}</span></div>`)(leanOf(d, m));
   return `<div class="row" data-open="${d}|${m.c}"><div class="cd">${isX(m) ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${m.c}</b>`}<small>${esc(m.t)}</small>${bellBtn(d, m)}</div>
    <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}${(((D.cup || {})[d] || {})[m.c] || {}).confirmed && D.cup[d][m.c].phase ? ' · <b>' + esc(D.cup[d][m.c].phase) + '</b>' : ''}</div></div>${right}</div>`}
 function renderGames(){
@@ -475,7 +497,7 @@ function openMatch(d, c, keep){
   // 2. πρόταση SmartBet
   if (a && a.lh != null){
     const keys = ['1','Χ','2','1Χ','Χ2','Over 1.5','Over 2.5','GG'];
-    H.push(`<div class="sec"><h4>Πρόταση SmartBet</h4>${r.k ? `<div class="big"><div class="c ${pclass(r.p)}">${Math.round(r.p*100)}%</div><div><b>${esc(PK[r.k]||r.k)}</b><span>${r.o ? 'απόδοση ΟΠΑΠ ' + f2(r.o) : 'χωρίς απόδοση ΟΠΑΠ'}${r.low ? ' · κάτω από 1.30, δεν προτείνεται' : ''}</span></div></div>` : (ln => ln ? `<div class="big" style="opacity:.75"><div class="c lo">${Math.round(ln.p*100)}%</div><div><small style="color:var(--mut)">Αν έπρεπε να παίξεις κάτι:</small><b>${esc(PK[ln.k] || ln.k)}</b><span>${ln.o ? 'απόδοση ΟΠΑΠ ' + f2(ln.o) : 'χωρίς απόδοση ΟΠΑΠ'}</span></div></div>${a.nopick ? `<div class="why">${esc(a.nopick)}</div>` : ''}` : `<div class="why">${esc(a.nopick || 'Χωρίς πρόταση: κανένα σημείο δεν είναι αρκετά σίγουρο.')}</div>`)(leanOf(d, m))}
+    H.push(`<div class="sec"><h4>Πρόταση SmartBet</h4>${r.k ? `<div class="big"><div class="c ${pclass(r.p)}">${Math.round(r.p*100)}%</div><div><b>${esc(PK[r.k]||r.k)}</b><span>${r.o ? 'απόδοση ΟΠΑΠ ' + f2(r.o) : 'χωρίς απόδοση ΟΠΑΠ'}${r.low ? ' · κάτω από 1.30, δεν προτείνεται' : ''}</span></div></div>` : (ln => ln ? `<div class="big lean" style="opacity:.75"><div class="c lo">${Math.round(ln.p*100)}%</div><div><small style="color:var(--mut)">Αν έπρεπε να παίξεις κάτι:</small><b>${esc(PK[ln.k] || ln.k)}</b><span>${ln.o ? 'απόδοση ΟΠΑΠ ' + f2(ln.o) : 'χωρίς απόδοση ΟΠΑΠ'}</span></div></div>${a.nopick ? `<div class="why">${esc(a.nopick)}</div>` : ''}` : `<div class="why">${esc(a.nopick || 'Χωρίς πρόταση: κανένα σημείο δεν είναι αρκετά σίγουρο.')}</div>`)(leanOf(d, m))}
      <div class="why" style="margin:10px 0 4px;font-size:12.5px">Πιθανότητα να βγει κάθε σημείο, κατά την ανάλυση:</div><div class="bars">${keys.map(k => `<div class="${k===r.k?'sel':''}">${k.replace(' 1.5',' 1.5').replace('Over','O')}<b>${Math.round((P[k]||0)*100)}%</b></div>`).join('')}</div>
      <div class="why">${why(m, a, d)}</div></div>`);
   } else H.push(`<div class="sec"><h4>Πρόταση SmartBet</h4><div class="why">${esc(whyTxt(a && a.why) || 'Δεν βρέθηκαν ακόμη στοιχεία για αυτόν τον αγώνα.')}</div></div>`);
@@ -678,7 +700,7 @@ function aiMatchBox(d, m, a, l, O){
   const redo = e && ((e.v || 0) < 2 || a && a.cup && !('fmt' in e)) && a && !started(d, m);
   if (redo) e = null;
   if (e){const o = e.k ? O[e.k] : null, sc = aiScore(d, m), ok = sc && e.k ? settle(e.k, sc[0], sc[1]) : null;
-    return `<div class="sec"><h4>🤖 Γνώμη AI</h4>${e.k ? `<div class="big"><div class="c ${pclass((e.pc || 0) / 100)}">${e.pc}%</div><div><b>${esc(PK[e.k] || e.k)}</b><span>${o ? 'απόδοση ΟΠΑΠ ' + f2(o) : 'χωρίς απόδοση ΟΠΑΠ'}${o && o < 1.30 ? ' · κάτω από 1.30, δεν προτείνεται' : ''}${ok === null ? '' : ok ? ' · ✔ βγήκε' : ' · ✖ δεν βγήκε'}</span></div></div>` : e.lean ? (lo => `<div class="big" style="opacity:.75"><div class="c lo">${e.lean.pc}%</div><div><small style="color:var(--mut)">Αν έπρεπε να παίξεις κάτι:</small><b>${esc(PK[e.lean.k] || e.lean.k)}</b><span>${lo ? 'απόδοση ΟΠΑΠ ' + f2(lo) : 'χωρίς απόδοση ΟΠΑΠ'} · ${e.lean.why === 'rules' ? 'τα κριτήρια δεν είναι αρκετά καθαρά για πρόταση' : 'κάτω από το όριο ' + e.lean.need + '% για πρόταση'}</span></div></div>`)(odds(d, m)[e.lean.k]) : `<div class="why" style="margin-top:0"><b>Δεν παίζεται</b></div>`}<div class="why">${esc(e.why)}</div>${critHtml(e.crit)}${e.news ? `<div class="why">📰 <b>Νέα:</b> ${esc(e.news)}</div>` : ''}${e.fmt ? `<div class="why">🏆 <b>Φάση και μορφή (έλεγχος AI):</b> ${esc(e.fmt)}</div>` : ''}${e.fmtwarn ? '<div class="why">⚠️ Το AI βρήκε διαφορετική φάση ή μορφή από αυτή που έγραφε η ανάλυση. Η ανάλυση ξαναελέγχεται αυτόματα με διπλή αναζήτηση.</div>' : ''}</div>`}
+    return `<div class="sec"><h4>🤖 Γνώμη AI</h4>${e.k ? `<div class="big"><div class="c ${pclass((e.pc || 0) / 100)}">${e.pc}%</div><div><b>${esc(PK[e.k] || e.k)}</b><span>${o ? 'απόδοση ΟΠΑΠ ' + f2(o) : 'χωρίς απόδοση ΟΠΑΠ'}${o && o < 1.30 ? ' · κάτω από 1.30, δεν προτείνεται' : ''}${ok === null ? '' : ok ? ' · ✔ βγήκε' : ' · ✖ δεν βγήκε'}</span></div></div>` : e.lean ? (lo => `<div class="big lean" style="opacity:.75"><div class="c lo">${e.lean.pc}%</div><div><small style="color:var(--mut)">Αν έπρεπε να παίξεις κάτι:</small><b>${esc(PK[e.lean.k] || e.lean.k)}</b><span>${lo ? 'απόδοση ΟΠΑΠ ' + f2(lo) : 'χωρίς απόδοση ΟΠΑΠ'} · ${e.lean.why === 'rules' ? 'τα κριτήρια δεν είναι αρκετά καθαρά για πρόταση' : 'κάτω από το όριο ' + e.lean.need + '% για πρόταση'}</span></div></div>`)(odds(d, m)[e.lean.k]) : `<div class="why" style="margin-top:0"><b>Δεν παίζεται</b></div>`}<div class="why">${esc(e.why)}</div>${critHtml(e.crit)}${e.news ? `<div class="why">📰 <b>Νέα:</b> ${esc(e.news)}</div>` : ''}${e.fmt ? `<div class="why">🏆 <b>Φάση και μορφή (έλεγχος AI):</b> ${esc(e.fmt)}</div>` : ''}${e.fmtwarn ? '<div class="why">⚠️ Το AI βρήκε διαφορετική φάση ή μορφή από αυτή που έγραφε η ανάλυση. Η ανάλυση ξαναελέγχεται αυτόματα με διπλή αναζήτηση.</div>' : ''}</div>`}
   if (!a || a.lh == null && !a.xs || isX(m) && !a) return '';
   if (l && l.st !== 'sched' || started(d, m)) return '';
   return `<div class="sec"><h4>🤖 Γνώμη AI</h4>${S.aiErr && S.aiErr.id === d + '|' + m.c ? `<div class="why" style="margin-top:0">⚠️ ${esc(S.aiErr.t)}</div>` : ''}${busy ? '<div class="why" style="margin-top:0">⏳ Το AI ψάχνει τα νέα και αναλύει τον αγώνα… (20–40 δευτερόλεπτα)</div>' : `${redo ? '<div class="why" style="margin-top:0">Η γνώμη ενημερώνεται αυτόματα με τα νέα κριτήρια μέσα σε λίγα λεπτά. Αν βιάζεσαι, πάτα «Ρώτα το AI».</div>' : ''}<div class="why" style="margin-top:0">Μια δεύτερη, ανεξάρτητη γνώμη από το AI με 7 σταθερά κριτήρια (δυναμική, φόρμα, έδρα, προϊστορία, απουσίες, πλαίσιο, γκολ) και τα επιβεβαιωμένα νέα των ομάδων, χωρίς αποδόσεις.</div><button class="btn" data-aiask="${d}|${m.c}" style="margin-top:8px">Ρώτα το AI</button>`}</div>`}
