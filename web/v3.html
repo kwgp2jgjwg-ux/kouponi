@@ -99,7 +99,10 @@ html.dark{--bg:#0d1813;--card:#15231c;--ink:#e2ebe5;--mut:#98ab9f;--line:#26392f
 .gate{position:fixed;inset:0;z-index:999;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
 .gate[hidden]{display:none}.gate .bx{width:100%;max-width:340px;text-align:center}.gate h1{font-size:30px;margin:0 0 6px}.gate h1 i{color:var(--acc2);font-style:normal}
 .gate p{color:var(--mut);margin:0 0 18px;font-size:15px}.gate input{width:100%;box-sizing:border-box;font-size:20px;text-align:center;letter-spacing:1px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin-bottom:12px}
-.gate .btn{width:100%;font-size:17px}.gate .er{color:var(--l);min-height:22px;margin-top:10px;font-size:14px}
+.gate .btn{width:100%;font-size:17px}.gate ol{text-align:left;padding-left:22px;margin:0 0 14px;line-height:1.55}.gate ol li{margin:0 0 10px}.gate small{color:var(--mut)}
+.gate .lnk{display:inline-block;margin-top:16px;color:var(--mut);font-size:14px;text-decoration:underline;background:none;border:0}.gate .ok{color:var(--acc2);font-weight:700;margin-top:12px}
+.garrow{position:fixed;font-size:44px;line-height:1;color:var(--acc2);animation:gbob 1s ease-in-out infinite;pointer-events:none}.garrow.dn{bottom:6px;left:50%;margin-left:-22px}.garrow.up{top:4px;right:14px}
+@keyframes gbob{0%,100%{transform:translateY(0)}50%{transform:translateY(10px)}}.garrow.up{animation-name:gbobu}@keyframes gbobu{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}.gate .er{color:var(--l);min-height:22px;margin-top:10px;font-size:14px}
 html.dark .chips button,html.dark .btn.g,html.dark .sh .top .x{background:#22352b;color:var(--ink)}
 html.dark .chips button[aria-pressed=true]{background:var(--acc);color:#fff}
 html.dark .tools input[type=search]{background:var(--card);color:var(--ink)}
@@ -129,7 +132,7 @@ html.dark header{background:#0a2a1f}
 </nav>
 <div class="sheet" id="sheet"><div class="bg" data-close></div><div class="pn" id="pn"></div></div>
 <div class="toast" id="toast"></div>
-<div class="gate" id="gate" hidden><form class="bx" id="gform" autocomplete="off"><h1>SmartBet<i>.</i></h1><p>Γράψε τον προσωπικό σου κωδικό.<br>Θα τον ζητήσει μόνο αυτή τη φορά.</p>
+<div class="gate" id="gate" hidden><div class="bx" id="ginfo" hidden></div><form class="bx" id="gform" autocomplete="off"><h1>SmartBet<i>.</i></h1><p>Γράψε τον προσωπικό σου κωδικό.<br>Θα τον ζητήσει μόνο αυτή τη φορά.</p>
 <input id="gcode" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="π.χ. GIORGOS-123456" aria-label="Κωδικός πρόσβασης"><button class="btn" type="submit" id="gbtn">Είσοδος</button><div class="er" id="gerr"></div></form></div>
 <script>
 'use strict';
@@ -883,12 +886,44 @@ window.fetch = async (u, o) => {const r = await _fetch(u, o);
 function gateShow(msg){$('gate').hidden = false; $('gerr').textContent = msg || ''; setTimeout(() => {try{$('gcode').focus()}catch(e){}}, 50)}
 const gDev = () => {try{return localStorage.getItem('sb3-dev') || ''}catch(e){return ''}};
 // iPhone: ο κωδικός δένεται με το εικονίδιο της αρχικής οθόνης (το Safari έχει χωριστή μνήμη· αλλιώς ο κωδικός θα «δενόταν» στο Safari)
-GATE.iosWeb = /iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
+(() => {const UA = navigator.userAgent;
+  GATE.sa = !!(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
+  GATE.ios = /iPhone|iPad|iPod/.test(UA); GATE.android = /Android/.test(UA);
+  GATE.inApp = /FBAN|FBAV|FB_IAB|FBIOS|Instagram|Viber|Line\/|MicroMessenger|Messenger|Snapchat|TikTok|musical_ly|; wv\)/i.test(UA);
+  GATE.iosTop = /CriOS|EdgiOS/.test(UA);   // Chrome/Edge στο iPhone: η Κοινοποίηση είναι πάνω δεξιά
+  GATE.iosWeb = GATE.ios && !GATE.sa})();
+// Android: το παράθυρο «Εγκατάσταση εφαρμογής» του Chrome κρατιέται για το κουμπί μας
+window.addEventListener('beforeinstallprompt', e => {e.preventDefault(); GATE.bip = e; const b = document.getElementById('ginstb'); if (b) b.disabled = false});
+window.addEventListener('appinstalled', () => {GATE.bip = null; gateInstalled()});
+function gateInfo(html, arrow){const g = $('gate'); g.hidden = false; $('gform').hidden = true; const i = $('ginfo'); i.hidden = false; i.innerHTML = html;
+  g.querySelectorAll('.garrow').forEach(x => x.remove()); if (arrow){const a = document.createElement('div'); a.className = 'garrow ' + arrow; a.textContent = arrow === 'up' ? '⬆' : '⬇'; g.appendChild(a)}}
+function gateForm(msg){$('ginfo').hidden = true; $('gate').querySelectorAll('.garrow').forEach(x => x.remove()); $('gform').hidden = false; gateShow(msg)}
+function gateInstalled(){gateInfo('<h1>SmartBet<i>.</i></h1><div class="ok">✓ Έτοιμο! Το SmartBet μπήκε στην αρχική οθόνη.</div><p style="margin-top:12px">Κλείσε αυτή τη σελίδα και άνοιξε το SmartBet από το εικονίδιο. Εκεί θα γράψεις τον κωδικό σου.</p>')}
+function gateInApp(){const link = location.origin + location.pathname.replace(/[^/]*$/, '');
+  gateInfo(`<h1>SmartBet<i>.</i></h1><p>Άνοιξε το link στο ${GATE.ios ? 'Safari' : 'Chrome'}, όχι μέσα από αυτή την εφαρμογή.</p>
+    <ol><li>Πάτα τις τελείες <b>⋯</b> ή <b>⋮</b> πάνω ή κάτω δεξιά</li><li>Διάλεξε <b>«Άνοιγμα σε ${GATE.ios ? 'Safari' : 'Chrome'}»</b> ή <b>«Άνοιγμα σε πρόγραμμα περιήγησης»</b></li></ol>
+    ${GATE.android ? `<a class="btn" style="display:block;text-decoration:none;line-height:22px;margin-bottom:10px" href="intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end">Άνοιγμα στο Chrome</a>` : ''}
+    <button class="btn g" id="gcopy">Αντιγραφή link</button><div class="ok" id="gcopied" hidden>Αντιγράφηκε. Επικόλλησέ το στο ${GATE.ios ? 'Safari' : 'Chrome'}.</div>`);
+  $('gcopy').onclick = async () => {try{await navigator.clipboard.writeText(link)}catch(e){const t = document.createElement('textarea'); t.value = link; document.body.appendChild(t); t.select(); try{document.execCommand('copy')}catch(x){} t.remove()} $('gcopied').hidden = false}}
+function gateAndroid(){
+  gateInfo(`<h1>SmartBet<i>.</i></h1><p>Βάλε την εφαρμογή στην αρχική οθόνη, με ένα πάτημα.</p>
+    <button class="btn" id="ginstb">📲 Εγκατάσταση</button><div id="ginsth" style="margin-top:12px;text-align:left"></div>
+    <button class="lnk" id="gskip" type="button">Συνέχεια χωρίς εγκατάσταση</button>`);
+  $('ginstb').onclick = async () => {
+    if (GATE.bip){const e = GATE.bip; GATE.bip = null; e.prompt(); try{const c = await e.userChoice; if (c && c.outcome === 'accepted') return gateInstalled()}catch(x){} }
+    $('ginsth').innerHTML = '<ol><li>Πάτα τις τελείες <b>⋮</b> πάνω δεξιά στο Chrome</li><li>Διάλεξε <b>«Εγκατάσταση εφαρμογής»</b> ή <b>«Προσθήκη στην αρχική οθόνη»</b></li><li>Πάτα <b>«Εγκατάσταση»</b></li></ol><small>Αν την έχεις ήδη, άνοιξέ την από το εικονίδιο SmartBet.</small>'};
+  $('gskip').onclick = () => {try{sessionStorage.setItem('sb3-noinst', '1')}catch(e){} gateForm()}}
 async function gateLogin(code){const r = await _fetch('in/login', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({code, dev: gDev()})}); let j = {}; try{j = await r.json()}catch(e){}
   return {ok: r.ok && j.ok, j}}
-function gateOK(j){S.me = {name: j.name, admin: j.admin}; if (j.dev) try{localStorage.setItem('sb3-dev', j.dev)}catch(e){} try{localStorage.setItem('sb3-gok', '1')}catch(e){} $('gate').hidden = true; if (j.admin) try{render()}catch(e){}}
-function gateIOS(){$('gate').hidden = false; $('gform').innerHTML = '<h1>SmartBet<i>.</i></h1><p style="text-align:left;line-height:1.6">Στο iPhone η εφαρμογή ανοίγει από το εικονίδιο στην αρχική οθόνη:<br>1. Πάτα το κουμπί Κοινοποίηση (□↑) κάτω στο Safari.<br>2. «Προσθήκη στην οθόνη Αφετηρίας».<br>3. Άνοιξε το SmartBet από το εικονίδιο και γράψε εκεί τον κωδικό σου.</p>'}
-async function gateCheck(again){if (GATE.chk) return; if (GATE.iosWeb) return gateIOS();
+function gateOK(j){S.me = {name: j.name, admin: j.admin}; $('ginfo').hidden = true; $('gform').hidden = false; if (j.dev) try{localStorage.setItem('sb3-dev', j.dev)}catch(e){} try{localStorage.setItem('sb3-gok', '1')}catch(e){} $('gate').hidden = true; if (j.admin) try{render()}catch(e){}}
+function gateIOS(){const top = GATE.iosTop;
+  gateInfo(`<h1>SmartBet<i>.</i></h1><p>Βάλε την εφαρμογή στην αρχική οθόνη (μία φορά):</p>
+    <ol><li>Πάτα <b>Κοινοποίηση □↑</b> ${top ? 'πάνω δεξιά, δίπλα στη διεύθυνση' : 'κάτω στην οθόνη'}<br><small>${top ? '' : 'Αν δεν το βλέπεις, πάτα πρώτα τις τελείες ⋯ κάτω δεξιά.'}</small></li>
+    <li>Διάλεξε <b>«Προσθήκη στην οθόνη Αφετηρίας»</b><br><small>Αν δεν φαίνεται, σύρε τη λίστα προς τα πάνω.</small></li>
+    <li>Πάτα <b>«Προσθήκη»</b> και άνοιξε το SmartBet από το εικονίδιο. Εκεί θα γράψεις τον κωδικό σου.</li></ol>`, top ? 'up' : 'dn')}
+function gateNeed(msg){let skip = ''; try{skip = sessionStorage.getItem('sb3-noinst')}catch(e){}
+  if (GATE.android && !GATE.sa && !skip) return gateAndroid(); gateForm(msg)}
+async function gateCheck(again){if (GATE.chk) return; if (GATE.inApp && !GATE.sa) return gateInApp(); if (GATE.iosWeb) return gateIOS();
   try{const r = await _fetch('in/me', {method:'POST', headers:{'Content-Type':'text/plain'}, body:'{}'});
     if (r.ok){const j = await r.json(); gateOK(j); return}
     if (r.status !== 401) return;   // ο server δεν απαντά σωστά: δεν κλειδώνει την εφαρμογή γι' αυτό
@@ -896,15 +931,15 @@ async function gateCheck(again){if (GATE.chk) return; if (GATE.iosWeb) return ga
     if (saved){const x = await gateLogin(saved); if (x.ok){gateOK(x.j); if (again) toast('Συνδέθηκες ξανά'); if (S.push) pushSync(); return}
       if (x.j && x.j.other){try{localStorage.removeItem('sb3-code'); localStorage.removeItem('sb3-gok')}catch(e){} return gateShow(x.j.err)}
       if (x.j && x.j.err && /ισχύει|σωστός/.test(x.j.err)){try{localStorage.removeItem('sb3-code'); localStorage.removeItem('sb3-gok')}catch(e){} return gateShow('Ο κωδικός σου δεν ισχύει πια.')}}
-    gateShow()}
-  catch(e){let ok = ''; try{ok = localStorage.getItem('sb3-gok')}catch(x){} if (!ok) gateShow('Δεν υπάρχει σύνδεση.')}}
+    gateNeed()}
+  catch(e){let ok = ''; try{ok = localStorage.getItem('sb3-gok')}catch(x){} if (!ok) gateNeed('Δεν υπάρχει σύνδεση.')}}
 $('gform').addEventListener('submit', async e => {e.preventDefault(); const v = $('gcode').value.trim(); if (!v) return;
   $('gbtn').disabled = true; $('gerr').textContent = '';
   try{const x = await gateLogin(v); if (x.ok){try{localStorage.setItem('sb3-code', v)}catch(e){} gateOK(x.j); toast('Καλώς ήρθες, ' + (x.j.name || '')); if (S.push) pushSync(); render()}
     else $('gerr').textContent = (x.j && x.j.err) || 'Δεν έγινε. Δοκίμασε ξανά.'}
   catch(e){$('gerr').textContent = 'Δεν υπάρχει σύνδεση. Δοκίμασε ξανά.'}
   $('gbtn').disabled = false});
-gateCheck();
+gateCheck(); if (!GATE.chk) swReg();
 load(true); setInterval(() => {if (!document.hidden) load()}, 60000);
 // ζωντανά σκορ κάθε 15'' (μόνο το live.json)
 setInterval(async () => {if (document.hidden || !['games', 'slip', 'lad'].includes(S.tab)) return; const l = await getJ('live.json'); if (!l || l.updated === (D.live || {}).updated) return;
