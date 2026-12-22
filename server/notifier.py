@@ -241,9 +241,54 @@ def loop():
                 if (sub.get('prefs') or {}).get('sys', True): send(sub, '✅ Το κουπόνι ενημερώνεται ξανά', 'Ο υπολογιστής στέλνει κανονικά.', 'pcdown', dead)
             pc = {}
     except Exception as e: print('pc', e)
+    # ☀️ Πρωινή ειδοποίηση (10:00): οι προτάσεις της ημέρας και το δελτίο ημέρας
+    from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+    ath = _dt.now(_tz.utc) + _td(hours=2); today = ath.date().isoformat(); morning = st.get('morning')
+    try:
+        if ath.hour >= 10 and ath.hour < 13 and morning != today and not first:
+            R = (load(f'{WWW}/data/sb_{today}.json', {}) or {}).get('m') or {}
+            MS = {str(m['c']): m for m in (CP.get(today) or {}).get('matches') or []}
+            up = lambda c: c in MS and MS[c]['t'] > ath.strftime('%H:%M')
+            PK = {'1': 'Άσσος', 'Χ': 'Χ', '2': 'Διπλό', 'Over 2.5': 'Over 2.5', 'GG': 'Γκολ-Γκολ'}
+            P = sorted([(a.get('pp') or 0, c, a) for c, a in R.items() if a.get('verdict') == 'play' and a.get('pick') and up(c)], key=lambda x: -x[0])
+            DL = (load(f'{WWW}/data/daily.json', {}) or {}).get(today) or {}
+            if P or DL.get('legs'):
+                body = (f"{len(P)} προτάσεις σήμερα. " if P else '') + ' · '.join(f"{MS[c]['h']}–{MS[c]['a']} {PK.get(a['pick'], a['pick'])} {round(100 * p)}%" for p, c, a in P[:3])
+                if DL.get('legs'): body += f" · 🎯 Δελτίο ημέρας: {len(DL['legs'])} επιλογές, απόδοση {DL['odd']:.2f}"
+                for sid, sub in subs.items():
+                    if (sub.get('prefs') or {}).get('morning', True): send(sub, '☀️ Καλημέρα από το SmartBet', body, 'morning', dead)
+            morning = today
+        elif first: morning = today if ath.hour >= 10 else morning
+    except Exception as e: print('morning', e)
+    # 📉 Πτώση απόδοσης (12%+) σε αγώνα που παρακολουθεί ο χρήστης (🔔 ή 📌), πριν την έναρξη
+    OB = st.get('odds') or {}
+    try:
+        MKT = (load(f'{WWW}/data/cpl.json', {}) or {}).get('markets') or {}
+        watched = {}
+        for sid, sub in subs.items():
+            if not (sub.get('prefs') or {}).get('odds', True): continue
+            for f in (sub.get('follow') or []) + (sub.get('pins') or []): watched.setdefault(f"{f['d']}|{f['c']}", set()).add(sid)
+        nowhm = ath.strftime('%H:%M'); NB = {}
+        for key, sids in watched.items():
+            d, c = key.split('|')
+            m = next((x for x in (CP.get(d) or {}).get('matches') or [] if str(x['c']) == c), None)
+            if not m or d < today or (d == today and m['t'] <= nowhm): continue
+            x = ((MKT.get(d) or {}).get('m') or {}).get(c) or {}; o = m.get('o') or []
+            cur_o = {k: v for k, v in ((('1', o[0]), ('Χ', o[1]), ('2', o[2])) if len(o) == 3 else ()) + ((('Over 2.5', x['ou'][0]),) if x.get('ou') else ()) + ((('GG', x['gg'][0]),) if x.get('gg') else ()) if v}
+            base = dict(OB.get(key) or {})
+            for k, v in cur_o.items():
+                b0 = base.get(k)
+                if b0 and v <= b0 * 0.88 and not first:
+                    for sid in sids:
+                        if sid in subs: send(subs[sid], '📉 Πέφτει η απόδοση', f"{m['h']} – {m['a']}: {({'1': 'Άσσος', 'Χ': 'Ισοπαλία', '2': 'Διπλό', 'GG': 'Γκολ-Γκολ'}).get(k, k)} {b0:.2f} → {v:.2f} (συνήθως σημαίνει νέα, π.χ. απουσία)", f'od{key}{k}', dead)
+                    base[k] = v
+                elif not b0 or v > b0: base[k] = v
+            NB[key] = base
+        OB = NB
+    except Exception as e: print('odds', e)
     for sid in dead: subs.pop(sid, None)
     if dead: save(SUBS, subs)
-    save(STATE, {'hist': {k: v for k, v in hist.items() if k in cur}, 'm': cur, 'slip': {k: v for k, v in sst.items() if k.split('|')[0] in subs}, 'cb': cbs, 'pc': pc, 'at': time.time()})
+    save(STATE, {'morning': morning, 'odds': OB, 'hist': {k: v for k, v in hist.items() if k in cur}, 'm': cur, 'slip': {k: v for k, v in sst.items() if k.split('|')[0] in subs}, 'cb': cbs, 'pc': pc, 'at': time.time()})
 
 if __name__ == '__main__':
     # τρέχει μόλις αλλάξει το live.json (ανανεώνεται κάθε ~15''), ώστε τα γκολ να φεύγουν αμέσως

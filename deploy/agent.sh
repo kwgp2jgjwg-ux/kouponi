@@ -48,6 +48,8 @@ try:   # κατανάλωση AI ανά ημέρα και ανά λειτουρ�
         x[0] += 1; x[1] += r.get('in') or 0; x[2] += r.get('out') or 0; x[3] += r.get('search') or 0
     out['ai_usage'] = {d: {t: dict(zip(('calls', 'in', 'out', 'search'), v)) for t, v in sorted(T.items())} for d, T in sorted(U2.items())[-10:]}
 except Exception as e: out['ai_usage'] = {'err': str(e)[:80]}
+try: out['ai_cost'] = json.load(open('/var/lib/smartbet/ai_cost.json'))
+except Exception: out['ai_cost'] = None
 p = '/var/www/smartbet/status.json'
 os.makedirs('/var/www/smartbet', exist_ok=True)
 json.dump(out, open(p + '.tmp', 'w'), ensure_ascii=False, indent=1); os.replace(p + '.tmp', p)

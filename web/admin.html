@@ -30,6 +30,7 @@ a{color:#67dcf2}
   <div class="mut" style="margin-top:6px">0 στο όριο = χωρίς όριο. Ο διαχειριστής δεν έχει όριο και μπαίνει σε αυτή τη σελίδα.</div>
   <div id="newc"></div>
  </div>
+ <div class="sec" id="cost"></div>
  <div class="sec" id="list"></div>
 </div>
 <script>
@@ -41,7 +42,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const when = t => t ? new Date(t * 1000).toLocaleString('el-GR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : '—';
 async function call(b){const r = await fetch('in/users', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify(TOK ? {...b, token: TOK} : b)});
   let j = {}; try{j = await r.json()}catch(e){} if (!r.ok) throw new Error(j.err || 'Σφάλμα ' + r.status); return j}
-function draw(j){$('box').hidden = false; $('err').textContent = ''; if ($('lim').value === '') $('lim').value = j.def;
+function draw(j){$('box').hidden = false; $('err').textContent = '';
+  if (j.cost) $('cost').innerHTML = `<b>Κόστος AI (Anthropic)</b><div style="margin-top:6px">Σήμερα <b>$${j.cost.today.toFixed(2)}</b> από όριο $${j.cost.limit.toFixed(0)} · αυτόν τον μήνα <b>$${j.cost.month.toFixed(2)}</b></div><div class="mut">Όταν φτάσει το όριο της ημέρας, το AI σταματά μέχρι τα μεσάνυχτα.</div>`; if ($('lim').value === '') $('lim').value = j.def;
   $('list').innerHTML = '<b>Κωδικοί (' + j.codes.length + ')</b>' + (j.codes.length ? '' : '<div class="mut" style="margin-top:6px">Δεν υπάρχει ακόμη κανένας. Φτιάξε πρώτα τον δικό σου, με «διαχειριστής».</div>') +
     j.codes.map(c => `<div class="u ${c.on ? '' : 'off'}"><div><b>${esc(c.name)}</b>${c.admin ? '<span class="tag">διαχειριστής</span>' : ''}${c.on ? '' : '<span class="tag">κομμένος</span>'}</div>
       <div class="code">${esc(c.show)}</div>

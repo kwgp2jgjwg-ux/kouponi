@@ -99,6 +99,7 @@ input.num{width:90px;border:1px solid var(--line);border-radius:10px;padding:8px
 /* σκούρο θέμα (προεπιλογή): ναυτικό μπλε */
 .bell{border:0;background:none;font-size:15px;padding:2px 0 0;opacity:.35;filter:grayscale(1);line-height:1;display:block;margin:2px auto 0}.bell.on{opacity:1;filter:none}
 .chips.flt{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;overflow:visible}.chips.flt button{padding:7px 4px;font-size:13.5px}
+.val{font-size:13px}
 .cd .ic{display:flex;justify-content:center;gap:5px;margin-top:5px}.cd .ic .bell{margin:0;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--mut);background:transparent;font-size:13px;padding:0;display:grid;place-items:center;opacity:.9;filter:grayscale(.3)}
 .cd .ic .bell.on{background:var(--acc);border-color:var(--acc);opacity:1;filter:none;box-shadow:0 0 8px rgba(34,195,230,.55)}
 .sh .top .bell.pin{margin-left:auto}.sh .top .bell.pin + .bell{margin-left:6px}
@@ -188,9 +189,9 @@ const MIN_ODD = 1.30;
 
 async function getJ(u){try{const r = await fetch(u, {cache:'no-cache'}); return r.ok ? await r.json() : null}catch(e){return null}}
 async function load(first){
-  const [cpl, live, map, ag, ex, arch, ai, air, aifav, ailes, cupi, amk] = await Promise.all([getJ('data/cpl.json'), getJ('live.json'), getJ('fsd/map.json'), getJ('data/agstats.json'), getJ('data/agextra.json'), getJ('data/arch.json'), getJ('data/ai.json'), getJ('data/ai_res.json'), getJ('data/aifav.json'), getJ('data/ai_lessons.json'), getJ('data/cupinfo.json'), getJ('data/aimark.json')]);
+  const [cpl, live, map, ag, ex, arch, ai, air, aifav, ailes, cupi, amk, dly] = await Promise.all([getJ('data/cpl.json'), getJ('live.json'), getJ('fsd/map.json'), getJ('data/agstats.json'), getJ('data/agextra.json'), getJ('data/arch.json'), getJ('data/ai.json'), getJ('data/ai_res.json'), getJ('data/aifav.json'), getJ('data/ai_lessons.json'), getJ('data/cupinfo.json'), getJ('data/aimark.json'), getJ('data/daily.json')]);
   if (cpl){ D.cp = cpl.coupons || {}; D.mk = cpl.markets || {}; D.upd = cpl.updated }
-  if (live) D.live = live; if (map) D.map = map; if (ag){ D.ag = ag; D.agIx = null }; if (ex) D.ex = ex; if (arch) D.arch = arch; if (ai) D.ai = {...ai, ...Object.fromEntries(Object.entries(D.ai || {}).map(([d, v]) => [d, {...(ai[d] || {}), ...v}]))}; if (air) D.air = air; if (ailes) D.ailes = ailes; if (cupi) D.cup = cupi; if (amk) D.am = amk; if (aifav) D.aifav = {...aifav, ...(D.aifavMine || {})};
+  if (live) D.live = live; if (map) D.map = map; if (ag){ D.ag = ag; D.agIx = null }; if (ex) D.ex = ex; if (arch) D.arch = arch; if (ai) D.ai = {...ai, ...Object.fromEntries(Object.entries(D.ai || {}).map(([d, v]) => [d, {...(ai[d] || {}), ...v}]))}; if (air) D.air = air; if (ailes) D.ailes = ailes; if (cupi) D.cup = cupi; if (amk) D.am = amk; if (dly) D.daily = dly; if (aifav) D.aifav = {...aifav, ...(D.aifavMine || {})};
   await Promise.all(Object.keys(D.cp).filter(d => d >= ymd(-1)).map(async d => { const j = await getJ('data/sb_'+d+'.json'); if (j) D.sb[d] = j.m || {} }));
   if (Date.now() - D.fxAt > 30*60000){D.fxAt = Date.now(); Promise.all([getJ('data/fx.json'), D.of ? D.of : getJ('old_favs.json')]).then(([f, o]) => {if (f) D.fx = f; if (o) D.of = o; if (S.flt === 'fav' && S.tab === 'games') renderGames()})}
   if (first && S.favs.length && ls.get('favPost', '') !== ymd(0)) postFavs();
@@ -251,7 +252,7 @@ function rowsFor(d){
   if (S.q){const q = S.q.toLowerCase(); R = R.filter(r => (r.m.h+' '+r.m.a+' '+r.m.l+' '+r.m.c).toLowerCase().includes(q))}
   const up = r => !started(d, r.m), oo = r => odds(d, r.m);
   switch (S.flt){
-    case 'play': return {R: R.filter(r => r.play && up(r)).sort((x,y) => y.p - x.p), note:'Οι προτάσεις της ανάλυσης για αγώνες που δεν έχουν αρχίσει, από την πιο σίγουρη. Δεν περιλαμβάνουν απόδοση κάτω από 1.30.'};
+    case 'play': return {R: R.filter(r => r.play && up(r)).sort((x,y) => y.p - x.p), note:'Οι προτάσεις της ανάλυσης για αγώνες που δεν έχουν αρχίσει, από την πιο σίγουρη. Δεν περιλαμβάνουν απόδοση κάτω από 1.30.' + VAL_NOTE};
     case 'win': {const o = []; for (const r of R.filter(up)) if (r.P) for (const k of ['1','2']) {const od = oo(r)[k]; if (r.P[k] >= .55 && !(od && od < MIN_ODD)) o.push({...r, k, p:r.P[k], o:od, low:false, lbl:(k==='1'?r.m.h:r.m.a)})}
       return {R: o.sort((x,y) => y.p - x.p), note:'Ομάδες με εκτίμηση νίκης 55%+ (πολύ δυνατές: 70%+), από φόρμα, έδρα και προϊστορία. Απόδοση κάτω από 1.30 δεν φαίνεται.'}}
     case 'goals': {const gg = S.gView === 'gg', keys = gg ? ['GG'] : ['Over 2.5'], o = [];
@@ -292,6 +293,15 @@ function h2venue(a, m){const L = (a.h2hl || []).filter(x => x.h === m.h); if (!(
   if (!L.length) return `<div class="why" style="margin:0 0 6px">Στην έδρα της ${esc(m.h)}: δεν έχουν παίξει εκεί.</div>`;
   let w = 0, x = 0, l = 0; for (const r of L){const [p, q] = String(r.s).split('-').map(Number); if (p > q) w++; else if (p === q) x++; else l++}
   return `<div class="why" style="margin:0 0 6px">Στην έδρα της ${esc(m.h)}: ${L.length} αγώνες: <b>${w}</b> νίκες ${esc(m.h)} · <b>${x}</b> ισοπαλίες · <b>${l}</b> νίκες ${esc(m.a)}</div>`}
+const VAL = 1.05;   // 💎 αξία: η απόδοση πληρώνει τουλάχιστον 5% πάνω από την πιθανότητα (πιθανότητα × απόδοση ≥ 1.05)
+const valB = (p, o) => p && o && p * o >= VAL ? ' <span class="val" title="Η απόδοση πληρώνει πάνω από την πιθανότητα">💎</span>' : '';
+/* ===== 🎯 Δελτίο ημέρας (server: data/daily.json): 2-3 επιλογές που συμφωνούν ανάλυση και AI, απόδοση γύρω στο 2.00 ===== */
+function dailyBox(d){const L = (D.daily || {})[d]; if (!L || !(L.legs || []).length) return d === ymd(0) && D.daily ? '<div class="sec dly" style="margin:0 0 10px"><h4>🎯 Δελτίο ημέρας</h4><div class="why" style="margin-top:0">Δεν βρέθηκαν ακόμη 2-3 επιλογές που να συμφωνούν ανάλυση και AI με απόδοση γύρω στο 2.00. Ξαναψάχνεται αυτόματα κάθε λίγα λεπτά.</div></div>' : '';
+  const st = L.legs.map(l => {const m = (D.cp[d]?.matches || []).find(x => x.c === l.c); const v = m && live(d, m); return v && v.st === 'fin' ? settle(l.k, v.hg, v.ag) : null});
+  const res = st.includes(false) ? '<b class="lost">✗ χάθηκε</b>' : st.every(x => x === true) ? '<b class="won">✓ κέρδισε</b>' : '';
+  return `<div class="sec dly" style="margin:0 0 10px"><h4>🎯 Δελτίο ημέρας ${res}</h4><div class="lg" style="white-space:normal">Επιλογές που συμφωνούν η ανάλυση και το AI · απόδοση <b>${f2(L.odd)}</b> · πιθανότητα να βγει όλο ${Math.round(L.p * 100)}%</div>
+    ${L.legs.map((l, i) => `<div class="fr" data-open="${d}|${l.c}" style="cursor:pointer"><span>${l.c >= 100000 ? '' : '<b>' + l.c + '</b> '}${esc(l.t)} · ${esc(l.h)} – ${esc(l.a)}<br><small style="color:var(--mut)">${esc(PK[l.k] || l.k)} ${Math.round(l.p * 100)}% · 🤖 ✓</small></span><b>${f2(l.o)}${st[i] === null ? '' : st[i] ? ' <span class="won">✓</span>' : ' <span class="lost">✗</span>'}</b></div>`).join('')}
+    ${d >= ymd(0) && !st.some(x => x !== null) ? `<button class="btn" data-daily="${d}" style="margin-top:8px">➕ Βάλ' το στα δελτία μου</button>` : ''}</div>`}
 const isFin = (d, m) => {const l = live(d, m); return !!(l && l.st === 'fin')};
 /* ===== 📌 My Live: οι αγώνες που διάλεξε ο χρήστης (📌) και όσοι έχουν 🔔 ===== */
 function pinsAll(){const P = S.pins || (S.pins = ls.get('pins', {})), y = ymd(0); let ch = false;
@@ -307,8 +317,8 @@ function finMark(r){const l = live(r.d, r.m); if (!l || l.st !== 'fin' || r.two)
   const k = r.k || (leanOf(r.d, r.m) || {}).k, ok = k ? settle(k, l.hg, l.ag) : null;
   return ok === null ? '' : `<b class="${ok ? 'won' : 'lost'}" style="display:block;font-size:15px">${ok ? '✓ βγήκε' : '✗ δεν βγήκε'}</b>`}
 function rowHtml(r){const m = r.m, d = r.d;
-  const right = r.two ? `<div class="pk">${r.two.map(x => `<div style="${x.ok?'':'opacity:.55'}"><b style="font-size:13.5px;display:inline">${PK[x.k]}</b> <span class="pp ${x.ok?pclass(x.p):'lo'}">${Math.round(x.p*100)}%</span> <span>${x.o ? f2(x.o) : '—'}</span></div>`).join('')}</div>`
-    : r.k ? `<div class="pk ${r.low?'low':''}"><b>${esc(r.lbl ? r.lbl + ' νίκη' : PK[r.k]||r.k)}</b><span class="pp ${pclass(r.mk === 'x' ? r.p + .35 : r.p)}">${Math.round(r.p*100)}%</span> <span>${r.o ? f2(r.o) : '—'}</span>${r.low ? '<span style="display:block;font-size:12px">κάτω από 1.30</span>' : ''}</div>`
+  const right = r.two ? `<div class="pk">${r.two.map(x => `<div style="${x.ok?'':'opacity:.55'}"><b style="font-size:13.5px;display:inline">${PK[x.k]}</b> <span class="pp ${x.ok?pclass(x.p):'lo'}">${Math.round(x.p*100)}%</span> <span>${x.o ? f2(x.o) : '—'}</span>${x.ok ? valB(x.p, x.o) : ''}</div>`).join('')}</div>`
+    : r.k ? `<div class="pk ${r.low?'low':''}"><b>${esc(r.lbl ? r.lbl + ' νίκη' : PK[r.k]||r.k)}</b><span class="pp ${pclass(r.mk === 'x' ? r.p + .35 : r.p)}">${Math.round(r.p*100)}%</span> <span>${r.o ? f2(r.o) : '—'}</span>${r.low ? '' : valB(r.p, r.o)}${r.low ? '<span style="display:block;font-size:12px">κάτω από 1.30</span>' : ''}</div>`
     : (ln => ln ? `<div class="pk lean" style="opacity:.6"><b>${esc(PK[ln.k] || ln.k)}</b><span class="pp lo">${Math.round(ln.p*100)}%</span> <span>${ln.o ? f2(ln.o) : '—'}</span><span style="display:block;font-size:12px">αν έπαιζες κάτι</span></div>` : `<div class="pk"><span>${esc(noPick(r))}</span></div>`)(leanOf(d, m));
   const right2 = right.replace(/<\/div>$/, finMark(r) + '</div>'), dl = S.flt === 'my' && d !== S.day ? `<small>${esc(dayLbl(d))}</small>` : '';
   return `<div class="row" data-open="${d}|${m.c}"><div class="cd">${isX(m) ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${m.c}</b>`}${dl}<small>${esc(m.t)}</small><div class="ic">${bellBtn(d, m)}${pinBtn(d, m)}</div></div>
@@ -321,6 +331,7 @@ function renderGames(){
    ${S.flt === 'goals' ? `<div class="chips"><button data-gv="over" aria-pressed="${S.gView!=='gg'}">Over 2.5</button><button data-gv="gg" aria-pressed="${S.gView==='gg'}">Γκολ-Γκολ</button></div>` : ''}
    ${S.flt === 'x' ? `<div class="chips"><button data-xv="day" aria-pressed="${S.xView!=='sys'}">Της ημέρας</button><button data-xv="sys" aria-pressed="${S.xView==='sys'}">🎯 Συστήματα Χ (4 ημέρες)</button></div>` : ''}
    ${S.flt === 'fav' && S.favs.length ? `<div class="chips"><button data-favv="day" aria-pressed="${S.favView!=='all'}">Αγώνες ημέρας</button><button data-favv="all" aria-pressed="${S.favView==='all'}">Όλες οι ομάδες (${favMain().length})</button></div>` : ''}
+   ${S.flt === 'play' ? dailyBox(S.day) : ''}
    ${S.flt === 'x' && S.xView === 'sys' ? xSysHtml() : S.flt === 'fav' && S.favView === 'all' ? favAllHtml() : (S.flt === 'fav' && S.favs.length ? favAiBox(S.day) : '') + (R.length ? `<div class="list">${R.map(rowHtml).join('')}</div>` : '<div class="empty">Κανένας αγώνας εδώ.</div>')}`;
 }
 
@@ -328,7 +339,8 @@ function renderGames(){
    Και οι δύο ομάδες 30%+ ισοπαλίες στη σεζόν (8+ αγώνες), γηπεδούχος 25%+ εντός και φιλοξενούμενος 25%+ εκτός (4+ αγώνες),
    μεταξύ τους 30%+ (3+ αγώνες). Χωρίς πραγματικά στοιχεία ομάδων δεν μπαίνει. */
 const X_NOTE = 'Μπαίνει μόνο όταν και οι δύο ομάδες έχουν 30%+ ισοπαλίες στη σεζόν (από 8+ αγώνες), ο γηπεδούχος 25%+ εντός και ο φιλοξενούμενος 25%+ εκτός (από 4+ αγώνες), και μεταξύ τους 30%+ (από 3+ αγώνες). Χωρίς πραγματικά στοιχεία ομάδων δεν μπαίνει. Το ποσοστό είναι η πιθανότητα Χ (μια ισοπαλία σπάνια ξεπερνά το 35%). Πρώτα τα πιο δυνατά.' + '<br>🤖 = η κρίση του AI για κάθε αγώνα (δεν κόβει την πρόταση).';
-const MK_NOTE = '<br>🤖 = η κρίση του AI για κάθε αγώνα (δεν κόβει την πρόταση).';
+const VAL_NOTE = '<br>💎 = αξία: η απόδοση πληρώνει περισσότερο απ\' όσο δείχνει η πιθανότητα (π.χ. 60% με απόδοση 1.80+).';
+const MK_NOTE = '<br>🤖 = η κρίση του AI για κάθε αγώνα (δεν κόβει την πρόταση).' + VAL_NOTE;
 function xRule(a){const x = a && a.xs; return x && x.ok ? {s: x.s} : null}
 const fr = r => r ? `${r[0]}/${r[1]}` : '—';
 function xCounts(x){return `Ισοπαλίες σεζόν: <b>${fr(x.htr)}</b> – <b>${fr(x.atr)}</b> · εντός/εκτός: <b>${fr(x.hdr)}</b> – <b>${fr(x.adr)}</b> · μεταξύ τους: <b>${fr(x.h2r)}</b>`}
@@ -797,7 +809,7 @@ function watchList(){const W = [];
   for (const sl of S.slips) for (const x of sl.sel) if (x.d >= ymd(-1)) W.push({d:x.d, c:x.c, k:x.k, slip:sl.name});
   return W}
 async function pushSync(){if (!PUSH.ok || !S.push) return; const reg = await swReg(); if (!reg) return; const sub = await reg.pushManager.getSubscription(); if (!sub) return;
-  try{await fetch('in/sub', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({sub: sub.toJSON(), prefs: S.pushP, favs: S.favs, watch: watchList(), follow: followList()})})}catch(e){}}
+  try{await fetch('in/sub', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({sub: sub.toJSON(), prefs: S.pushP, favs: S.favs, watch: watchList(), follow: followList(), pins: Object.keys(pinsAll())})})}catch(e){}}
 /* ===== 🔔 Παρακολούθηση αγώνα: ο χρήστης διαλέγει τι ειδοποιήσεις θέλει για έναν αγώνα ===== */
 const FEV = [['goal', '⚽ Γκολ', 'και «ακυρώθηκε γκολ» από VAR'], ['start', '▶ Έναρξη', ''], ['ht', '⏸ Ημίχρονο', 'με το σκορ'], ['fin', '🏁 Τελικό', 'με το σκορ'], ['turn', '🔥 Ανατροπή', 'όταν η ομάδα που χάνει ισοφαρίζει ή περνάει μπροστά']];
 function followAll(){const F = S.follow || (S.follow = ls.get('follow', {})), y = ymd(-1); let ch = false;
@@ -836,7 +848,7 @@ function pushBox(){
   const ios = /iPhone|iPad/.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const P = S.pushP;
   return (S.me && S.me.admin ? '<a class="btn g" href="admin.html" style="display:block;text-align:center;text-decoration:none;margin:0 0 12px;line-height:22px">🔑 Κωδικοί πρόσβασης</a>' : '') + `<h2>Ειδοποιήσεις</h2><div class="sec" style="margin:0">${!PUSH.ok && ios && !standalone ? '<div class="why">Στο iPhone οι ειδοποιήσεις δουλεύουν όταν η εφαρμογή είναι στην αρχική οθόνη: Safari → κουμπί κοινοποίησης → «Προσθήκη στην αρχική οθόνη», και άνοιξέ την από εκεί.</div>' : !PUSH.ok ? '<div class="why">Αυτός ο browser δεν υποστηρίζει ειδοποιήσεις.</div>' :
-    S.push ? `${[['goals','⚽ Γκολ στους αγώνες των δελτίων μου'],['slips','🎉 Δελτίο που κερδίζει live / κέρδισε / χάθηκε'],['favs','⭐ Γκολ, έναρξη και τελικό των ομάδων μου'],['comeback','🔥 Ανατροπή; Μεγάλο φαβορί που δεν κερδίζει αλλά πιέζει'],['sys','🖥️ Ο υπολογιστής σταμάτησε να στέλνει κουπόνι']].map(([k,l]) => `<label class="kv" style="align-items:center"><span>${l}</span><input type="checkbox" data-pp="${k}" ${P[k]!==false?'checked':''} style="width:22px;height:22px;accent-color:var(--acc2)"></label>`).join('')}<button class="btn" id="ptest" style="margin-top:8px">📨 Δοκιμαστική ειδοποίηση</button><div class="lg" style="margin-top:4px">Έρχεται σε 30 δευτερόλεπτα: πάτα το και κλείσε την οθόνη, για να δεις ότι έρχεται και με το κινητό αφημένο.</div><button class="btn g" id="poff" style="margin-top:8px">Απενεργοποίηση</button>`
+    S.push ? `${[['goals','⚽ Γκολ στους αγώνες των δελτίων μου'],['slips','🎉 Δελτίο που κερδίζει live / κέρδισε / χάθηκε'],['favs','⭐ Γκολ, έναρξη και τελικό των ομάδων μου'],['comeback','🔥 Ανατροπή; Μεγάλο φαβορί που δεν κερδίζει αλλά πιέζει'],['morning','☀️ Πρωινή ενημέρωση (10:00): προτάσεις και δελτίο ημέρας'],['odds','📉 Πέφτει απότομα η απόδοση σε αγώνα με 🔔 ή 📌'],['sys','🖥️ Ο υπολογιστής σταμάτησε να στέλνει κουπόνι']].map(([k,l]) => `<label class="kv" style="align-items:center"><span>${l}</span><input type="checkbox" data-pp="${k}" ${P[k]!==false?'checked':''} style="width:22px;height:22px;accent-color:var(--acc2)"></label>`).join('')}<button class="btn" id="ptest" style="margin-top:8px">📨 Δοκιμαστική ειδοποίηση</button><div class="lg" style="margin-top:4px">Έρχεται σε 30 δευτερόλεπτα: πάτα το και κλείσε την οθόνη, για να δεις ότι έρχεται και με το κινητό αφημένο.</div><button class="btn g" id="poff" style="margin-top:8px">Απενεργοποίηση</button>`
     : `<div class="why" style="margin-top:0">Γκολ στα δελτία σου, δελτίο που κερδίζει live, και οι ομάδες που ακολουθείς — εσύ διαλέγεις τι θέλεις.</div><button class="btn" id="pon" style="margin-top:8px">Ενεργοποίηση ειδοποιήσεων</button>`}</div>`}
 
 /* ===== Δελτίο από φωτογραφία (κάμερα ή βιβλιοθήκη, οποιαδήποτε εταιρεία) ===== */
@@ -919,8 +931,11 @@ document.addEventListener('click', e => {
   if (b.dataset.lgo !== undefined){S.lgOpen = S.lgOpen === b.dataset.lgo ? null : b.dataset.lgo; const L = $('lgList'); if (L) L.innerHTML = lgBrowseList(); return}
   if (b.dataset.ladpick && S.ladSel){const k = b.dataset.ladpick, K = S.ladSel.keys, mk = k.split('|').slice(0, 2).join('|');
     S.ladSel.keys = K.includes(k) ? K.filter(x => x !== k) : [...K.filter(x => x.split('|').slice(0, 2).join('|') !== mk), k]; return renderLad()}
+  if (b.dataset.daily){const d = b.dataset.daily, L = (D.daily || {})[d]; if (!L) return;
+    S.slips.unshift({name: '🎯 Δελτίο ημέρας ' + d.slice(8) + '/' + d.slice(5, 7), at: Date.now(), stake: S.stake, sel: L.legs.map(l => ({d, c: l.c, k: l.k, o: l.o, h: l.h, a: l.a, t: l.t, x: l.c >= 100000 ? 1 : 0}))});
+    ls.set('slips', S.slips); pushSync(); return toast('🎯 Μπήκε στα δελτία σου')}
   if (b.dataset.pin){e.stopPropagation(); const P = pinsAll(), k = b.dataset.pin; if (P[k]) delete P[k]; else P[k] = 1; ls.set('pins', P);
-    toast(P[k] ? '📌 Μπήκε στο My Live' : 'Βγήκε από το My Live'); return bellRefresh()}
+    toast(P[k] ? '📌 Μπήκε στο My Live' : 'Βγήκε από το My Live'); pushSync(); return bellRefresh()}
   if (b.dataset.bell){e.stopPropagation(); const [d, c] = b.dataset.bell.split('|'); return bellOpen(d, c)}
   if (b.dataset.close !== undefined) return closeSheet();
   if (b.dataset.open){const [d,c] = b.dataset.open.split('|'); return openMatch(d, c)}

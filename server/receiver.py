@@ -184,13 +184,14 @@ def save_sub(b):
         for w in (b.get('watch') or [])[:200]:
             if re.fullmatch(r'\d{4}-\d\d-\d\d', str(w.get('d', ''))) and str(w.get('c', '')).isdigit():
                 watch.append({'d': w['d'], 'c': int(w['c']), 'k': str(w.get('k', ''))[:20], 'slip': str(w.get('slip', ''))[:40]})
-        pr = {k: bool((b.get('prefs') or {}).get(k, True)) for k in ('goals', 'slips', 'favs', 'comeback', 'sys')}
+        pr = {k: bool((b.get('prefs') or {}).get(k, True)) for k in ('goals', 'slips', 'favs', 'comeback', 'sys', 'morning', 'odds')}
         follow = []   # 🔔 αγώνες που παρακολουθεί ο χρήστης, με τις ειδοποιήσεις που διάλεξε
         for f in (b.get('follow') or [])[:100]:
             if re.fullmatch(r'\d{4}-\d\d-\d\d', str(f.get('d', ''))) and str(f.get('c', '')).isdigit():
                 ev = [e for e in ('goal', 'start', 'ht', 'fin', 'turn') if e in (f.get('ev') or [])]
                 if ev: follow.append({'d': f['d'], 'c': int(f['c']), 'ev': ev})
-        S[sid] = {'id': sid, 'sub': {'endpoint': ep, 'keys': {'p256dh': str(keys['p256dh'])[:200], 'auth': str(keys['auth'])[:100]}},
+        pins = [{'d': str(x)[:10], 'c': int(str(x)[11:])} for x in (b.get('pins') or [])[:100] if re.fullmatch(r'\d{4}-\d\d-\d\d\|\d+', str(x))]   # 📌 My Live
+        S[sid] = {'id': sid, 'sub': {'endpoint': ep, 'keys': {'p256dh': str(keys['p256dh'])[:200], 'auth': str(keys['auth'])[:100]}}, 'pins': pins,
                   'prefs': pr, 'favs': [str(x)[:60] for x in (b.get('favs') or [])[:400]], 'watch': watch, 'follow': follow, 'at': int(time.time()), 'u': str(b.get('_u') or '')}
     os.makedirs(os.path.dirname(SUBS), exist_ok=True)
     json.dump(S, open(SUBS + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(SUBS + '.tmp', SUBS)
@@ -258,6 +259,7 @@ def scan_slip(b):
     except Exception: cnt = {}
     if cnt.get('d') != today: cnt = {'d': today, 'n': 0}
     if cnt['n'] >= 80: return 429, {'err': 'Έφτασε το όριο των 80 φωτογραφιών για σήμερα.'}
+    if cost_today() >= DAY_LIMIT: return 429, {'err': LIMIT_ERR}
     cnt['n'] += 1; json.dump(cnt, open(cp, 'w', encoding='utf-8'))
     import urllib.request, urllib.error
     payload = {'model': 'claude-sonnet-5-5', 'max_tokens': 2000,
@@ -267,6 +269,10 @@ def scan_slip(b):
                                  headers={'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'})
     try:
         r = json.loads(urllib.request.urlopen(req, timeout=90).read().decode())
+        try:
+            c = usd_of(r.get('usage')); cost_add(c); u = r.get('usage') or {}
+            open('/var/lib/smartbet/ai_usage.log', 'a').write(json.dumps({'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'tool': 'deltio', 'in': u.get('input_tokens'), 'out': u.get('output_tokens'), 'search': 0, 'usd': round(c, 4)}) + '\n')
+        except Exception: pass
     except urllib.error.HTTPError as e:
         try: msg = json.loads(e.read().decode()).get('error', {}).get('message', '')
         except Exception: msg = ''
@@ -481,7 +487,7 @@ def ai_pick(b):
             if cnt['n'] >= 60: return 429, {'err': 'Έφτασε το όριο των 60 ερωτήσεων για σήμερα.'}
             cnt['n'] += 1
         json.dump(cnt, open(cp, 'w', encoding='utf-8'))
-        j, err = claude_call(AI_PROMPT, txt, AI_TOOL, 1800, search=5 if D.get('cup') else 3)
+        j, err = claude_call(AI_PROMPT, txt, AI_TOOL, 1800, search=2)
         if err: return 502, {'err': err}
         if j.get('k') is None and 'k' in j: j['k'] = 'καμία'
         if 'k' not in j: return 502, {'err': 'Η απάντηση δεν διαβάστηκε. Δοκίμασε ξανά.'}
@@ -520,19 +526,47 @@ STYLE = '''
 - Η λογική πρέπει να στέκει: π.χ. απουσίες επιθετικών μειώνουν τα γκολ, απουσίες αμυντικών τα αυξάνουν· μην τις χρησιμοποιείς ανάποδα. Αν δεν ξέρεις τη θέση του παίκτη, μην βγάζεις συμπέρασμα από την απουσία του.
 - Σε αγώνα κυπέλλου ανέφερε στο σκεπτικό τη φάση και τη μορφή (ένας αγώνας/ρεβάνς, τι γίνεται σε ισοπαλία) αν τις ξέρεις.'''
 
+COST = '/var/lib/smartbet/ai_cost.json'
+DAY_LIMIT = 5.0   # $ την ημέρα για όλο το AI (Sonnet 5.5: $2/εκατ. εισόδου, $10/εκατ. εξόδου, $10/1000 αναζητήσεις)
+COST_LOCK = threading.Lock()
+def usd_of(u):
+    u = u or {}
+    return (u.get('input_tokens') or 0) * 2e-6 + (u.get('cache_creation_input_tokens') or 0) * 2.5e-6 + (u.get('cache_read_input_tokens') or 0) * 2e-7 \
+        + (u.get('output_tokens') or 0) * 1e-5 + ((u.get('server_tool_use') or {}).get('web_search_requests') or 0) * 0.01
+def cost_get():
+    now = ath_now(); d, m = now.date().isoformat(), now.strftime('%Y-%m')
+    try: C = json.load(open(COST, encoding='utf-8'))
+    except Exception: C = {}
+    if C.get('m') != m: C = {'m': m, 'musd': 0.0, 'days': {}}
+    C.setdefault('days', {}); C['days'] = {k: v for k, v in C['days'].items() if k[:7] == m}
+    return C, d
+def cost_add(usd):
+    with COST_LOCK:
+        C, d = cost_get(); C['days'][d] = round(C['days'].get(d, 0) + usd, 4); C['musd'] = round(C.get('musd', 0) + usd, 4)
+        json.dump(C, open(COST + '.tmp', 'w'), separators=(',', ':')); os.replace(COST + '.tmp', COST)
+def cost_today():
+    C, d = cost_get(); return C['days'].get(d, 0)
+LIMIT_ERR = f'Έφτασε το ημερήσιο όριο κόστους του AI (${DAY_LIMIT:.0f}). Ξαναδουλεύει αύριο.'
+
 def claude_call(system, text, tool, max_tokens=1200, search=0):
     """Κλήση στην Anthropic με εργαλείο (απάντηση JSON)· με search>0 το AI ψάχνει πρώτα ειδήσεις στο internet (έως τόσες αναζητήσεις).
     Επιστρέφει (dict ή None, σφάλμα ή None)."""
     import urllib.request, urllib.error
     key = aikey()
     if not key: return None, 'Δεν έχει μπει το κλειδί της Anthropic.'
+    if cost_today() >= DAY_LIMIT: return None, LIMIT_ERR
+    UT = {'in': 0, 'out': 0, 'search': 0, 'usd': 0.0}
     def call(msgs, use_search):
         tools = [tool] + ([{'type': 'web_search_20250305', 'name': 'web_search', 'max_uses': search}] if use_search else [])
         payload = {'model': 'claude-sonnet-5-5', 'max_tokens': max_tokens, 'system': system + (STYLE + ((NEWS_RULES if use_search else '') + lessons_text() if tool['name'] != 'kypello' else '') if tool['name'] != 'mathimata' else ''),
                    'messages': msgs, 'tools': tools, 'tool_choice': {'type': 'auto'}}
         req = urllib.request.Request('https://api.anthropic.com/v1/messages', method='POST', data=json.dumps(payload).encode(),
                                      headers={'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'})
-        return json.loads(urllib.request.urlopen(req, timeout=180).read().decode())
+        rr = json.loads(urllib.request.urlopen(req, timeout=180).read().decode())
+        u = rr.get('usage') or {}; c = usd_of(u); cost_add(c)   # κάθε κλήση χρεώνεται (και οι συνέχειες μεγάλης αναζήτησης)
+        UT['in'] += (u.get('input_tokens') or 0) + (u.get('cache_read_input_tokens') or 0) + (u.get('cache_creation_input_tokens') or 0)
+        UT['out'] += u.get('output_tokens') or 0; UT['search'] += (u.get('server_tool_use') or {}).get('web_search_requests') or 0; UT['usd'] += c
+        return rr
     msgs = [{'role': 'user', 'content': text}]; use = search > 0; r = None
     for _ in range(4):
         try: r = call(msgs, use)
@@ -548,9 +582,8 @@ def claude_call(system, text, tool, max_tokens=1200, search=0):
             msgs = msgs + [{'role': 'assistant', 'content': r.get('content') or []}]; continue
         break
     try:
-        u = (r or {}).get('usage') or {}
-        open('/var/lib/smartbet/ai_usage.log', 'a').write(json.dumps({'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'tool': tool['name'], 'in': u.get('input_tokens'), 'out': u.get('output_tokens'),
-                                                                     'search': (u.get('server_tool_use') or {}).get('web_search_requests', 0)}) + '\n')
+        open('/var/lib/smartbet/ai_usage.log', 'a').write(json.dumps({'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'tool': tool['name'], 'in': UT['in'], 'out': UT['out'],
+                                                                     'search': UT['search'], 'usd': round(UT['usd'], 4)}) + '\n')
     except Exception: pass
     j = next((x.get('input') for x in (r or {}).get('content') or [] if x.get('type') == 'tool_use'), None)
     if not isinstance(j, dict):
@@ -603,7 +636,7 @@ def ai_check(b):
         parts.append(f"=== Επιλογή: κωδικός {c}, σημείο «{k}» ({D['h']} – {D['a']}) ===\n{txt}" + (f"\nΗ γνώμη που έχεις ήδη δώσει γι' αυτόν τον αγώνα: «{pr['k']}» {pr['pc']}% ({pr['why']})" + (f" Νέα που είχες βρει: {pr['news']}" if pr.get('news') else '') + ". Μείνε συνεπής με αυτήν." if pr and pr.get('k') else ''))
     if not ai_budget(): return 429, {'err': 'Έφτασε το όριο των 60 ερωτήσεων AI για σήμερα.'}
     with AI_LOCK: pass
-    j, err = claude_call(CHECK_PROMPT, '\n\n'.join(parts), CHECK_TOOL, 2500, search=min(8, 2 * len(legs)))
+    j, err = claude_call(CHECK_PROMPT, '\n\n'.join(parts), CHECK_TOOL, 2500, search=min(4, len(legs)))
     if err: return 502, {'err': err}
     out = {'legs': [], 'overall': str(j.get('overall') or '')[:500], 'at': ath_now().strftime('%Y-%m-%dT%H:%M')}
     for x in j.get('legs') or []:
@@ -668,7 +701,7 @@ def ai_fav(b):
         if b.get('peek'): return 200, {'ok': True, 'fav': None}
         if not keep: return 400, {'err': 'Δεν υπάρχουν αγώνες των ομάδων σου που δεν έχουν αρχίσει και έχουν ανάλυση.'}
         if not ai_budget(bool(b.get('_up'))): return 429, {'err': 'Έφτασε το όριο των 60 ερωτήσεων AI για σήμερα.'}
-        j, err = claude_call(FAV_PROMPT, '\n\n'.join(parts), FAV_TOOL, 4000, search=min(10, 2 * len(keep)))
+        j, err = claude_call(FAV_PROMPT, '\n\n'.join(parts), FAV_TOOL, 4000, search=min(4, len(keep)))
         if err: return 502, {'err': err}
         M = {c: D for c, D in keep}
         def row(x, need_k):
@@ -754,6 +787,9 @@ class H(BaseHTTPRequestHandler):
                 ok = bool(r and r.get('admin')) or (bool(tok) and hashlib.sha256(tok.encode()).hexdigest() == SHA)
                 if not ok and tok: time.sleep(1)
                 code, msg = access.admin(body, ok, drop_subs)
+                if ok and code == 200 and isinstance(msg, dict):
+                    try: C, dd = cost_get(); msg['cost'] = {'today': round(C['days'].get(dd, 0), 2), 'month': round(C.get('musd', 0), 2), 'limit': DAY_LIMIT}
+                    except Exception: pass
                 return self._send(code, msg)
             GATED = ('/in/scan', '/in/aicheck', '/in/aifav', '/in/ai', '/in/favs', '/in/sub')
             if self.path.startswith(GATED) and not self.path.startswith('/in/aikey'):
@@ -964,7 +1000,7 @@ def cupinfo_recheck(d, c):
     try:
         CI = json.load(open(CUPINFO, encoding='utf-8')) or {}
         if str(c) in (CI.get(d) or {}):
-            del CI[d][str(c)]
+            CI[d][str(c)] = {'recheck': 1}   # ξαναψάχνεται με δική του αναζήτηση (όχι από άλλον αγώνα της διοργάνωσης)
             json.dump(CI, open(CUPINFO + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(CUPINFO + '.tmp', CUPINFO)
     except Exception as ex: print('recheck', ex)
 def cup_scan():
@@ -984,6 +1020,19 @@ def cup_scan():
         for c, D in DOS.items():
             if not D.get('cup') or (day.get(str(c)) or {}).get('dv'): continue   # dv: ελέγχθηκε με διπλή αναζήτηση
             if now.replace(tzinfo=None) >= datetime.strptime(f"{d} {D['t']}", '%Y-%m-%d %H:%M'): continue
+            # ίδια διοργάνωση, ίδιος γύρος (έως 3 μέρες πριν/μετά), ήδη επιβεβαιωμένος σε άλλον αγώνα και όχι διπλοί αγώνες: παίρνει τα ίδια, χωρίς νέα αναζήτηση
+            sib = None
+            for dd, DD in CI.items():
+                try: near = abs((datetime.fromisoformat(dd) - datetime.fromisoformat(d)).days) <= 3
+                except Exception: near = False
+                if not near: continue
+                sib = next((x for x in DD.values() if isinstance(x, dict) and x.get('lg') == D['league'] and x.get('dv') and x.get('confirmed') and x.get('fmt') not in ('two_legs', 'unknown')), None)
+                if sib: break
+            if sib and not (day.get(str(c)) or {}).get('recheck'):
+                day[str(c)] = {k: sib[k] for k in ('phase', 'fmt', 'draw', 'groups', 'confirmed') if k in sib} | {'leg': None, 'leg1': '', 'lg': D['league'], 'reuse': 1, 'at': now.strftime('%Y-%m-%dT%H:%M')}
+                day[str(c)]['txt'] = cup_text(day[str(c)]); day[str(c)]['dv'] = 1
+                json.dump(CI, open(CUPINFO + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(CUPINFO + '.tmp', CUPINFO)
+                continue
             groups.setdefault(D['league'], []).append((str(c), D))
         for lg, ms in groups.items():
             if cnt['n'] >= 80 or done >= 4: break
@@ -991,7 +1040,7 @@ def cup_scan():
             runs = []
             for k in range(3):
                 if k == 2 and all(agree(runs[0].get(c), runs[1].get(c)) for c, _ in ms): break   # οι δύο ανεξάρτητες αναζητήσεις συμφωνούν
-                j, err = claude_call(CUP_PROMPT + (CUP_ALT if k == 1 else ''), txt, CUP_TOOL, 2000, search=5)
+                j, err = claude_call(CUP_PROMPT + (CUP_ALT if k == 1 else ''), txt, CUP_TOOL, 2000, search=3)
                 cnt['n'] += 1; json.dump(cnt, open(st, 'w', encoding='utf-8'))
                 if err or not j: print('cupinfo', lg, err); break
                 runs.append({str(x.get('c')): x for x in j.get('matches') or [] if isinstance(x, dict)})
@@ -1004,7 +1053,7 @@ def cup_scan():
                           'leg': x.get('leg') if x.get('leg') in (1, 2) else None, 'leg1': str(x.get('leg1') or '')[:60],
                           'draw': x.get('draw') if x.get('draw') in DRAW_T else 'unknown', 'groups': str(x.get('groups') or '')[:240],
                           'confirmed': bool(x.get('confirmed')) and bool(x), 'at': now.strftime('%Y-%m-%dT%H:%M')}
-                day[c]['txt'] = cup_text(day[c]); day[c]['dv'] = 1
+                day[c]['txt'] = cup_text(day[c]); day[c]['dv'] = 1; day[c]['lg'] = lg
             lim = (now.date() - timedelta(days=7)).isoformat()
             CI = {k: v for k, v in CI.items() if k >= lim}
             json.dump(CI, open(CUPINFO + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(CUPINFO + '.tmp', CUPINFO)
@@ -1094,7 +1143,7 @@ def ai_mark_one(d, c, ls):
     D, txt = ai_dossier(d, c)
     if not D: return 'no-data'
     want = '\n'.join(f"- {k}: {MARK_NM[k]}, το πρόγραμμα δίνει {round(100 * ls[k][0])}%" for k in ls)
-    j, err = claude_call(MARK_PROMPT, txt + '\n\nΛίστες προς κρίση (key: λίστα):\n' + want, MARK_TOOL, 900, search=2)
+    j, err = claude_call(MARK_PROMPT, txt + '\n\nΛίστες προς κρίση (key: λίστα):\n' + want, MARK_TOOL, 900, search=0)
     if err: return err
     got = {}
     for it in (j or {}).get('items') or []:
@@ -1139,11 +1188,65 @@ def ai_mark(maxn=6):
     for ko, d, c, need in sorted(todo):
         if n >= maxn: break
         if time.time() - MARKUP.get(f'{d}|{c}', 0) < 1800: continue   # αν αποτύχει, ξαναδοκιμάζει σε μισή ώρα
-        if not mark_budget(): print('ai-mark: όριο ημέρας'); return
+        if not mark_budget() or cost_today() >= DAY_LIMIT: print('ai-mark: όριο ημέρας'); return
         MARKUP[f'{d}|{c}'] = time.time(); n += 1
         try: err = ai_mark_one(d, c, need)
         except Exception as ex: err = str(ex)
         print('ai-mark', d, c, ','.join(need), err or 'ok')
+
+# ===== 🎯 Δελτίο ημέρας: 2-3 επιλογές που συμφωνούν ανάλυση ΚΑΙ AI, συνολική απόδοση γύρω στο 2.00 =====
+DAILY_OUT = '/var/www/smartbet/data/daily.json'
+def daily_build():
+    from itertools import combinations
+    now = ath_now(); d = now.date().isoformat()
+    try: DL = json.load(open(DAILY_OUT, encoding='utf-8')) or {}
+    except Exception: DL = {}
+    old = DL.get(d)
+    if old and old.get('legs') and any(now.replace(tzinfo=None) >= datetime.strptime(f"{d} {l['t']}", '%Y-%m-%d %H:%M') for l in old['legs']):
+        return   # ξεκίνησε ήδη κάποια επιλογή: το δελτίο μένει όπως ήταν (για να κριθεί)
+    try:
+        CPL = json.load(open('/var/www/smartbet/data/cpl.json', encoding='utf-8')) or {}
+        R = (json.load(open(f'/var/www/smartbet/data/sb_{d}.json', encoding='utf-8')) or {}).get('m') or {}
+    except Exception: return
+    MS = {str(m['c']): m for m in ((CPL.get('coupons') or {}).get(d) or {}).get('matches') or []}
+    MK = ((CPL.get('markets') or {}).get(d) or {}).get('m') or {}
+    try: AM = (json.load(open(MARK_OUT, encoding='utf-8')) or {}).get(d) or {}
+    except Exception: AM = {}
+    try: AI = (json.load(open(AI_OUT, encoding='utf-8')) or {}).get(d) or {}
+    except Exception: AI = {}
+    def odd(c, k):
+        m = MS.get(c) or {}; x = MK.get(c) or {}; o = m.get('o') or []
+        if k in ('1', 'Χ', '2') and len(o) == 3: return o[('1', 'Χ', '2').index(k)]
+        if k in ('1Χ', 'Χ2') and x.get('dc'): return x['dc'][0 if k == '1Χ' else 2]
+        if k == 'Over 2.5' and x.get('ou'): return x['ou'][0]
+        if k == 'GG' and x.get('gg'): return x['gg'][0]
+        return None
+    cands = {}
+    for c, a in R.items():
+        m = MS.get(c)
+        if not m or now.replace(tzinfo=None) >= datetime.strptime(f"{d} {m['t']}", '%Y-%m-%d %H:%M') - timedelta(minutes=15): continue
+        opts = []
+        for key, k in (('o', 'Over 2.5'), ('gg', 'GG')):   # λίστες Over/GG με ✔ του AI
+            if key in (a.get('ls') or {}) and (AM.get(c) or {}).get(key, [0])[0] == 1:
+                opts.append((k, a['ls'][key][0], (AM[c][key][1] if len(AM[c][key]) > 1 else '')))
+        e = AI.get(c) or {}   # πρόταση SmartBet με την ίδια πρόταση από το AI
+        if a.get('verdict') == 'play' and a.get('pick') and e.get('k') == a['pick']:
+            opts.append((a['pick'], a.get('pp') or 0, str(e.get('why') or '')[:200]))
+        for k, p, why in opts:
+            o = odd(c, k)
+            if o and o >= 1.30 and p: cands.setdefault(c, []).append({'c': int(c), 'k': k, 'p': round(p, 3), 'o': o, 't': m['t'], 'h': m['h'], 'a': m['a'], 'why': why})
+    best = None
+    pool = [max(v, key=lambda x: x['p']) for v in cands.values()]   # μία επιλογή ανά αγώνα (η πιο σίγουρη)
+    for n in (2, 3):
+        for comb in combinations(pool, n):
+            od = 1.0; pr = 1.0
+            for l in comb: od *= l['o']; pr *= l['p']
+            if not (1.80 <= od <= 2.60): continue
+            sc = pr - 0.02 * abs(od - 2.0)
+            if not best or sc > best[0]: best = (sc, comb, od, pr)
+    DL[d] = {'legs': [dict(l) for l in best[1]], 'odd': round(best[2], 2), 'p': round(best[3], 3), 'at': now.strftime('%Y-%m-%dT%H:%M')} if best else {'legs': [], 'at': now.strftime('%Y-%m-%dT%H:%M')}
+    DL = {k: v for k, v in DL.items() if k >= (now.date() - timedelta(days=30)).isoformat()}
+    json.dump(DL, open(DAILY_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(DAILY_OUT + '.tmp', DAILY_OUT)
 
 AIUP = {}
 
@@ -1154,6 +1257,8 @@ def ai_upgrade_loop():
         except Exception as e: print('ai-upgrade', e)
         try: ai_mark()
         except Exception as e: print('ai-mark', e)
+        try: daily_build()
+        except Exception as e: print('daily', e)
         time.sleep(300)
 
 def learn_loop():
