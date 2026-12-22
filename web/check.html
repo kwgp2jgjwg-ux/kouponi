@@ -89,10 +89,26 @@ async function run(){
       chk(!e.length, `${d} · ${name}: ${rows.length} αγώνες, όλοι σωστοί`, e.join('\n')) }}
   Object.assign(S, save);
 
-  /* 5. Χ: κανόνας ομάδων και προϊστορίας */
-  const XR = f('XR'), xe = [];
-  for (const d of days) for (const m of D.cp[d].matches || []){ const r = f('xRule')((D.sb[d] || {})[m.c]); if (r && (r.th < XR.team || r.ta < XR.team || r.h2 < XR.h2)) xe.push(m.c) }
-  chk(!xe.length, `Χ: και οι δύο ομάδες ${XR.team*100}%+ ισοπαλίες και Χ μεταξύ τους (${XR.h2*100}%+, από ${XR.h2n}+ ματς)`, xe.join(', '));
+  /* 5. Χ: ένας κανόνας με πραγματικούς αριθμούς, ξαναμετρημένος εδώ ανεξάρτητα */
+  const xe = [], xold = [], xok = (x, k, need, n) => x[k] && x[k][1] >= n && x[k][0] / x[k][1] >= need;
+  let xn = 0;
+  for (const d of days) for (const m of D.cp[d].matches || []){ const x = ((D.sb[d] || {})[m.c] || {}).xs; if (!x) continue;
+    if (['x', 'hd', 'ad', 'htd', 'atd', 'h2', 'ag'].some(k => k in x)) xold.push(m.c);
+    const pass = xok(x, 'htr', .30, 8) && xok(x, 'atr', .30, 8) && xok(x, 'hdr', .25, 4) && xok(x, 'adr', .25, 4) && xok(x, 'h2r', .30, 3);
+    if (pass !== !!x.ok) xe.push(`${d} ${m.c} ${m.h}–${m.a}: ${pass ? 'περνάει αλλά λείπει' : 'μπήκε χωρίς να περνάει'}`); if (pass) xn++ }
+  chk(!xe.length, `Χ: μόνο ο νέος κανόνας (σεζόν 30%+ από 8+, εντός/εκτός 25%+ από 4+, μεταξύ τους 30%+ από 3+) · ${xn} Χ`, xe.join('\n'));
+  chk(!xold.length, 'Χ: δεν έχει μείνει τίποτα από τον παλιό κανόνα', xold.join(', '));
+
+  /* 5β. Κρίση AI στις λίστες Over 2.5 / Γκολ-Γκολ / Χ */
+  const me = [], mw = [];
+  for (const d of days) for (const m of D.cp[d].matches || []){ const a = (D.sb[d] || {})[m.c] || {}, ls = a.ls || {}; if (f('started')(d, m)) continue;
+    const P = a.p || {}, o = f('odds')(d, m);
+    for (const [k, K] of [['o', 'Over 2.5'], ['gg', 'GG']]){ const inL = P[K] != null && Math.round(P[K] * 100) >= 60 && !(o[K] && o[K] < 1.30); if (inL !== !!ls[k]) me.push(`${d} ${m.c} ${K}: λίστα ${inL ? 'ναι' : 'όχι'}, αρχείο ${ls[k] ? 'ναι' : 'όχι'}`) }
+    if (!!ls.x !== !!(a.xs && a.xs.ok)) me.push(`${d} ${m.c} Χ: διαφορά λίστας/κανόνα`);
+    const mins = (new Date(`${d}T${m.t}:00+02:00`) - Date.now()) / 6e4, AM = ((D.am || {})[d] || {})[m.c] || {};
+    for (const k of Object.keys(ls)) if (!AM[k] && mins < 60) mw.push(`${m.c} ${m.h}–${m.a} (${k}) αρχίζει σε ${Math.round(mins)}′ χωρίς κρίση AI`) }
+  add(!me.length ? 'ok' : 'warn', 'Λίστες Over 2.5 / Γκολ-Γκολ / Χ: ίδιες στην εφαρμογή και στο αρχείο του απολογισμού' + (me.length ? ` (${me.length} διαφορές, συνήθως αλλαγή απόδοσης μέσα στα τελευταία λεπτά)` : ''), me.slice(0, 15).join('\n'));
+  add(!mw.length ? 'ok' : 'warn', 'Κρίση AI: κάθε αγώνας των λιστών κρίνεται πριν την έναρξη', mw.join('\n'));
 
   /* 6. Κύπελλα */
   const ce = [], cw = [];
@@ -130,9 +146,10 @@ async function run(){
   for (const d of days) for (const m of (D.cp[d].matches || []).slice(0, 40)){ try{ f('openMatch')(d, m.c, true); opened++ }catch(e){ se.push('καρτέλα ' + m.c + ': σφάλμα ' + e.message); continue }
     const sh = W.document.getElementById('sheet'), t = sh.innerText; if (src.test(t)) se.push('καρτέλα ' + m.c + ': ' + t.match(src)[0]);
     const hs = [...sh.querySelectorAll('h4')].map(h => h.textContent.trim()); const dup = hs.filter((h, i) => hs.indexOf(h) !== i); if (dup.length) se.push('καρτέλα ' + m.c + ': διπλή ενότητα «' + dup[0] + '»') }
-  for (const tab of ['slip','lad','stats','res']){ S.tab = tab; try{ f('render')() }catch(e){ se.push('καρτέλα ' + tab + ': σφάλμα ' + e.message); continue }
+  const rv = S.resV;
+  for (const tab of ['slip','lad','stats','res','res:o','res:gg','res:x','res:ai','res:aifav']){ const [tb, v] = tab.split(':'); S.tab = tb; if (v) S.resV = v; else if (tb === 'res') S.resV = 'sb'; try{ f('render')() }catch(e){ se.push('καρτέλα ' + tab + ': σφάλμα ' + e.message); continue }
     const t = W.document.querySelector('main').innerText; if (tab === 'stats') continue; if (src.test(t)) se.push('καρτέλα ' + tab + ': ' + t.match(src)[0]); if (!t.trim()) se.push('καρτέλα ' + tab + ': άδεια') }
-  S.tab = 'games'; try{ f('render')() }catch(e){}
+  S.resV = rv; S.tab = 'games'; try{ f('render')() }catch(e){}
   Object.assign(S, save); try{ f('renderGames')() }catch(e){}
   chk(!se.length, `Καμία αναφορά πηγών, καμία διπλή ενότητα, κανένα σφάλμα (όλες οι καρτέλες και ${opened} αγώνες ανοιχτοί)`, se.slice(0, 15).join('\n'));
 

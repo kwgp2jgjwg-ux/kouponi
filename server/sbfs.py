@@ -97,9 +97,20 @@ def ag_rec(m, g=None):
            'away': {ren(r[1]): [r[4], r[5], r[6], r[7], r[8]] for r in L.get('away') or []}}
     return rec if rec['home'] and rec['away'] else None
 
+XRULE = {'season': (.30, 8), 'venue': (.25, 4), 'h2': (.30, 3)}
+def xrule(x):
+    """Κανόνας Χ (ο μόνος): και οι δύο ομάδες 30%+ ισοπαλίες στη σεζόν (8+ αγώνες), γηπεδούχος 25%+ εντός και
+    φιλοξενούμενος 25%+ εκτός (4+ αγώνες), μεταξύ τους 30%+ (3+ αγώνες). Πραγματικοί αριθμοί· χωρίς στοιχεία δεν μπαίνει.
+    Επιστρέφει τη σειρά (μεγαλύτερο = πιο δυνατό) ή None."""
+    def ok(k, need, n):
+        r = x.get(k); return bool(r) and r[1] >= n and r[0] / r[1] >= need
+    S, V, H = XRULE['season'], XRULE['venue'], XRULE['h2']
+    if not (ok('htr', *S) and ok('atr', *S) and ok('hdr', *V) and ok('adr', *V) and ok('h2r', *H)): return None
+    f = lambda k: x[k][0] / x[k][1]
+    return round((f('htr') + f('atr')) * .15 + (f('hdr') + f('adr')) * .15 + f('h2r') * .2 + x['px'] * .2, 4)
+
 def xprofile(m, g, res, shH, saA, h2hs):
-    """Πόσο «μυρίζει» ισοπαλία ο αγώνας: το μοντέλο μαζί με τα στατιστικά Χ του Agones και την προϊστορία.
-    Κάθε ποσοστό με λίγους αγώνες «τραβιέται» προς το ποσοστό Χ του πρωταθλήματος, για να μη μετράνε τυχαία νούμερα."""
+    """Στοιχεία Χ του αγώνα με πραγματικούς αριθμούς και αν περνάει τον κανόνα Χ (xrule)."""
     px = (res.get('p') or {}).get('Χ')
     if px is None: return None
     L = (g or {}).get('st') if g and (g.get('st') or {}).get('total') else AG['st'].get(_nz(m.get('l')))
@@ -110,47 +121,28 @@ def xprofile(m, g, res, shH, saA, h2hs):
         th = _find(L['total'], (g or {}).get('h') or m['h']) or _find(L['total'], m['h'])
         ta = _find(L['total'], (g or {}).get('a') or m['a']) or _find(L['total'], m['a'])
         hh = th and _find(L.get('home') or [], th[1]); aa = ta and _find(L.get('away') or [], ta[1])
-    base = ld if ld is not None else 0.26
-    sh = lambda d, n, k=6: ((d + base * k) / (n + k), n)
-    parts = {}
-    if hh and hh[2]: parts['hd'] = sh(hh[5], hh[2])
+    # ΜΟΝΟ πραγματικοί αριθμοί [ισοπαλίες, αγώνες]: σεζόν, εντός (γηπεδούχος), εκτός (φιλοξενούμενος), μεταξύ τους
+    out = {'px': round(px, 3)}
+    if ld is not None: out['ld'] = round(ld, 3)
+    if th and th[2]: out['htr'] = [th[5], th[2]]
+    if ta and ta[2]: out['atr'] = [ta[5], ta[2]]
+    if hh and hh[2]: out['hdr'] = [hh[5], hh[2]]
     elif shH:
         hs = [r for r in shH if r['v'] == 'H']
-        if hs: parts['hd'] = sh(sum(r['gf'] == r['ga'] for r in hs), len(hs))
-    if aa and aa[2]: parts['ad'] = sh(aa[5], aa[2])
+        if hs: out['hdr'] = [sum(r['gf'] == r['ga'] for r in hs), len(hs)]
+    if aa and aa[2]: out['adr'] = [aa[5], aa[2]]
     elif saA:
         as_ = [r for r in saA if r['v'] == 'A']
-        if as_: parts['ad'] = sh(sum(r['gf'] == r['ga'] for r in as_), len(as_))
-    if th and th[2]: parts['htd'] = sh(th[5], th[2])
-    if ta and ta[2]: parts['atd'] = sh(ta[5], ta[2])
+        if as_: out['adr'] = [sum(r['gf'] == r['ga'] for r in as_), len(as_)]
     h2 = list(h2hs or [])
     if not h2 and g:
         for r in g.get('h2') or []:
             mm = re.match(r'\s*(\d+)\s*-\s*(\d+)', str(r[4] or ''))
             if mm: h2.append((int(mm.group(1)), int(mm.group(2))))
         h2 = h2[:10]  # η γραμμή του τωρινού αγώνα δεν έχει σκορ, οπότε δεν μετράει
-    if h2: parts['h2'] = sh(sum(a == b for a, b in h2), len(h2), 4)
-    # λίστες του Agones: μπόνους αν οι ομάδες/το πρωτάθλημα είναι ψηλά στις λίστες με τα πολλά Χ
-    tx_h = AG['tx'].get(_nz((g or {}).get('h') or m['h'])) or AG['tx'].get(_nz(m['h'])) or {}
-    tx_a = AG['tx'].get(_nz((g or {}).get('a') or m['a'])) or AG['tx'].get(_nz(m['a'])) or {}
-    lx = AG['lx'].get(_nz(m.get('l')))
-    tags = [k for k, v in (('Χ εντός', tx_h.get('home_ties')), ('Χ', tx_h.get('ties')), ('Χ εκτός', tx_a.get('away_ties')), ('Χ', tx_a.get('ties'))) if v and v[1] <= 20]
-    bonus = 0.01 * min(3, len(tags)) + (0.01 if lx and lx[1] <= 10 else 0)
-    # σύνθεση: μοντέλο 40%, Χ εντός/εκτός των δύο ομάδων 25%, Χ της σεζόν τους 10%, πρωτάθλημα 10%, προϊστορία 15%
-    W = [(px, .40)]
-    if 'hd' in parts and 'ad' in parts: W.append(((parts['hd'][0] + parts['ad'][0]) / 2, .25))
-    if 'htd' in parts and 'atd' in parts: W.append(((parts['htd'][0] + parts['atd'][0]) / 2, .10))
-    if ld is not None: W.append((ld, .10))
-    if 'h2' in parts: W.append((parts['h2'][0], .15))
-    sx = sum(v * w for v, w in W) / sum(w for _, w in W) + bonus
-    out = {'x': round(min(sx, .6), 3), 'px': round(px, 3)}
-    if ld is not None: out['ld'] = round(ld, 3)
-    for k in ('hd', 'ad', 'htd', 'atd', 'h2'):
-        if k in parts: out[k] = [round(parts[k][0], 3), parts[k][1]]
-    if hh and hh[2]: out['hdr'] = [hh[5], hh[2]]
-    if aa and aa[2]: out['adr'] = [aa[5], aa[2]]
     if h2: out['h2r'] = [sum(a == b for a, b in h2), len(h2)]
-    if tags or (lx and lx[1] <= 10): out['ag'] = tags + (['πρωτάθλημα με πολλά Χ'] if lx and lx[1] <= 10 else [])
+    r = xrule(out)
+    if r: out['ok'] = 1; out['s'] = r
     return out
 
 def _comp(t):
@@ -383,7 +375,23 @@ def analyse(m, fd, now_ts, mk=None, g=None):
     if res.get('pick'):
         res['odd'] = C.sb_odd_of(m, mk, res['pick'])  # 1/Χ/2 από το κουπόνι, 1Χ/Χ2/Over/GG από τις αγορές του Agones
         res['verdict'] = 'low' if (res['odd'] and res['odd'] < 1.30) else 'play'
+    res['ls'] = lists_of(m, mk, res)
     return res
+
+LIST_NEED = 60   # Over 2.5 / Γκολ-Γκολ: 60%+ (στρογγυλεμένο), όπως οι καρτέλες της εφαρμογής
+def lists_of(m, mk, res):
+    """Σε ποιες λίστες της εφαρμογής μπαίνει ο αγώνας: 'o' Over 2.5, 'gg' Γκολ-Γκολ, 'x' Χ → [πιθανότητα, απόδοση].
+    Ίδιοι κανόνες με τις καρτέλες: 60%+ και όχι απόδοση κάτω από 1.30· Χ μόνο με τον κανόνα Χ."""
+    P = res.get('p') or {}; out = {}
+    for key, k in (('o', 'Over 2.5'), ('gg', 'GG')):
+        p = P.get(k)
+        if p is None or round(p * 100) < LIST_NEED: continue
+        o = C.sb_odd_of(m, mk, k)
+        if o and o < 1.30: continue
+        out[key] = [round(p, 3), o]
+    xs = res.get('xs') or {}
+    if xs.get('ok'): out['x'] = [xs['px'], C.sb_odd_of(m, mk, 'Χ')]
+    return out
 
 def coupons_merged(B):
     """Κουπόνι ανά μέρα από το ενιαίο cpl.json (ΟΠΑΠ + Agones + bundle)."""
@@ -405,11 +413,18 @@ def archive(d, c, R, M, now):
     LJ = load(f'{WWW}/live.json', {}) or {}
     live = {r['id']: r for r in (LJ.get('days') or {}).get(d, [])}
     agl = (LJ.get('ag') or {}).get(d) or {}
+    AM = (load(f'{WWW}/data/aimark.json', {}) or {}).get(d) or {}
     for m in c.get('matches') or []:
         k = str(m['c']); a = R.get(k) or {}; e = day.get(k) or {}
         ko = datetime.fromisoformat(f"{d}T{m['t']}:00+02:00")
-        if now < ko and a.get('pick'):   # πριν την έναρξη ενημερώνεται, μετά μένει όπως ήταν
-            e.update(h=m['h'], a=m['a'], t=m['t'], l=m.get('l', ''), x=1 if m.get('xo') else 0, k=a['pick'], p=a.get('pp'), o=a.get('odd'), v=a.get('verdict'))
+        if now < ko and (a.get('pick') or a.get('ls')):   # πριν την έναρξη ενημερώνεται, μετά μένει όπως ήταν
+            e.clear()
+            e.update(h=m['h'], a=m['a'], t=m['t'], l=m.get('l', ''), x=1 if m.get('xo') else 0)
+            if a.get('pick'): e.update(k=a['pick'], p=a.get('pp'), o=a.get('odd'), v=a.get('verdict'))
+            if a.get('ls'):   # λίστες Over 2.5 / Γκολ-Γκολ / Χ και η κρίση του AI (1 συμφωνεί, 0 διαφωνεί)
+                e['ls'] = a['ls']
+                mk = {kk: v[0] for kk, v in (AM.get(k) or {}).items() if kk in a['ls'] and isinstance(v, list)}
+                if mk: e['ai'] = mk
         elif now < ko and e: e.clear()
         r = live.get(M.get(f"{d}|{m['c']}")) or agl.get(a.get('agu') or e.get('agu') or '')
         if a.get('agu') and e: e['agu'] = a['agu']

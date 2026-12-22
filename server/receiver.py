@@ -1058,6 +1058,93 @@ def ai_upgrade():
         code, r = ai_fav({'d': d, 'cs': out.get('cs') or [], '_up': 1})
         print('ai-upgrade fav', d, code, (r or {}).get('err', 'ok'))
 
+# ===== Κρίση AI για τις λίστες Over 2.5 / Γκολ-Γκολ / Χ: συμφωνεί ή όχι (δεν κόβει την πρόταση, μόνο σημαδεύει) =====
+MARK_OUT = '/var/www/smartbet/data/aimark.json'
+MARK_LOCK = threading.Lock()
+MARK_LIM = 80   # κρίσεις (αγώνες) την ημέρα, δικό τους όριο
+MARK_NM = {'o': 'Over 2.5', 'gg': 'Γκολ-Γκολ (σκοράρουν και οι δύο)', 'x': 'Ισοπαλία (Χ)'}
+MARK_PROMPT = """Είσαι αναλυτής ποδοσφαίρου. Το πρόγραμμα έβαλε αυτόν τον αγώνα σε μία ή περισσότερες λίστες (Over 2.5, Γκολ-Γκολ, Ισοπαλία).
+Σου δίνω τα στοιχεία του αγώνα και, για κάθε λίστα, την πιθανότητα που βγάζει το πρόγραμμα. Δεν σου δίνω αποδόσεις: κρίνε μόνο από το ποδόσφαιρο.
+Για ΚΑΘΕ λίστα πες αν συμφωνείς ότι αξίζει να παιχτεί:
+- Over 2.5 και Γκολ-Γκολ: συμφωνείς μόνο αν η δική σου πιθανότητα είναι 60% ή παραπάνω.
+- Ισοπαλία: μια ισοπαλία σπάνια ξεπερνά το 35%. Συμφωνείς μόνο αν η δική σου πιθανότητα για Χ είναι 30% ή παραπάνω και τα στοιχεία (ισοπαλίες στη σεζόν, εντός/εκτός, μεταξύ τους, ισορροπία δυνάμεων, κίνητρο) δείχνουν πραγματικά ισοπαλία.
+- Λάβε υπόψη την προϊστορία συνολικά και στην έδρα του αγώνα, τη φόρμα, τις απουσίες και το πλαίσιο (κύπελλο, κίνητρο, ξεκούραση).
+- Το «why» είναι ΜΙΑ σύντομη πρόταση στα ελληνικά με συγκεκριμένο νούμερο από τα στοιχεία. Μην αναφέρεις πηγές, αποδόσεις ή ότι είσαι AI.
+Απάντησε ΠΑΝΤΑ καλώντας το εργαλείο «krisi» (χωρίς άλλο κείμενο)."""
+MARK_TOOL = {'name': 'krisi', 'description': 'Συμφωνείς ή όχι με κάθε λίστα του αγώνα.',
+             'input_schema': {'type': 'object', 'required': ['items'], 'properties': {
+                 'items': {'type': 'array', 'items': {'type': 'object', 'required': ['key', 'agree', 'pc', 'why'], 'properties': {
+                     'key': {'type': 'string', 'enum': ['o', 'gg', 'x']},
+                     'agree': {'type': 'boolean', 'description': 'true αν συμφωνείς ότι αξίζει να παιχτεί'},
+                     'pc': {'type': 'integer', 'minimum': 0, 'maximum': 100, 'description': 'η δική σου πιθανότητα να βγει'},
+                     'why': {'type': 'string', 'description': 'μία σύντομη πρόταση με νούμερο'}}}},
+                 'news': NEWS_PROP}}}
+MARKUP = {}
+
+def mark_budget():
+    cp = '/var/lib/smartbet/ai_count.json'; today = ath_now().date().isoformat()
+    try: cnt = json.load(open(cp, encoding='utf-8'))
+    except Exception: cnt = {}
+    if cnt.get('d') != today: cnt = {'d': today, 'n': 0}
+    if cnt.get('mk', 0) >= MARK_LIM: return False
+    cnt['mk'] = cnt.get('mk', 0) + 1; json.dump(cnt, open(cp, 'w', encoding='utf-8')); return True
+
+def ai_mark_one(d, c, ls):
+    """Μία κλήση ανά αγώνα για όλες τις λίστες του που δεν έχουν κριθεί."""
+    D, txt = ai_dossier(d, c)
+    if not D: return 'no-data'
+    want = '\n'.join(f"- {k}: {MARK_NM[k]}, το πρόγραμμα δίνει {round(100 * ls[k][0])}%" for k in ls)
+    j, err = claude_call(MARK_PROMPT, txt + '\n\nΛίστες προς κρίση (key: λίστα):\n' + want, MARK_TOOL, 900, search=2)
+    if err: return err
+    got = {}
+    for it in (j or {}).get('items') or []:
+        k = it.get('key')
+        if k in ls and isinstance(it.get('agree'), bool):
+            try: pc = max(0, min(100, int(it.get('pc'))))
+            except Exception: pc = None
+            got[k] = [1 if it['agree'] else 0, str(it.get('why') or '')[:300], pc]
+    if not got: return 'Η απάντηση δεν διαβάστηκε.'
+    with MARK_LOCK:
+        try: AM = json.load(open(MARK_OUT, encoding='utf-8')) or {}
+        except Exception: AM = {}
+        e = AM.setdefault(d, {}).setdefault(c, {}); e.update(got)
+        if j.get('news'): e['news'] = str(j['news'])[:400]
+        e['at'] = ath_now().strftime('%Y-%m-%dT%H:%M')
+        keep = (ath_now().date() - timedelta(days=3)).isoformat()
+        AM = {k: v for k, v in AM.items() if k >= keep}
+        json.dump(AM, open(MARK_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(MARK_OUT + '.tmp', MARK_OUT)
+    return None
+
+def ai_mark(maxn=6):
+    """Κρίνει τους αγώνες των λιστών σήμερα και αύριο που δεν έχουν αρχίσει και δεν έχουν κριθεί, από τον πιο κοντινό."""
+    if not aikey(): return
+    now = ath_now(); todo = []
+    try: AM = json.load(open(MARK_OUT, encoding='utf-8')) or {}
+    except Exception: AM = {}
+    for i in range(2):
+        d = (now.date() + timedelta(days=i)).isoformat()
+        try: R = (json.load(open(f'/var/www/smartbet/data/sb_{d}.json', encoding='utf-8')) or {}).get('m') or {}
+        except Exception: continue
+        try: T = {str(m['c']): m['t'] for m in ((json.load(open('/var/www/smartbet/data/cpl.json', encoding='utf-8')) or {}).get('coupons') or {}).get(d, {}).get('matches') or []}
+        except Exception: T = {}
+        for c, a in R.items():
+            ls = (a or {}).get('ls') or {}
+            if not ls or c not in T: continue
+            try: ko = datetime.strptime(f'{d} {T[c]}', '%Y-%m-%d %H:%M')
+            except Exception: continue
+            if now.replace(tzinfo=None) >= ko - timedelta(minutes=5): continue
+            need = {k: v for k, v in ls.items() if k not in ((AM.get(d) or {}).get(c) or {})}
+            if need: todo.append((ko, d, c, need))
+    n = 0
+    for ko, d, c, need in sorted(todo):
+        if n >= maxn: break
+        if time.time() - MARKUP.get(f'{d}|{c}', 0) < 1800: continue   # αν αποτύχει, ξαναδοκιμάζει σε μισή ώρα
+        if not mark_budget(): print('ai-mark: όριο ημέρας'); return
+        MARKUP[f'{d}|{c}'] = time.time(); n += 1
+        try: err = ai_mark_one(d, c, need)
+        except Exception as ex: err = str(ex)
+        print('ai-mark', d, c, ','.join(need), err or 'ok')
+
 AIUP = {}
 
 def ai_upgrade_loop():
@@ -1065,6 +1152,8 @@ def ai_upgrade_loop():
     while True:
         try: ai_upgrade()
         except Exception as e: print('ai-upgrade', e)
+        try: ai_mark()
+        except Exception as e: print('ai-mark', e)
         time.sleep(300)
 
 def learn_loop():

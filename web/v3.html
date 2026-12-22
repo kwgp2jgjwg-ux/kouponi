@@ -46,6 +46,9 @@ main{max-width:760px;margin:0 auto;padding:8px 10px calc(90px + env(safe-area-in
 .pk.low b{color:var(--mut)}.pk.low .pp{background:#94a3b8}
 .live{color:var(--live);font-weight:800}.ft{color:var(--mut);font-weight:700}
 .won{color:var(--w);font-weight:800}.lost{color:var(--l);font-weight:800}
+.xw{font-size:12.5px;color:var(--mut);margin-top:3px}.xw b{color:var(--ink)}
+.aim{font-size:12.5px;margin-top:4px;padding:3px 7px;border-radius:8px;display:inline-block;line-height:1.35}.aim i{opacity:.85}
+.aim.ok{background:var(--okb);color:var(--okt)}.aim.no{background:var(--nob);color:var(--not)}.aim.wait{color:var(--mut);padding:0;margin-top:3px}
 .ag{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}.ag span{background:#fff4c2;color:#5a4800;border-radius:6px;padding:0 5px;font:600 12px system-ui}
 .empty{color:var(--mut);padding:22px;text-align:center}
 h2{font-size:15px;margin:16px 4px 6px;color:var(--mut)}
@@ -181,9 +184,9 @@ const MIN_ODD = 1.30;
 
 async function getJ(u){try{const r = await fetch(u, {cache:'no-cache'}); return r.ok ? await r.json() : null}catch(e){return null}}
 async function load(first){
-  const [cpl, live, map, ag, ex, arch, ai, air, aifav, ailes, cupi] = await Promise.all([getJ('data/cpl.json'), getJ('live.json'), getJ('fsd/map.json'), getJ('data/agstats.json'), getJ('data/agextra.json'), getJ('data/arch.json'), getJ('data/ai.json'), getJ('data/ai_res.json'), getJ('data/aifav.json'), getJ('data/ai_lessons.json'), getJ('data/cupinfo.json')]);
+  const [cpl, live, map, ag, ex, arch, ai, air, aifav, ailes, cupi, amk] = await Promise.all([getJ('data/cpl.json'), getJ('live.json'), getJ('fsd/map.json'), getJ('data/agstats.json'), getJ('data/agextra.json'), getJ('data/arch.json'), getJ('data/ai.json'), getJ('data/ai_res.json'), getJ('data/aifav.json'), getJ('data/ai_lessons.json'), getJ('data/cupinfo.json'), getJ('data/aimark.json')]);
   if (cpl){ D.cp = cpl.coupons || {}; D.mk = cpl.markets || {}; D.upd = cpl.updated }
-  if (live) D.live = live; if (map) D.map = map; if (ag){ D.ag = ag; D.agIx = null }; if (ex) D.ex = ex; if (arch) D.arch = arch; if (ai) D.ai = {...ai, ...Object.fromEntries(Object.entries(D.ai || {}).map(([d, v]) => [d, {...(ai[d] || {}), ...v}]))}; if (air) D.air = air; if (ailes) D.ailes = ailes; if (cupi) D.cup = cupi; if (aifav) D.aifav = {...aifav, ...(D.aifavMine || {})};
+  if (live) D.live = live; if (map) D.map = map; if (ag){ D.ag = ag; D.agIx = null }; if (ex) D.ex = ex; if (arch) D.arch = arch; if (ai) D.ai = {...ai, ...Object.fromEntries(Object.entries(D.ai || {}).map(([d, v]) => [d, {...(ai[d] || {}), ...v}]))}; if (air) D.air = air; if (ailes) D.ailes = ailes; if (cupi) D.cup = cupi; if (amk) D.am = amk; if (aifav) D.aifav = {...aifav, ...(D.aifavMine || {})};
   await Promise.all(Object.keys(D.cp).filter(d => d >= ymd(-1)).map(async d => { const j = await getJ('data/sb_'+d+'.json'); if (j) D.sb[d] = j.m || {} }));
   if (Date.now() - D.fxAt > 30*60000){D.fxAt = Date.now(); Promise.all([getJ('data/fx.json'), D.of ? D.of : getJ('old_favs.json')]).then(([f, o]) => {if (f) D.fx = f; if (o) D.of = o; if (S.flt === 'fav' && S.tab === 'games') renderGames()})}
   if (first && S.favs.length && ls.get('favPost', '') !== ymd(0)) postFavs();
@@ -250,10 +253,10 @@ function rowsFor(d){
     case 'goals': {const gg = S.gView === 'gg', keys = gg ? ['GG'] : ['Over 2.5'], o = [];
       for (const r of R.filter(up)) if (r.P){   // κάθε αγώνας μία φορά
         const two = keys.map(k => {const od = oo(r)[k]; return {k, p:r.P[k], o:od, ok: Math.round(r.P[k]*100) >= 60 && !(od && od < MIN_ODD)}});
-        if (two.some(x => x.ok)) o.push({...r, two, p:Math.max(...two.filter(x => x.ok).map(x => x.p)), b: gg ? 0 : agChips(r.m).filter(e => e.g==='O').length - agChips(r.m).filter(e => e.g==='U').length})}
-      return {R: o.sort((x,y) => (y.p + .03*y.b) - (x.p + .03*x.b)), note: gg ? 'Γκολ-Γκολ: σκοράρουν και οι δύο ομάδες. Μπαίνει με 60%+, από το πιο σίγουρο. Απόδοση κάτω από 1.30 δεν φαίνεται.' : 'Over 2.5: 3 γκολ και πάνω. Μπαίνει με 60%+, από το πιο σίγουρο. Απόδοση κάτω από 1.30 δεν φαίνεται.'}}
-    case 'x': {const o = R.filter(up).map(r => ({...r, xr: xRule(r.a)})).filter(r => r.xr).map(r => ({...r, k:'Χ', p:xScore(r.a, r.P), o:oo(r)['Χ'], low:false}));
-      return {R: o.sort((x,y) => y.xr.s - x.xr.s).slice(0, 25), note:'Μόνο αγώνες όπου και οι δύο ομάδες φέρνουν πολλά Χ στη σεζόν (η καθεμία 25%+ ισοπαλίες) και φέρνουν Χ και μεταξύ τους (τουλάχιστον 1 στα 4 τελευταία τους ματς). Πρώτα τα πιο δυνατά. Ακόμη και τα καλύτερα Χ πιάνουν περίπου 1 στις 3.'}}
+        if (two.some(x => x.ok)) o.push({...r, two, mk: gg ? 'gg' : 'o', p:Math.max(...two.filter(x => x.ok).map(x => x.p)), b: gg ? 0 : agChips(r.m).filter(e => e.g==='O').length - agChips(r.m).filter(e => e.g==='U').length})}
+      return {R: o.sort((x,y) => (y.p + .03*y.b) - (x.p + .03*x.b)), note: gg ? 'Γκολ-Γκολ: σκοράρουν και οι δύο ομάδες. Μπαίνει με 60%+, από το πιο σίγουρο. Απόδοση κάτω από 1.30 δεν φαίνεται.' + MK_NOTE : 'Over 2.5: 3 γκολ και πάνω. Μπαίνει με 60%+, από το πιο σίγουρο. Απόδοση κάτω από 1.30 δεν φαίνεται.' + MK_NOTE}}
+    case 'x': {const o = R.filter(up).map(r => ({...r, xr: xRule(r.a)})).filter(r => r.xr).map(r => ({...r, k:'Χ', p:r.a.xs.px, o:oo(r)['Χ'], low:false, mk:'x'}));
+      return {R: o.sort((x,y) => y.xr.s - x.xr.s), note: X_NOTE}}
     case 'fav': return {R: R.filter(r => fav(r.m.h) || fav(r.m.a)), note: (S.favs.length ? 'Οι αγώνες των ομάδων που ακολουθείς. Προσθέτεις ομάδα με το ☆ μέσα στον αγώνα.' : 'Δεν ακολουθείς ακόμη ομάδες. Άνοιξε έναν αγώνα και πάτα ☆ δίπλα στην ομάδα.') + (ls.get('favImp', false) ? '' : '<br><button class="btn" data-favimp="1" style="margin-top:8px">⭐ Φέρε τις ομάδες της παλιάς εφαρμογής</button>')};
     case 'live': return {R: R.filter(r => {const l = live(d, r.m); return l && (l.st === 'live' || l.st === 'ht')}), note:'Αγώνες σε εξέλιξη (ενημέρωση κάθε 30 δευτερόλεπτα το πολύ).'};
     default: return {R: R.sort((x,y) => x.m.t.localeCompare(y.m.t) || (isX(x.m) - isX(y.m)) || x.m.c - y.m.c), note:''};
@@ -283,10 +286,10 @@ function h2venue(a, m){const L = (a.h2hl || []).filter(x => x.h === m.h); if (!(
   return `<div class="why" style="margin:0 0 6px">Στην έδρα της ${esc(m.h)}: ${L.length} αγώνες: <b>${w}</b> νίκες ${esc(m.h)} · <b>${x}</b> ισοπαλίες · <b>${l}</b> νίκες ${esc(m.a)}</div>`}
 function rowHtml(r){const m = r.m, d = r.d;
   const right = r.two ? `<div class="pk">${r.two.map(x => `<div style="${x.ok?'':'opacity:.55'}"><b style="font-size:13.5px;display:inline">${PK[x.k]}</b> <span class="pp ${x.ok?pclass(x.p):'lo'}">${Math.round(x.p*100)}%</span> <span>${x.o ? f2(x.o) : '—'}</span></div>`).join('')}</div>`
-    : r.k ? `<div class="pk ${r.low?'low':''}"><b>${esc(r.lbl ? r.lbl + ' νίκη' : PK[r.k]||r.k)}</b><span class="pp ${pclass(r.p)}">${Math.round(r.p*100)}%</span> <span>${r.o ? f2(r.o) : '—'}</span>${r.low ? '<span style="display:block;font-size:12px">κάτω από 1.30</span>' : ''}</div>`
+    : r.k ? `<div class="pk ${r.low?'low':''}"><b>${esc(r.lbl ? r.lbl + ' νίκη' : PK[r.k]||r.k)}</b><span class="pp ${pclass(r.mk === 'x' ? r.p + .35 : r.p)}">${Math.round(r.p*100)}%</span> <span>${r.o ? f2(r.o) : '—'}</span>${r.low ? '<span style="display:block;font-size:12px">κάτω από 1.30</span>' : ''}</div>`
     : (ln => ln ? `<div class="pk lean" style="opacity:.6"><b>${esc(PK[ln.k] || ln.k)}</b><span class="pp lo">${Math.round(ln.p*100)}%</span> <span>${ln.o ? f2(ln.o) : '—'}</span><span style="display:block;font-size:12px">αν έπαιζες κάτι</span></div>` : `<div class="pk"><span>${esc(noPick(r))}</span></div>`)(leanOf(d, m));
   return `<div class="row" data-open="${d}|${m.c}"><div class="cd">${isX(m) ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${m.c}</b>`}<small>${esc(m.t)}</small>${bellBtn(d, m)}</div>
-   <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}${(((D.cup || {})[d] || {})[m.c] || {}).confirmed && D.cup[d][m.c].phase ? ' · <b>' + esc(D.cup[d][m.c].phase) + '</b>' : ''}</div></div>${right}</div>`}
+   <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}${(((D.cup || {})[d] || {})[m.c] || {}).confirmed && D.cup[d][m.c].phase ? ' · <b>' + esc(D.cup[d][m.c].phase) + '</b>' : ''}</div>${r.mk === 'x' ? `<div class="xw">${xCounts(r.a.xs)}</div>` : ''}${r.mk ? aiMark(d, m.c, r.mk) : ''}</div>${right}</div>`}
 function renderGames(){
   const {R, note} = rowsFor(S.day);
   $('main').innerHTML = `<div class="chips">${FLT.map(([k,l]) => `<button data-flt="${k}" aria-pressed="${S.flt===k}">${l}</button>`).join('')}</div>
@@ -298,17 +301,17 @@ function renderGames(){
    ${S.flt === 'x' && S.xView === 'sys' ? xSysHtml() : S.flt === 'fav' && S.favView === 'all' ? favAllHtml() : (S.flt === 'fav' && S.favs.length ? favAiBox(S.day) : '') + (R.length ? `<div class="list">${R.map(rowHtml).join('')}</div>` : '<div class="empty">Κανένας αγώνας εδώ.</div>')}`;
 }
 
-/* ===== Συστήματα Χ: τα πιο δυνατά Χ των επόμενων ημερών, σε συστήματα από το πιο δυνατό ===== */
-const xScore = (a, P) => a?.xs?.x ?? (P ? P['Χ'] : 0);
-/* Χ: μπαίνουν ΜΟΝΟ αγώνες όπου (α) και οι δύο ομάδες φέρνουν πολλά Χ στη σεζόν και (β) φέρνουν Χ μεταξύ τους.
-   Σειρά: Χ των ομάδων 40% + Χ μεταξύ τους 40% + μοντέλο 20%. */
-const XR = {team: .25, h2n: 3, h2: .25};
-function xRule(a){const x = a && a.xs; if (!x) return null;
-  const th = (x.htd || x.hd || [])[0], ta = (x.atd || x.ad || [])[0], r = x.h2r;
-  if (th == null || ta == null || !r || r[1] < XR.h2n) return null;
-  const tv = ((th + (x.hd ? x.hd[0] : th)) / 2 + (ta + (x.ad ? x.ad[0] : ta)) / 2) / 2, h2 = r[0] / r[1];
-  if (th < XR.team || ta < XR.team || h2 < XR.h2) return null;
-  return {s: .4 * tv + .4 * h2 + .2 * (x.px ?? x.x), th, ta, h2}}
+/* ===== Χ: ένας κανόνας, με πραγματικούς αριθμούς (τον υπολογίζει η ανάλυση στον server: xs.ok) =====
+   Και οι δύο ομάδες 30%+ ισοπαλίες στη σεζόν (8+ αγώνες), γηπεδούχος 25%+ εντός και φιλοξενούμενος 25%+ εκτός (4+ αγώνες),
+   μεταξύ τους 30%+ (3+ αγώνες). Χωρίς πραγματικά στοιχεία ομάδων δεν μπαίνει. */
+const X_NOTE = 'Μπαίνει μόνο όταν και οι δύο ομάδες έχουν 30%+ ισοπαλίες στη σεζόν (από 8+ αγώνες), ο γηπεδούχος 25%+ εντός και ο φιλοξενούμενος 25%+ εκτός (από 4+ αγώνες), και μεταξύ τους 30%+ (από 3+ αγώνες). Χωρίς πραγματικά στοιχεία ομάδων δεν μπαίνει. Το ποσοστό είναι η πιθανότητα Χ (μια ισοπαλία σπάνια ξεπερνά το 35%). Πρώτα τα πιο δυνατά.' + '<br>🤖 = η κρίση του AI για κάθε αγώνα (δεν κόβει την πρόταση).';
+const MK_NOTE = '<br>🤖 = η κρίση του AI για κάθε αγώνα (δεν κόβει την πρόταση).';
+function xRule(a){const x = a && a.xs; return x && x.ok ? {s: x.s} : null}
+const fr = r => r ? `${r[0]}/${r[1]}` : '—';
+function xCounts(x){return `Ισοπαλίες σεζόν: <b>${fr(x.htr)}</b> – <b>${fr(x.atr)}</b> · εντός/εκτός: <b>${fr(x.hdr)}</b> – <b>${fr(x.adr)}</b> · μεταξύ τους: <b>${fr(x.h2r)}</b>`}
+function aiMark(d, c, k){const e = (((D.am || {})[d] || {})[c] || {})[k];
+  if (!e) return started(d, (D.cp[d]?.matches || []).find(x => String(x.c) === String(c)) || {t:'00:00'}) ? '' : '<div class="aim wait">🤖 το AI θα το κρίνει πριν την έναρξη</div>';
+  return `<div class="aim ${e[0] ? 'ok' : 'no'}">🤖 ${e[0] ? '✔ Συμφωνεί' : '✖ Διαφωνεί'}${e[1] ? ' · <i>' + esc(e[1]) + '</i>' : ''}</div>`}
 function comb(n, k){let r = 1; for (let i = 1; i <= k; i++) r = r * (n - k + i) / i; return Math.round(r)}
 function esym(v, k){const e = new Array(k + 1).fill(0); e[0] = 1; for (const x of v) for (let j = k; j >= 1; j--) e[j] += e[j-1] * x; return e[k]}  // άθροισμα γινομένων κάθε k-άδας
 function hitDist(p){let d = [1]; for (const q of p){const n = new Array(d.length + 1).fill(0); d.forEach((v, i) => {n[i] += v * (1 - q); n[i+1] += v * q}); d = n} return d}
@@ -322,21 +325,11 @@ function xCands(){
       const a = (D.sb[d] || {})[m.c], o = odds(d, m)['Χ'];
       const xr = xRule(a);
       if (!xr || !o) continue;
-      out.push({d, m, a, x: a.xs.x, s: xr.s, o});
+      out.push({d, m, a, x: a.xs.px, s: xr.s, o});
     }
   }
   return out.sort((p, q) => q.s - p.s)}
-function xWhy(xs, a){const t = [];
-  if (xs.htd || xs.atd) t.push(`Χ στη σεζόν: γηπεδ. ${xs.htd ? Math.round(xs.htd[0]*100) + '%' : '—'}, φιλοξ. ${xs.atd ? Math.round(xs.atd[0]*100) + '%' : '—'}`);
-  t.push('Μοντέλο ' + Math.round(xs.px * 100) + '%');
-  if (xs.hdr) t.push(`Χ γηπεδ. εντός ${xs.hdr[0]}/${xs.hdr[1]}`); else if (xs.hd) t.push(`Χ γηπεδ. εντός ${Math.round(xs.hd[0]*100)}%`);
-  if (xs.adr) t.push(`Χ φιλοξ. εκτός ${xs.adr[0]}/${xs.adr[1]}`); else if (xs.ad) t.push(`Χ φιλοξ. εκτός ${Math.round(xs.ad[0]*100)}%`);
-  if (xs.h2r){const L = (a && a.h2hl) || [], dr = L.filter(g => {const p = String(g.s).split('-'); return p.length === 2 && p[0] === p[1]});
-    t.push(`Μεταξύ τους ${xs.h2r[0]} Χ στα ${xs.h2r[1]} τελευταία` + (dr.length ? ' (' + dr.slice(0, 3).map(g => `${g.s} ${String(g.d).slice(-4)}`).join(', ') + ')' : '') + (L[0] ? `, τελευταίο ${L[0].h} – ${L[0].a} ${L[0].s}` : ''))}
-  const lgX = (xs.ag || []).includes('πρωτάθλημα με πολλά Χ');
-  if (xs.ld != null) t.push('Πρωτάθλημα ' + Math.round(xs.ld * 100) + '% Χ' + (lgX ? ' (από τα πρωταθλήματα με τα πιο πολλά Χ)' : ''));
-  for (const g of (xs.ag || []).filter(g => !(lgX && xs.ld != null && g === 'πρωτάθλημα με πολλά Χ'))) t.push(g === 'Χ' ? 'Στις ομάδες με τα πολλά Χ' : g === 'Χ εντός' ? 'Στις ομάδες με τα πολλά Χ εντός' : g === 'Χ εκτός' ? 'Στις ομάδες με τα πολλά Χ εκτός' : g.charAt(0).toUpperCase() + g.slice(1));
-  return t.join(' · ')}
+function xWhy(xs){return `Ισοπαλίες σεζόν ${fr(xs.htr)} – ${fr(xs.atr)} · εντός/εκτός ${fr(xs.hdr)} – ${fr(xs.adr)} · μεταξύ τους ${fr(xs.h2r)}`}
 function xSysHtml(){
   const ds = days().filter(d => d >= ymd(0)), sel = S.xDays || ds, N = S.xN || 8, stake = +ls.get('xStake', 0.1) || 0.1;
   const C = xCands(), groups = [];
@@ -345,11 +338,11 @@ function xSysHtml(){
    <div class="chips">${ds.map(d => `<button data-xday="${d}" aria-pressed="${sel.includes(d)}">${esc(dayLbl(d))}</button>`).join('')}</div>
    <div class="tools" style="align-items:center;gap:10px"><label style="font-size:14px">Χ ανά σύστημα <select id="xN">${[3,4,5,6,7,8,9,10,11,12].map(n => `<option ${n===N?'selected':''}>${n}</option>`).join('')}</select></label>
    <label style="font-size:14px">€ ανά στήλη <input id="xStake" type="number" min="0.1" step="0.1" value="${stake}" style="width:70px"></label></div>`;
-  if (!groups.length) return H + '<div class="empty">Δεν βρέθηκαν ακόμη αρκετά δυνατά Χ (27%+ με απόδοση) για σύστημα. Οι αναλύσεις των επόμενων ημερών συμπληρώνονται σταδιακά.</div>';
+  if (!groups.length) return H + '<div class="empty">Δεν βρέθηκαν ακόμη αρκετά Χ που περνούν τον κανόνα (με απόδοση) για σύστημα. Οι αναλύσεις των επόμενων ημερών συμπληρώνονται σταδιακά.</div>';
   groups.forEach((g, gi) => {
     const n = g.length, P = g.map(c => c.x), O = g.map(c => c.o), dist = hitDist(P), exp = P.reduce((a, b) => a + b, 0), so = [...O].sort((a, b) => a - b);
     H += `<div class="sec" style="margin-top:12px"><h4>${gi === 0 ? 'Σύστημα με τα ' + n + ' πιο δυνατά Χ' : (gi + 1) + 'ο σύστημα · τα επόμενα ' + n + ' Χ'}</h4>
-     ${g.map((c, i) => `<div class="fr" data-open="${c.d}|${c.m.c}" style="display:block;cursor:pointer;padding:7px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px"><span><b>${i + 1}.</b> ${isX(c.m) ? '<small>εκτός</small>' : '<b>' + c.m.c + '</b>'} ${esc(dayLbl(c.d))} ${esc(c.m.t)} · ${esc(c.m.h)} – ${esc(c.m.a)}</span><span style="white-space:nowrap"><span class="pp ${pclass(c.x + .35)}" style="display:inline-block;border-radius:8px;padding:1px 6px;color:#fff;background:var(--acc);font-weight:800;font-size:12.5px">${Math.round(c.x * 100)}%</span> <b>${f2(c.o)}</b></span></div><small style="color:var(--mut)">${esc(xWhy(c.a.xs, c.a))}</small></div>`).join('')}
+     ${g.map((c, i) => `<div class="fr" data-open="${c.d}|${c.m.c}" style="display:block;cursor:pointer;padding:7px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px"><span><b>${i + 1}.</b> ${isX(c.m) ? '<small>εκτός</small>' : '<b>' + c.m.c + '</b>'} ${esc(dayLbl(c.d))} ${esc(c.m.t)} · ${esc(c.m.h)} – ${esc(c.m.a)}</span><span style="white-space:nowrap"><span class="pp ${pclass(c.x + .35)}" style="display:inline-block;border-radius:8px;padding:1px 6px;color:#fff;background:var(--acc);font-weight:800;font-size:12.5px">${Math.round(c.x * 100)}%</span> <b>${f2(c.o)}</b></span></div><small style="color:var(--mut)">${esc(xWhy(c.a.xs))}</small>${aiMark(c.d, c.m.c, 'x')}</div>`).join('')}
      <div class="why" style="margin-top:8px">Λογικά πιάνονται περίπου <b>${exp.toFixed(1)}</b> από τα ${n} Χ.</div>`;
     for (let k = 3; k <= n; k++){
       const cols = comb(n, k), cost = cols * stake, pk = dist.slice(k).reduce((a, b) => a + b, 0);
@@ -744,18 +737,33 @@ function renderResAI(SRC){
   return (N ? `<div class="sec" style="margin:0 0 8px"><div class="big"><div class="c ${pclass(W/N)}">${Math.round(100*W/N)}%</div><div><b>${W} από ${N} σωστές</b><span>όλες οι γνώμες του AI που κρίθηκαν${P ? ` · ${P} «δεν παίζεται»` : ''}</span></div></div></div>` : '') + (H.join('') || '<div class="empty">Δεν έχεις ρωτήσει ακόμη το AI. Άνοιξε έναν αγώνα και πάτα «Ρώτα το AI».</div>')}
 
 /* ===== Απολογισμός: η πρόταση όπως ήταν στην έναρξη κάθε αγώνα και το τελικό σκορ (αρχείο server, 60 μέρες) ===== */
+const RES_L = {o: ['Over 2.5', 'Over 2.5'], gg: ['GG', 'Γκολ-Γκολ'], x: ['Χ', 'Χ']};
+function resList(v){   // Over 2.5 / Γκολ-Γκολ / Χ: η λίστα όπως ήταν στην έναρξη και η κρίση του AI
+  const [K, nm] = RES_L[v], ds = Object.keys(D.arch || {}).sort().reverse(), H = []; let W = 0, N = 0, AW = 0, AN = 0;
+  for (const d of ds){
+    const R = Object.entries(D.arch[d]).filter(([c, e]) => e.ls && e.ls[v] && !(S.onlyCp && (e.x || +c >= 100000))).map(([c, e]) => ({c: +c, e, l: e.ls[v], ai: e.ai ? e.ai[v] : undefined, ok: e.s ? settle(K, e.s[0], e.s[1]) : null}));
+    if (!R.length) continue;
+    const fin = R.filter(x => x.ok !== null), w = fin.filter(x => x.ok).length, af = fin.filter(x => x.ai === 1), aw = af.filter(x => x.ok).length;
+    W += w; N += fin.length; AW += aw; AN += af.length;
+    H.push(`<h2>${esc(dayLbl(d))}: ${w}/${fin.length} σωστά${af.length ? ` · με ✔ AI: ${aw}/${af.length}` : ''}${R.length - fin.length ? ' · ' + (R.length - fin.length) + ' σε αναμονή' : ''}</h2><div class="list">${R.sort((x,y) => x.e.t.localeCompare(y.e.t)).map(x => `<div class="row" ${D.cp[d] ? `data-open="${d}|${x.c}"` : ''}><div class="cd">${x.c >= 100000 ? '<div class="x">εκτός</div>' : `<b>${x.c}</b>`}<small>${esc(x.e.t)}</small></div><div><div class="tm">${esc(x.e.h)} – ${esc(x.e.a)}</div><div class="lg">${esc(PK[K] || K)} ${Math.round((x.l[0] || 0) * 100)}% · ${x.l[1] ? f2(x.l[1]) : '—'} · 🤖 ${x.ai === 1 ? '✔' : x.ai === 0 ? '✖' : '—'}</div></div><div class="pk">${x.ok === null ? '<span>αναμονή</span>' : `<b class="${x.ok?'won':'lost'}">${x.e.s[0]}-${x.e.s[1]} ${x.ok?'✔':'✖'}</b>`}</div></div>`).join('')}</div>`);
+  }
+  const big = (w, n, t) => n ? `<div class="big"${t ? ' style="margin-top:10px"' : ''}><div class="c ${pclass(w/n)}">${Math.round(100*w/n)}%</div><div><b>${w} από ${n} σωστά</b><span>${t || 'όλα τα ' + nm + ' της λίστας'}</span></div></div>` : '';
+  return (N ? `<div class="sec" style="margin:0 0 8px">${big(W, N)}${big(AW, AN, 'μόνο όσα ' + nm + ' συμφώνησε το 🤖 AI') || '<div class="why">Δεν έχει κριθεί ακόμη αγώνας που συμφώνησε το AI.</div>'}</div>` : '') + (H.join('') || `<div class="empty">Δεν υπάρχουν ακόμη αποτελέσματα για ${nm}. Το αρχείο γεμίζει μόνο του από εδώ και πέρα.</div>`)}
 function renderRes(){
+  const V = S.resV || 'sb';
+  const tabs = `<div class="chips" style="margin-bottom:8px">${[['sb','SmartBet'],['o','Over 2.5'],['gg','Γκολ-Γκολ'],['x','Χ'],['ai','🤖 AI'],['aifav','⭐ AI ομάδες']].map(([k, l]) => `<button data-resv="${k}" aria-pressed="${V === k}">${l}</button>`).join('')}</div>`;
+  const cpT = `<div class="tools"><label class="tog"><input type="checkbox" id="onlyCp" ${S.onlyCp?'checked':''}>Μόνο κουπόνι</label></div>`;
+  if (V === 'ai') return $('main').innerHTML = tabs + aiLearnBox() + renderResAI();
+  if (V === 'aifav') return $('main').innerHTML = tabs + `<div class="note">Οι «Παίξ' το» του AI από τις ομάδες σου.</div>` + aiLearnBox() + renderResAI(favAiMap());
+  if (RES_L[V]) return $('main').innerHTML = tabs + cpT + `<div class="note">Οι αγώνες της λίστας ${RES_L[V][1]} όπως ήταν στην έναρξη, με την κρίση του AI (✔ συμφώνησε, ✖ διαφώνησε).</div>` + resList(V);
   const ds = Object.keys(D.arch||{}).sort().reverse(), H = []; let W = 0, N = 0;
   for (const d of ds){
-    const R = Object.entries(D.arch[d]).map(([c,e]) => ({c:+c, e, ok: e.s && e.v === 'play' ? settle(e.k, e.s[0], e.s[1]) : null})).filter(x => x.e.v === 'play' && !(S.onlyCp && (x.e.x || x.c >= 100000)));
+    const R = Object.entries(D.arch[d]).map(([c,e]) => ({c:+c, e, ok: e.s && e.v === 'play' ? settle(e.k, e.s[0], e.s[1]) : null})).filter(x => x.e.v === 'play' && x.e.k && !(S.onlyCp && (x.e.x || x.c >= 100000)));
     const fin = R.filter(x => x.ok !== null), w = fin.filter(x => x.ok).length; W += w; N += fin.length;
     if (!R.length) continue;
     H.push(`<h2>${esc(dayLbl(d))}: ${w}/${fin.length} σωστές${fin.length ? ' (' + Math.round(100*w/fin.length) + '%)' : ''}${R.length - fin.length ? ' · ' + (R.length - fin.length) + ' σε αναμονή' : ''}</h2><div class="list">${R.sort((x,y) => x.e.t.localeCompare(y.e.t)).map(x => `<div class="row" ${D.cp[d] ? `data-open="${d}|${x.c}"` : ''}><div class="cd">${x.c >= 100000 ? '<div class="x">εκτός</div>' : `<b>${x.c}</b>`}<small>${esc(x.e.t)}</small></div><div><div class="tm">${esc(x.e.h)} – ${esc(x.e.a)}</div><div class="lg">${esc(PK[x.e.k]||x.e.k)} ${Math.round((x.e.p||0)*100)}% · ${x.e.o ? f2(x.e.o) : '—'}</div></div><div class="pk">${x.ok === null ? '<span>αναμονή</span>' : `<b class="${x.ok?'won':'lost'}">${x.e.s[0]}-${x.e.s[1]} ${x.ok?'✔':'✖'}</b>`}</div></div>`).join('')}</div>`);
   }
-  const tabs = `<div class="chips" style="margin-bottom:8px"><button data-resv="sb" aria-pressed="${S.resV !== 'ai' && S.resV !== 'aifav'}">SmartBet</button><button data-resv="ai" aria-pressed="${S.resV === 'ai'}">🤖 AI</button><button data-resv="aifav" aria-pressed="${S.resV === 'aifav'}">⭐ AI ομάδες</button></div>`;
-  if (S.resV === 'ai') return $('main').innerHTML = tabs + aiLearnBox() + renderResAI();
-  if (S.resV === 'aifav') return $('main').innerHTML = tabs + `<div class="note">Οι «Παίξ' το» του AI από τις ομάδες σου.</div>` + aiLearnBox() + renderResAI(favAiMap());
-  $('main').innerHTML = tabs + `<div class="tools"><label class="tog"><input type="checkbox" id="onlyCp" ${S.onlyCp?'checked':''}>Μόνο κουπόνι</label></div>` + (N ? `<div class="sec" style="margin:0 0 8px"><div class="big"><div class="c ${pclass(W/N)}">${Math.round(100*W/N)}%</div><div><b>${W} από ${N} σωστές</b><span>όλες οι προτάσεις που παίχτηκαν (χωρίς τις κάτω από 1.30)</span></div></div></div>` : '') + (H.join('') || '<div class="empty">Δεν υπάρχουν ακόμη αποτελέσματα. Το αρχείο γεμίζει μόνο του από εδώ και πέρα.</div>');
+  $('main').innerHTML = tabs + cpT + (N ? `<div class="sec" style="margin:0 0 8px"><div class="big"><div class="c ${pclass(W/N)}">${Math.round(100*W/N)}%</div><div><b>${W} από ${N} σωστές</b><span>όλες οι προτάσεις που παίχτηκαν (χωρίς τις κάτω από 1.30)</span></div></div></div>` : '') + (H.join('') || '<div class="empty">Δεν υπάρχουν ακόμη αποτελέσματα. Το αρχείο γεμίζει μόνο του από εδώ και πέρα.</div>');
 }
 
 /* ===== Ειδοποιήσεις push ===== */
