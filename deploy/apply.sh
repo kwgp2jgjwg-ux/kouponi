@@ -104,12 +104,9 @@ UNIT
 systemctl daemon-reload; systemctl enable smartbet-fs; systemctl restart smartbet-fs
 free -m | head -2
 echo "apply: δοκιμή flashscore.com OK"
-# δοκιμή: μπορεί ο server να διαβάσει μόνος του ΟΠΑΠ / Agones (για εναλλακτική όταν ο υπολογιστής είναι κλειστός)
-D0=$(TZ=Europe/Athens date +%F)
-for U in "https://dsob.allwyn.gr/sb/sport/soccer/coupon?onlyLive=false&marketIds=1&locale=el&fromDate=$D0&toDate=$D0" "https://agones.gr/"; do
-  B=$(curl -s -m 20 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" -w "\n%{http_code}" "$U" 2>/dev/null)
-  echo "apply: πρόσβαση ${U%%\?*} -> $(echo "$B" | tail -1) μέγεθος $(echo "$B" | wc -c) $(echo "$B" | grep -c -i -E 'challenge-platform|cf-chl|access denied|not available in your' ) σήματα-μπλοκ $(echo "$B" | grep -o '"c":"[0-9]*"' | head -3 | tr '\n' ' ') $(echo "$B" | grep -c ii__match_row) γραμμές-agones"
-done
+# δοκιμή πρόσβασης του server στο futbol24 (εναλλακτική πηγή ζωντανών σκορ)
+B=$(curl -s -m 20 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" -w "\n%{http_code}" "https://www.futbol24.com/" 2>/dev/null)
+echo "apply: πρόσβαση futbol24 -> $(echo "$B" | tail -1) μέγεθος $(echo "$B" | wc -c) μπλοκ $(echo "$B" | grep -c -i -E 'challenge-platform|cf-chl|access denied') api: $(echo "$B" | grep -o -E 'https?://[a-z0-9.-]*(api|ws|live|feed|data)[a-z0-9.-]*\.[a-z]+[^\"'"'"' ]{0,40}' | sort -u | head -8 | tr '\n' ' ')"
 
 # Δέκτης κουπονιού Agones (στέλνει ο Chrome του χρήστη)
 cat > /etc/systemd/system/smartbet-recv.service <<'UNIT'
