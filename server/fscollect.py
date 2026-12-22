@@ -52,6 +52,7 @@ def mapping(coupons, live_days, old):
 # (η φόρμα και η προϊστορία είναι ίδιες ως σήμερα, όποιος κι αν είναι ο αγώνας). Γράφεται χωριστά (fsd/proxy.json),
 # ώστε τα ζωντανά σκορ να μη δεθούν ποτέ με λάθος αγώνα.
 PROXY = f'{OUT}/proxy.json'
+PXV = 2   # έκδοση αναζήτησης: αποτυχίες παλιότερης έκδοσης ξαναδοκιμάζονται αμέσως
 YOUTH = re.compile(r'\b(U\d\d|B|II|W|Women|Res\.?|Reserves)\b', re.I)
 
 def _search(pg, q):
@@ -75,16 +76,29 @@ def _team(pg, names):
         if best and best[0] >= 0.8: break
     return best if best and best[0] >= 0.5 else None
 
-def _pair_matches(pg, team, other_id):
-    """Όλοι οι αγώνες (πρόγραμμα και αποτελέσματα) της ομάδας με την άλλη ομάδα: [(mid, ημ/νία κειμένου)]."""
+def _pair_matches(pg, th, ta):
+    """Αγώνες (πρόγραμμα και αποτελέσματα) του γηπεδούχου με την άλλη ομάδα, όπου ο γηπεδούχος είναι πρώτος (ίδια έδρα)."""
+    js = """([h, a]) => [...document.querySelectorAll('a[href*="mid="], a[href*="/match/"]')].map(x => {
+        const row = x.closest('[class*="event__match"]') || x.parentElement;
+        const names = [...row.querySelectorAll('[class*="participant"], [class*="Participant"]')].map(e => e.textContent.trim()).filter(Boolean);
+        return {href: x.href, names, txt: (row.innerText || '').replace(/\\s+/g, ' ')} })"""
     out = []
     for tab in ('fixtures', 'results'):
         try:
-            pg.goto(f'https://www.flashscore.com/team/{team[2]}/{team[1]}/{tab}/', wait_until='domcontentloaded', timeout=45000)
-            pg.wait_for_timeout(2500)
-            for h in pg.evaluate("() => [...document.querySelectorAll('a[href*=\"/match/\"]')].map(a => a.href)"):
-                mm = re.search(r'[?&]mid=([A-Za-z0-9]{8})', h)
-                if mm and other_id in h and mm.group(1) not in out: out.append(mm.group(1))
+            pg.goto(f'https://www.flashscore.com/team/{th[2]}/{th[1]}/{tab}/', wait_until='domcontentloaded', timeout=45000)
+            try: pg.wait_for_selector('[class*="event__match"]', timeout=12000)
+            except Exception: pass
+            pg.wait_for_timeout(1500)
+            for r in pg.evaluate(js, [th[3], ta[3]]) or []:
+                mm = re.search(r'[?&]mid=([A-Za-z0-9]{8})', r['href']) or re.search(r'/match/([A-Za-z0-9]{8})(?:/|#|$)', r['href'])
+                if not mm or mm.group(1) in out: continue
+                nm = r.get('names') or []
+                if len(nm) >= 2:
+                    ok = E.sim_mb(nm[0], th[3]) >= 0.8 and E.sim_mb(nm[1], ta[3]) >= 0.8
+                else:
+                    t = r.get('txt') or ''; i, j = t.find(th[3]), t.find(ta[3])
+                    ok = i >= 0 and j > i
+                if ok: out.append(mm.group(1))
         except Exception: pass
     return out
 
@@ -92,17 +106,21 @@ def find_proxy(pg, m, f24names):
     hs, as_ = [m.get('he'), f24names[0] if f24names else None], [m.get('ae'), f24names[1] if f24names else None]
     th, ta = _team(pg, hs), _team(pg, as_)
     if not th or not ta or th[1] == ta[1]: return None, f'ομάδες: {th and th[3]} / {ta and ta[3]}'
-    for mid in _pair_matches(pg, th, ta[1])[:6]:
+    cands = _pair_matches(pg, th, ta)
+    for mid in cands[:6]:
         try: v = scrape(pg, mid)
         except Exception: continue
         ov = (v.get('hh') or {}).get('Overall') or {}
         bl = [k for k in ov if k.startswith('Last matches')]
         if len(bl) < 2: continue
+        # ίδια έδρα: το πρώτο μπλοκ φόρμας είναι του γηπεδούχου μας
         from collections import Counter
         tid = lambda lst: (Counter([x['hid'] for x in lst] + [x['aid'] for x in lst]).most_common(1) or [[None]])[0][0]
-        if tid(ov[bl[0]]) == th[1] and tid(ov[bl[1]]) == ta[1]:   # ίδιος γηπεδούχος: η ανάλυση μένει σωστή
+        same_ids = tid(ov[bl[0]]) == th[1] and tid(ov[bl[1]]) == ta[1]
+        same_names = E.sim_mb(bl[0].split(':', 1)[-1].strip(), th[3]) >= 0.8 and E.sim_mb(bl[1].split(':', 1)[-1].strip(), ta[3]) >= 0.8
+        if same_ids or same_names:
             v['proxy'] = 1; v['absent'] = {}; v['preview'] = ''; return v, f'{th[3]} – {ta[3]} ({mid})'
-    return None, f'χωρίς αγώνα {th[3]} – {ta[3]} με την ίδια έδρα'
+    return None, f'χωρίς αγώνα {th[3]} – {ta[3]} με την ίδια έδρα ({len(cands)} υποψήφιοι)'
 
 # ---------- ανάλυση του feed προϊστορίας (df_hh) ----------
 def parse_hh(txt):
@@ -214,7 +232,7 @@ def loop():
                     k = f"{d}|{m['c']}"
                     if k in M or (PX.get(k) or {}).get('mid'): continue
                     if datetime.fromisoformat(f"{d}T{m['t']}:00") <= now: continue
-                    if time.time() - (PX.get(k) or {}).get('tried', 0) < 3 * 3600: continue
+                    if (PX.get(k) or {}).get('v') == PXV and time.time() - (PX.get(k) or {}).get('tried', 0) < 3 * 3600: continue
                     fm = (F24.get('m') or {}).get(str((F24.get('cp') or {}).get(k) or ''))
                     need.append((k, d, m, [fm['h'], fm['a']] if fm else None))
             for k, v in PX.items():   # οι αγώνες-αντικαταστάτες ανανεώνονται όπως όλοι
@@ -241,7 +259,7 @@ def loop():
                             v['date'] = d; v['code'] = m['c']; save(f"{OUT}/{v['mid']}.json", v); done += 1
                             PX[k] = {'mid': v['mid'], 'note': note, 'at': ath_now().strftime('%Y-%m-%dT%H:%M')}
                         else:
-                            PX[k] = {'tried': time.time(), 'note': note}; errs.append(f'{k}: {note}')
+                            PX[k] = {'tried': time.time(), 'note': note, 'v': PXV}; errs.append(f'{k}: {note}')
                         save(PROXY, PX)
                     save(PROXY, PX)
                     for pr, d, eu, t, c, mid in todo[:PER_LOOP]:
