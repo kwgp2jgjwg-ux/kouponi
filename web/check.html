@@ -87,6 +87,10 @@ async function run(){
         if (flt === 'x' && !r.xr) e.push(r.m.c + ' Χ χωρίς κανόνα') }
       const name = {play:'Προτάσεις', win:'Νίκες', x:'Χ'}[flt] || (gv === 'gg' ? 'Γκολ › Γκολ-Γκολ' : 'Γκολ › Over 2.5');
       chk(!e.length, `${d} · ${name}: ${rows.length} αγώνες, όλοι σωστοί`, e.join('\n')) }}
+  { const fe2 = [], fe3 = [];   // «Όλοι» σήμερα/αύριο χωρίς τελικά· «Τελικά» μόνο τελικά
+    for (const d of days){ S.day = d; S.flt = 'all'; for (const r of f('rowsFor')(d).R) if (f('isFin')(d, r.m)) fe2.push(d + ' ' + r.m.c);
+      S.flt = 'fin'; for (const r of f('rowsFor')(d).R) if (!f('isFin')(d, r.m)) fe3.push(d + ' ' + r.m.c) }
+    chk(!fe2.length && !fe3.length, '«Όλοι»: μόνο αγώνες που δεν τελείωσαν · «🏁 Τελικά»: μόνο αγώνες που τελείωσαν', fe2.concat(fe3).join('\n')) }
   Object.assign(S, save);
 
   /* 5. Χ: ένας κανόνας με πραγματικούς αριθμούς, ξαναμετρημένος εδώ ανεξάρτητα */
@@ -140,7 +144,7 @@ async function run(){
 
   /* 8. Καμία αναφορά πηγών στη σελίδα */
   const src = /flashscore|agones|pamestoixima|soccerstats/i, se = [];
-  for (const flt of ['all','play','win','goals','x','fav','live']){ S.flt = flt; S.favView = 'day'; try{ f('renderGames')() }catch(e){ se.push(flt + ': σφάλμα ' + e.message) }
+  for (const flt of ['all','play','win','goals','x','fav','live','my','fin']){ S.flt = flt; S.favView = 'day'; try{ f('renderGames')() }catch(e){ se.push(flt + ': σφάλμα ' + e.message) }
     const t = W.document.querySelector('main').innerText; if (src.test(t)) se.push('λίστα ' + flt + ': ' + t.match(src)[0]) }
   let opened = 0;
   for (const d of days) for (const m of (D.cp[d].matches || []).slice(0, 40)){ try{ f('openMatch')(d, m.c, true); opened++ }catch(e){ se.push('καρτέλα ' + m.c + ': σφάλμα ' + e.message); continue }
