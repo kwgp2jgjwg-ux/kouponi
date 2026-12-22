@@ -185,11 +185,16 @@ def save_sub(b):
             if re.fullmatch(r'\d{4}-\d\d-\d\d', str(w.get('d', ''))) and str(w.get('c', '')).isdigit():
                 watch.append({'d': w['d'], 'c': int(w['c']), 'k': str(w.get('k', ''))[:20], 'slip': str(w.get('slip', ''))[:40]})
         pr = {k: bool((b.get('prefs') or {}).get(k, True)) for k in ('goals', 'slips', 'favs', 'comeback', 'sys')}
+        follow = []   # 🔔 αγώνες που παρακολουθεί ο χρήστης, με τις ειδοποιήσεις που διάλεξε
+        for f in (b.get('follow') or [])[:100]:
+            if re.fullmatch(r'\d{4}-\d\d-\d\d', str(f.get('d', ''))) and str(f.get('c', '')).isdigit():
+                ev = [e for e in ('goal', 'start', 'ht', 'fin', 'turn') if e in (f.get('ev') or [])]
+                if ev: follow.append({'d': f['d'], 'c': int(f['c']), 'ev': ev})
         S[sid] = {'id': sid, 'sub': {'endpoint': ep, 'keys': {'p256dh': str(keys['p256dh'])[:200], 'auth': str(keys['auth'])[:100]}},
-                  'prefs': pr, 'favs': [str(x)[:60] for x in (b.get('favs') or [])[:400]], 'watch': watch, 'at': int(time.time()), 'u': str(b.get('_u') or '')}
+                  'prefs': pr, 'favs': [str(x)[:60] for x in (b.get('favs') or [])[:400]], 'watch': watch, 'follow': follow, 'at': int(time.time()), 'u': str(b.get('_u') or '')}
     os.makedirs(os.path.dirname(SUBS), exist_ok=True)
     json.dump(S, open(SUBS + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(SUBS + '.tmp', SUBS)
-    return {'id': sid, 'watch': len((S.get(sid) or {}).get('watch') or [])}
+    return {'id': sid, 'watch': len((S.get(sid) or {}).get('watch') or []), 'follow': len((S.get(sid) or {}).get('follow') or [])}
 
 AIKEY = '/var/lib/smartbet/anthropic.key'
 

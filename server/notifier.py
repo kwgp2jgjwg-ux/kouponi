@@ -65,7 +65,7 @@ def loop():
     subs = load(SUBS, {}) or {}
     try:   # περίληψη συνδρομών για έλεγχο (χωρίς στοιχεία συσκευών): πόσες ομάδες, ποιοι αγώνες δελτίων, πότε συγχρόνισαν
         now_ = int(time.time()); SUBSUM[:] = [{'id': k[:6], 'favs': len(v.get('favs') or []), 'watch': sorted({f"{w['d'][5:]}|{w['c']}" for w in v.get('watch') or []})[-40:],
-                                               'prefs': v.get('prefs'), 'sync_min': (now_ - int(v.get('at') or 0)) // 60} for k, v in subs.items()]
+                                               'follow': len(v.get('follow') or []), 'prefs': v.get('prefs'), 'sync_min': (now_ - int(v.get('at') or 0)) // 60} for k, v in subs.items()]
         if not getattr(meta_write, 'last', 0) or now_ - meta_write.last > 60: meta_write.last = now_; meta_write()
     except Exception as e: print('meta', e)
     st = load(STATE, {}) or {}
@@ -93,6 +93,7 @@ def loop():
     # αλλαγές από τον προηγούμενο γύρο
     ev = {}   # mid -> λίστα γεγονότων
     cur = {}
+    hist = st.get('hist') or {}   # ιστορικό σκορ ανά αγώνα (για την «ανατροπή»)
     for mid, (d, r) in rows.items():
         s = [r.get('hg'), r.get('ag'), r.get('st')]; cur[mid] = s
         o = st.get('m', {}).get(mid)
@@ -107,6 +108,20 @@ def loop():
             except Exception as e: print('goal_log', e)
         if s[0] is not None and o[0] is not None and (s[0] or 0) + (s[1] or 0) < (o[0] or 0) + (o[1] or 0): ev.setdefault(mid, []).append('void')   # ακυρωμένο γκολ (VAR)
         if r.get('st') == 'fin' and o[2] != 'fin': ev.setdefault(mid, []).append('fin')
+        if r.get('st') == 'ht' and o[2] == 'live': ev.setdefault(mid, []).append('ht')
+        # 🔥 ανατροπή: η ομάδα που έχανε ισοφαρίζει (=) ή, αφού έχανε κάποια στιγμή, περνά μπροστά (>)
+        if s[0] is not None:
+            HS = [x for x in (hist.get(mid) or []) if x[0] is not None] or ([o[:2]] if o[0] is not None else [])
+            sg = lambda x: (x > 0) - (x < 0)
+            if 'goal' in ev.get(mid, []):
+                before, after = sg((o[0] or 0) - (o[1] or 0)), sg(s[0] - s[1])
+                trailed = {-sg(x[0] - x[1]) for x in HS if x[0] != x[1]}   # 1 = γηπεδούχος έχανε κάποτε, -1 = φιλοξενούμενος
+                if after == 0 and before != 0: ev[mid].append('turn=')
+                elif after != 0 and after != before and after in trailed: ev[mid].append('turn>')
+                HS = HS + [s[:2]]
+            elif 'void' in ev.get(mid, []): HS = [x for x in HS if x[0] + x[1] <= s[0] + s[1]] or [s[:2]]
+            elif not HS: HS = [s[:2]]
+            hist[mid] = HS[-20:]
     team = {}   # mid -> (Ελληνικά ονόματα από το κουπόνι)
     for key, mid in list(MAP.items()) + list(CPK.items()):
         d, c = key.split('|')
@@ -119,11 +134,29 @@ def loop():
         watch = sub.get('watch') or []
         mids = {}
         for w in watch: mids.setdefault(rid(w['d'], w['c']), []).append(w)
+        fol = {}   # 🔔 αγώνες που παρακολουθεί, με τις ειδοποιήσεις που διάλεξε
+        for f in sub.get('follow') or []:
+            m_ = rid(f['d'], f['c'])
+            if m_: fol[m_] = set(f.get('ev') or [])
         for mid, E in ev.items():
             d, r = rows[mid]; h, a = (team.get(mid) or (r['h'], r['a']))[:2]
             if not h: continue
             sc = f"{h} {r.get('hg')}-{r.get('ag')} {a}"; mn = f" ({str(r.get('min')).rstrip(chr(39)+'′')}′)" if r.get('st') == 'live' and r.get('min') else ''
             inslip = mid in mids; isfav = isfavt(h, favs) or isfavt(a, favs)
+            F = fol.get(mid)
+            if F is not None:   # ο χρήστης διάλεξε ο ίδιος τι θέλει για αυτόν τον αγώνα: μόνο αυτά, μία ειδοποίηση ανά γεγονός
+                extra = ''
+                if inslip and ('goal' in E or 'void' in E):
+                    ok = [settle(w['k'], r['hg'], r['ag']) for w in mids[mid]]
+                    extra = ' · ' + ', '.join(f"{w['k']} {'✔' if o else '✖'}" for w, o in zip(mids[mid], ok) if o is not None)
+                turn = next((x for x in E if x.startswith('turn')), None)
+                if turn and 'turn' in F: send(sub, '🔥 Ισοφάριση!' if turn == 'turn=' else '🔥 Ανατροπή!', sc + mn + extra, f'g{mid}', dead)
+                elif 'goal' in E and 'goal' in F: send(sub, '⚽ Γκολ', sc + mn + extra, f'g{mid}', dead)
+                elif 'void' in E and 'goal' in F: send(sub, '❌ Ακυρώθηκε γκολ', f'Το σκορ γύρισε: {sc}{mn}{extra}', f'g{mid}', dead)
+                if 'start' in E and 'start' in F: send(sub, '▶ Ξεκίνησε', f'{h} – {a}', f's{mid}', dead)
+                if 'ht' in E and 'ht' in F: send(sub, '⏸ Ημίχρονο', sc, f'h{mid}', dead)
+                if 'fin' in E and 'fin' in F: send(sub, '🏁 Τελικό', sc, f'f{mid}', dead)
+                continue
             if 'goal' in E and ((inslip and pr.get('goals', True)) or (isfav and pr.get('favs', True))):
                 extra = ''
                 if inslip:
@@ -210,7 +243,7 @@ def loop():
     except Exception as e: print('pc', e)
     for sid in dead: subs.pop(sid, None)
     if dead: save(SUBS, subs)
-    save(STATE, {'m': cur, 'slip': {k: v for k, v in sst.items() if k.split('|')[0] in subs}, 'cb': cbs, 'pc': pc, 'at': time.time()})
+    save(STATE, {'hist': {k: v for k, v in hist.items() if k in cur}, 'm': cur, 'slip': {k: v for k, v in sst.items() if k.split('|')[0] in subs}, 'cb': cbs, 'pc': pc, 'at': time.time()})
 
 if __name__ == '__main__':
     # τρέχει μόλις αλλάξει το live.json (ανανεώνεται κάθε ~15''), ώστε τα γκολ να φεύγουν αμέσως

@@ -96,6 +96,14 @@ input.num{width:90px;border:1px solid var(--line);border-radius:10px;padding:8px
 /* σκούρο θέμα (προεπιλογή): ξεκουράζει τα μάτια */
 html.dark{--bg:#0d1813;--card:#15231c;--ink:#e2ebe5;--mut:#98ab9f;--line:#26392f;--acc:#239a62;--acc2:#3cbf7c;--hi:#f2c94c;--l:#ef6b6b;--live:#ff5a5a;--sel:#1d3f2d;
   --okb:#173d28;--okt:#7fe0a6;--nob:#4a1f22;--not:#ffaaaa;color-scheme:dark}
+.bell{border:0;background:none;font-size:15px;padding:2px 0 0;opacity:.35;filter:grayscale(1);line-height:1;display:block;margin:2px auto 0}.bell.on{opacity:1;filter:none}
+.sh .top .bell{margin:0 0 0 auto;font-size:20px;width:36px;height:36px;border-radius:999px;background:#e4ebe6;padding:0}.sh .top .bell.on{background:var(--acc)}.sh .top .bell + .x{margin-left:0}
+html.dark .sh .top .bell{background:#22352b}html.dark .sh .top .bell.on{background:var(--acc)}
+.bellm{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}.bellm[hidden]{display:none}
+.bellm .bx{background:var(--card);color:var(--ink);width:100%;max-width:480px;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.bellm h4{margin:0 0 2px;font-size:17px}.bellm .mt{color:var(--mut);font-size:14px;margin-bottom:10px}
+.bellm label{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line);font-size:16px}.bellm label input{width:22px;height:22px;accent-color:var(--acc2);flex:none;margin:1px 0 0}
+.bellm label small{display:block;color:var(--mut);font-size:12.5px}.bellm .bt{display:flex;gap:8px;margin-top:14px}.bellm .bt .btn{flex:1}
 .gate{position:fixed;inset:0;z-index:999;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
 .gate[hidden]{display:none}.gate .bx{width:100%;max-width:340px;text-align:center}.gate h1{font-size:30px;margin:0 0 6px}.gate h1 i{color:var(--acc2);font-style:normal}
 .gate p{color:var(--mut);margin:0 0 18px;font-size:15px}.gate input{width:100%;box-sizing:border-box;font-size:20px;text-align:center;letter-spacing:1px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin-bottom:12px}
@@ -132,6 +140,7 @@ html.dark header{background:#0a2a1f}
 </nav>
 <div class="sheet" id="sheet"><div class="bg" data-close></div><div class="pn" id="pn"></div></div>
 <div class="toast" id="toast"></div>
+<div class="bellm" id="bellm" hidden></div>
 <div class="gate" id="gate" hidden><div class="bx" id="ginfo" hidden></div><form class="bx" id="gform" autocomplete="off"><h1>SmartBet<i>.</i></h1><p>Γράψε τον προσωπικό σου κωδικό.<br>Θα τον ζητήσει μόνο αυτή τη φορά.</p>
 <input id="gcode" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="π.χ. GIORGOS-123456" aria-label="Κωδικός πρόσβασης"><button class="btn" type="submit" id="gbtn">Είσοδος</button><div class="er" id="gerr"></div></form></div>
 <script>
@@ -248,7 +257,7 @@ function rowHtml(r){const m = r.m, d = r.d;
   const right = r.two ? `<div class="pk">${r.two.map(x => `<div style="${x.ok?'':'opacity:.55'}"><b style="font-size:13.5px;display:inline">${PK[x.k]}</b> <span class="pp ${x.ok?pclass(x.p):'lo'}">${Math.round(x.p*100)}%</span> <span>${x.o ? f2(x.o) : '—'}</span></div>`).join('')}</div>`
     : r.k ? `<div class="pk ${r.low?'low':''}"><b>${esc(r.lbl ? r.lbl + ' νίκη' : PK[r.k]||r.k)}</b><span class="pp ${pclass(r.p)}">${Math.round(r.p*100)}%</span> <span>${r.o ? f2(r.o) : '—'}</span>${r.low ? '<span style="display:block;font-size:11px">κάτω από 1.30</span>' : ''}</div>`
     : `<div class="pk"><span>${esc(noPick(r))}</span></div>`;
-  return `<div class="row" data-open="${d}|${m.c}"><div class="cd">${isX(m) ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${m.c}</b>`}<small>${esc(m.t)}</small></div>
+  return `<div class="row" data-open="${d}|${m.c}"><div class="cd">${isX(m) ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${m.c}</b>`}<small>${esc(m.t)}</small>${bellBtn(d, m)}</div>
    <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}${(((D.cup || {})[d] || {})[m.c] || {}).confirmed && D.cup[d][m.c].phase ? ' · <b>' + esc(D.cup[d][m.c].phase) + '</b>' : ''}</div></div>${right}</div>`}
 function renderGames(){
   const {R, note} = rowsFor(S.day);
@@ -421,7 +430,7 @@ function openMatch(d, c, keep){
   S.open = {d, c}; const r = pick(d, m), a = r.a, P = probs(a), O = odds(d, m), l = live(d, m), inS = k => S.slip.some(x => x.d === d && x.c === m.c && x.k === k);
   const H = [];
   // 1. κεφαλίδα
-  H.push(`<div class="sh"><div class="top"><b>${isX(m) ? 'Εκτός κουπονιού' : 'Κωδ. ' + m.c}</b> · ${esc(dayLbl(d))} ${esc(m.t)}${l && l.st !== 'sched' ? (l.st==='fin' ? ` · <span class="ft">${l.hg}-${l.ag} τελικό</span>` : ` · <span class="live">${l.hg}-${l.ag} ${l.st==='ht'?'ημίχρονο':esc(mn(l.min))}</span>`) : ''}<button class="x" data-close>✕</button></div>
+  H.push(`<div class="sh"><div class="top"><b>${isX(m) ? 'Εκτός κουπονιού' : 'Κωδ. ' + m.c}</b> · ${esc(dayLbl(d))} ${esc(m.t)}${l && l.st !== 'sched' ? (l.st==='fin' ? ` · <span class="ft">${l.hg}-${l.ag} τελικό</span>` : ` · <span class="live">${l.hg}-${l.ag} ${l.st==='ht'?'ημίχρονο':esc(mn(l.min))}</span>`) : ''}${bellBtn(d, m)}<button class="x" data-close>✕</button></div>
    <h3><button class="fav" data-fav="${esc(m.h)}">${fav(m.h)?'⭐':'☆'}</button>${esc(m.h)} – ${esc(m.a)}<button class="fav" data-fav="${esc(m.a)}">${fav(m.a)?'⭐':'☆'}</button></h3><div class="lg">${esc(m.l)}</div></div>`);
   // 2. πρόταση SmartBet
   if (a && a.lh != null){
@@ -729,7 +738,31 @@ function watchList(){const W = [];
   for (const sl of S.slips) for (const x of sl.sel) if (x.d >= ymd(-1)) W.push({d:x.d, c:x.c, k:x.k, slip:sl.name});
   return W}
 async function pushSync(){if (!PUSH.ok || !S.push) return; const reg = await swReg(); if (!reg) return; const sub = await reg.pushManager.getSubscription(); if (!sub) return;
-  try{await fetch('in/sub', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({sub: sub.toJSON(), prefs: S.pushP, favs: S.favs, watch: watchList()})})}catch(e){}}
+  try{await fetch('in/sub', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({sub: sub.toJSON(), prefs: S.pushP, favs: S.favs, watch: watchList(), follow: followList()})})}catch(e){}}
+/* ===== 🔔 Παρακολούθηση αγώνα: ο χρήστης διαλέγει τι ειδοποιήσεις θέλει για έναν αγώνα ===== */
+const FEV = [['goal', '⚽ Γκολ', 'και «ακυρώθηκε γκολ» από VAR'], ['start', '▶ Έναρξη', ''], ['ht', '⏸ Ημίχρονο', 'με το σκορ'], ['fin', '🏁 Τελικό', 'με το σκορ'], ['turn', '🔥 Ανατροπή', 'όταν η ομάδα που χάνει ισοφαρίζει ή περνάει μπροστά']];
+function followAll(){const F = S.follow || (S.follow = ls.get('follow', {})), y = ymd(-1); let ch = false;
+  for (const k of Object.keys(F)) if (k.split('|')[0] < y){delete F[k]; ch = true}
+  if (ch) ls.set('follow', F); return F}
+function followList(){return Object.entries(followAll()).map(([k, ev]) => {const [d, c] = k.split('|'); return {d, c, ev}})}
+function bellBtn(d, m){if (GATE.chk) return ''; const l = live(d, m); if (d < ymd(0) || (l && l.st === 'fin')) return '';
+  const on = !!followAll()[d + '|' + m.c]; return `<button class="bell${on ? ' on' : ''}" data-bell="${d}|${m.c}" aria-label="Ειδοποιήσεις για αυτόν τον αγώνα">🔔</button>`}
+function bellOpen(d, c){const m = (D.cp[d]?.matches || []).find(x => String(x.c) === String(c)); if (!m) return;
+  const l = live(d, m), st = l && l.st !== 'sched', cur = followAll()[d + '|' + c];
+  const sel = cur || ['goal', 'fin', ...(st ? [] : ['start'])];
+  $('bellm').innerHTML = `<div class="bx"><h4>🔔 Τι ειδοποιήσεις θέλεις;</h4><div class="mt">${esc(m.h)} – ${esc(m.a)}${st ? ` · <b>${l.st === 'ht' ? 'ημίχρονο' : esc(l.hg + '-' + l.ag)}</b>` : ' · ' + esc(dayLbl(d)) + ' ' + esc(m.t)}</div>
+    ${FEV.filter(([k]) => !(k === 'start' && st) && !(k === 'ht' && l && l.st === 'ht')).map(([k, t, n]) => `<label><input type="checkbox" data-ev="${k}" ${sel.includes(k) ? 'checked' : ''}><span>${t}${n ? `<small>${n}</small>` : ''}</span></label>`).join('')}
+    <div class="bt">${cur ? '<button class="btn g" data-bstop>Σταμάτα</button>' : '<button class="btn g" data-bclose>Άκυρο</button>'}<button class="btn" data-bsave>${cur ? 'Αποθήκευση' : 'Παρακολούθηση'}</button></div></div>`;
+  $('bellm').hidden = false; S.bell = {d, c}}
+function bellClose(){$('bellm').hidden = true; S.bell = null}
+function bellRefresh(){if (S.open && $('sheet').classList.contains('on')) openMatch(S.open.d, S.open.c, true); if (S.tab === 'games'){const y = window.scrollY; renderGames(); window.scrollTo(0, y)}}
+async function bellSave(){const {d, c} = S.bell || {}; if (!d) return;
+  const ev = [...$('bellm').querySelectorAll('input[data-ev]:checked')].map(x => x.dataset.ev); if (!ev.length) return bellStop();
+  if (!S.push){await pushOn(); if (!S.push) return}
+  const F = followAll(); F[d + '|' + c] = ev; ls.set('follow', F); bellClose(); bellRefresh(); await pushSync(); toast('🔔 Θα σε ειδοποιώ για αυτόν τον αγώνα')}
+async function bellStop(){const {d, c} = S.bell || {}; if (!d) return; const F = followAll(); delete F[d + '|' + c]; ls.set('follow', F); bellClose(); bellRefresh(); await pushSync(); toast('Η παρακολούθηση σταμάτησε')}
+$('bellm').addEventListener('click', e => {if (e.target === $('bellm') || e.target.closest('[data-bclose]')) return bellClose();
+  if (e.target.closest('[data-bsave]')) return bellSave(); if (e.target.closest('[data-bstop]')) return bellStop()});
 async function pushOn(){
   if (!PUSH.ok) return toast('Σε αυτό το κινητό οι ειδοποιήσεις θέλουν την εφαρμογή στην αρχική οθόνη');
   const perm = await Notification.requestPermission(); if (perm !== 'granted') return toast('Δεν δόθηκε άδεια για ειδοποιήσεις');
@@ -827,6 +860,7 @@ document.addEventListener('click', e => {
   if (b.dataset.lgo !== undefined){S.lgOpen = S.lgOpen === b.dataset.lgo ? null : b.dataset.lgo; const L = $('lgList'); if (L) L.innerHTML = lgBrowseList(); return}
   if (b.dataset.ladpick && S.ladSel){const k = b.dataset.ladpick, K = S.ladSel.keys, mk = k.split('|').slice(0, 2).join('|');
     S.ladSel.keys = K.includes(k) ? K.filter(x => x !== k) : [...K.filter(x => x.split('|').slice(0, 2).join('|') !== mk), k]; return renderLad()}
+  if (b.dataset.bell){e.stopPropagation(); const [d, c] = b.dataset.bell.split('|'); return bellOpen(d, c)}
   if (b.dataset.close !== undefined) return closeSheet();
   if (b.dataset.open){const [d,c] = b.dataset.open.split('|'); return openMatch(d, c)}
   if (b.dataset.tab){S.tab = b.dataset.tab; ls.set('tab', S.tab); scrollTo(0,0); return render()}
