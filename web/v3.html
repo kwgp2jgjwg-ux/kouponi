@@ -98,7 +98,8 @@ input.num{width:90px;border:1px solid var(--line);border-radius:10px;padding:8px
 
 /* σκούρο θέμα (προεπιλογή): ναυτικό μπλε */
 .bell{border:0;background:none;font-size:15px;padding:2px 0 0;opacity:.35;filter:grayscale(1);line-height:1;display:block;margin:2px auto 0}.bell.on{opacity:1;filter:none}
-.cd .ic{display:flex;justify-content:center;gap:7px}.cd .ic .bell{margin:4px 0 0;min-width:18px;min-height:22px}
+.cd .ic{display:flex;justify-content:center;gap:5px;margin-top:5px}.cd .ic .bell{margin:0;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--mut);background:transparent;font-size:13px;padding:0;display:grid;place-items:center;opacity:.9;filter:grayscale(.3)}
+.cd .ic .bell.on{background:var(--acc);border-color:var(--acc);opacity:1;filter:none;box-shadow:0 0 8px rgba(34,195,230,.55)}
 .sh .top .bell.pin{margin-left:auto}.sh .top .bell.pin + .bell{margin-left:6px}
 .sh .top .bell{margin:0 0 0 auto;font-size:20px;width:36px;height:36px;border-radius:999px;background:#e8edf3;padding:0}.sh .top .bell.on{background:var(--acc)}.sh .top .bell + .x{margin-left:0}
 .bellm{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}.bellm[hidden]{display:none}
