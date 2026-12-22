@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engine as E
 
+DAYS = 7   # πόσες μέρες μπροστά (σήμερα + 6): ίδιο με την επέκταση του υπολογιστή
 WWW = '/var/www/smartbet'; OUT = f'{WWW}/fsd'; os.makedirs(OUT, exist_ok=True)
 PER_LOOP = int(os.environ.get('SB_FS_PER_LOOP', '40'))
 
@@ -212,7 +213,7 @@ def loop():
         try:
             now = ath_now().replace(tzinfo=None)
             B = (load(f'{WWW}/data/bundle.json', {}) or {}).get('docs') or {}
-            days = [(now.date() + timedelta(days=i)).isoformat() for i in range(4)]
+            days = [(now.date() + timedelta(days=i)).isoformat() for i in range(DAYS)]
             import sbfs
             CP = sbfs.coupons_merged(B)
             coupons = {d: CP[d] for d in days if CP.get(d)}

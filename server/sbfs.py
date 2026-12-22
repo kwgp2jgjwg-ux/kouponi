@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sbcore as C
 
+DAYS = 7   # πόσες μέρες μπροστά (σήμερα + 6): ίδιο με την επέκταση του υπολογιστή
 WWW = '/var/www/smartbet'
 DAY = 86400
 
@@ -569,7 +570,7 @@ def run(now=None):
     if CP.get(yd):  # χθεσινοί αγώνες που τελείωσαν μετά τα μεσάνυχτα
         try: archive(yd, CP[yd], (load(f'{WWW}/data/sb_{yd}.json', {}) or {}).get('m') or {}, M, now)
         except Exception as e: print('arch', e)
-    for i in range(4):  # σήμερα και οι 3 επόμενες μέρες (π.χ. Παρασκευή έως Δευτέρα για τα συστήματα Χ)
+    for i in range(DAYS):  # σήμερα και οι 6 επόμενες μέρες: όλο το κουπόνι του ΟΠΑΠ (βγαίνει έως και μία εβδομάδα μπροστά)
         d = (ath.date() + timedelta(days=i)).isoformat()
         c = CP.get(d)
         if not c: continue
