@@ -35,11 +35,13 @@ async function run(){
   if (!F24) add('bad', 'Futbol24: δεν υπάρχουν δεδομένα', '');
   else {
     const age = Math.round(mins(F24.updated) * 60);
-    chk(age <= 75 && !F24.err, 'Futbol24 (γρήγορα γκολ): ενημέρωση πριν από ' + age + '΄΄', F24.err || 'παλιό');
+    chk(age <= 75 && !F24.err, 'Futbol24 (κύρια πηγή σκορ): ενημέρωση πριν από ' + age + '΄΄', (F24.err || 'παλιό') + ' — όσο διαρκεί αυτό, τα σκορ έρχονται από το Flashscore');
     const d0 = f('ymd(0)'), M = F24.m || {}, pairs = [], miss = [];
     for (const m of (D.cp[d0] || {}).matches || []){ const fsid = map[d0 + '|' + m.c], fid = (fsid && (F24.fs || {})[fsid]) || (F24.cp || {})[d0 + '|' + m.c];
       if (fid && M[fid]) pairs.push(`${m.c} ${m.h}–${m.a}  ↔  ${M[fid].h}–${M[fid].a} (${M[fid].t})`); else miss.push(`${m.c} ${m.h}–${m.a}`) }
-    add(pairs.length ? 'ok' : 'warn', `Futbol24: αντιστοιχίστηκαν ${pairs.length} από ${pairs.length + miss.length} αγώνες σήμερα (οι υπόλοιποι συνεχίζουν από την άλλη πηγή)`, pairs.join('\n') + (miss.length ? '\n— χωρίς Futbol24: ' + miss.join(' · ') : ''));
+    add(pairs.length ? 'ok' : 'warn', `Futbol24: αντιστοιχίστηκαν ${pairs.length} από ${pairs.length + miss.length} αγώνες σήμερα (οι υπόλοιποι από το Flashscore)`, pairs.join('\n') + (miss.length ? '\n— χωρίς Futbol24: ' + miss.join(' · ') : ''));
+    const drops = F24.drops || [];
+    add(drops.length ? 'warn' : 'ok', drops.length ? `Futbol24: ${drops.length} λάθος αντιστοιχίσεις εντοπίστηκαν και αφαιρέθηκαν (γύρισαν στο Flashscore)` : 'Futbol24: καμία λάθος αντιστοίχιση (σκορ ίδιο με το Flashscore)', drops.join('\n'));
   }
   const GL = await J('goal_log.json?' + Date.now()) || [];
   add('ok', 'Τελευταία γκολ που εντοπίστηκαν: ' + GL.length + (GL.length ? ' · από Futbol24 πρώτα: ' + GL.filter(g => g.src === 'f24').length : ''), GL.slice(-15).map(g => `${g.at} ${g.sc} (${g.min || ''}) πηγή: ${g.src === 'f24' ? 'Futbol24' : 'Flashscore'}`).join('\n'));

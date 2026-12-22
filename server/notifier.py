@@ -82,13 +82,14 @@ def loop():
     for d, G in (live.get('ag') or {}).items():
         for u, g in G.items():
             if 'ag:' + u in want: rows['ag:' + u] = (d, {'id': 'ag:' + u, 'h': '', 'a': '', **g})
-    # Futbol24 (η πιο γρήγορη πηγή): για κάθε αγώνα κρατάμε το σκορ της πηγής που είναι πιο μπροστά
+    # Futbol24: κύρια πηγή σκορ· το Flashscore μόνο όταν το Futbol24 δεν δουλεύει ή δεν έχει τον αγώνα
     F24 = load(f'{WWW}/f24.json', {}) or {}
     FM, FFS, FCP = F24.get('m') or {}, F24.get('fs') or {}, F24.get('cp') or {}
     try:
         import f24 as F24M
+        ok = F24M.fresh(F24)
         for mid, (d, r) in list(rows.items()):
-            if FFS.get(mid) in FM: rows[mid] = (d, F24M.merge(r, FM[FFS[mid]]))
+            if not mid.startswith('ag:'): rows[mid] = (d, F24M.merge(r, FM.get(FFS.get(mid)), ok))
         F24CP = {}
         for key, fid in FCP.items():
             if fid in FM and not MAP.get(key) and not AGU.get(key):

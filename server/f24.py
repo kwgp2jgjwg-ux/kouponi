@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""SmartBet – ζωντανά σκορ από το Futbol24 (η πιο γρήγορη πηγή), κάθε 5''.
+"""SmartBet – ζωντανά σκορ από το Futbol24: η ΚΥΡΙΑ πηγή σκορ, κάθε 5''· το Flashscore είναι εφεδρεία.
 Γράφει /var/www/smartbet/f24.json: {updated, m: {f24id: αγώνας}, fs: {flashscore id: f24id}, cp: {'ημέρα|κωδικός': f24id}}.
 Η αντιστοίχιση γίνεται με ώρα έναρξης, χώρα και ονόματα ομάδων· μόνο όταν είναι μοναδική και σίγουρη, αλλιώς ο αγώνας μένει στην άλλη πηγή.
-Το notifier και το live.py κρατούν για κάθε αγώνα το σκορ της πηγής που είναι πιο μπροστά."""
+Το live.py και το notifier παίρνουν το σκορ από εδώ για κάθε αγώνα που έχει βρεθεί· το Flashscore μόνο αν το Futbol24 δεν δουλεύει,
+δεν έχει τον αγώνα, ή η αντιστοίχιση αποδειχθεί λάθος (επίμονη διαφωνία σκορ, βλ. guard)."""
 import json, os, re, sys, time, unicodedata, urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -111,9 +112,10 @@ def tdiff(t1, t2):
         h1, m1 = map(int, t1.split(':')); h2, m2 = map(int, t2.split(':')); return abs((h1 * 60 + m1) - (h2 * 60 + m2))
     except Exception: return None
 
-def map_fs(F, live, old):
+def map_fs(F, live, old, bad=None):
     """Flashscore (live.json) ↔ Futbol24, ίδια μέρα: ώρα έναρξης ±20' (ή, αν παίζεται ήδη, ίδιο λεπτό ±8'), ίδια χώρα, όμοιες ομάδες."""
-    out = {k: v for k, v in (old or {}).items() if v in F}
+    bad = bad or {}
+    out = {k: v for k, v in (old or {}).items() if v in F and bad.get(k) != v}
     used = set(out.values())
     for d, rows in (live.get('days') or {}).items():
         fd = [(k, f) for k, f in F.items() if f['d'] == d and k not in used]
@@ -121,7 +123,7 @@ def map_fs(F, live, old):
             if r['id'] in out: continue
             cands = []
             for k, f in fd:
-                if k in used: continue
+                if k in used or bad.get(r['id']) == k: continue
                 sc = same_cc(f['cc'], r.get('comp'))
                 if sc is False: continue
                 if r.get('t') and f['t']:
@@ -162,39 +164,81 @@ def map_cp(F, CP, MAP, old, fsmap):
             if k: out[key] = k; used.add(k)
     return out
 
-# ---------- ένωση πηγών: κρατάμε όποια είναι πιο μπροστά ----------
-RANK = {'sched': 0, 'live': 1, 'ht': 1, 'fin': 2}
+# ---------- ένωση πηγών: πρώτα Futbol24, το Flashscore μόνο ως εφεδρεία ----------
+FRESH = 90   # δευτερόλεπτα: αν το Futbol24 δεν έχει ενημερωθεί τόσο καιρό (ή έχει σφάλμα), τα σκορ πάνε στο Flashscore
 
-def merge(r, f):
-    if not f or f.get('st') == 'post': return r
-    tr = (r.get('hg') or 0) + (r.get('ag') or 0) if r.get('hg') is not None else -1
-    tf = (f.get('hg') or 0) + (f.get('ag') or 0) if f.get('hg') is not None else -1
+def fresh(F):
+    """Το Futbol24 δουλεύει κανονικά: πρόσφατη ενημέρωση και κανένα σφάλμα."""
+    try: u = datetime.fromisoformat(str((F or {}).get('updated')))
+    except Exception: return False
+    now = ath(datetime.now(timezone.utc)).replace(tzinfo=None)
+    return not (F or {}).get('err') and 0 <= (now - u).total_seconds() <= FRESH
+
+def base(r):
+    """Η εγγραφή όπως ήρθε από το Flashscore (αν είχε ήδη πάρει σκορ από το Futbol24, επιστρέφει τα αρχικά)."""
+    if r.get('src') != 'f24' or not r.get('raw'): return r
+    o = {k: v for k, v in r.items() if k not in ('src', 'raw')}
+    o['hg'], o['ag'], o['st'], o['min'] = r['raw']
+    return o
+
+def merge(r, f, ok=True):
+    """Κύρια πηγή το Futbol24. Το Flashscore μένει όταν: το Futbol24 δεν δουλεύει, ο αγώνας δεν υπάρχει εκεί,
+    έχει αναβληθεί, ή δεν έχει ξεκινήσει ακόμη στο Futbol24 (ενώ το Flashscore τον δείχνει σε εξέλιξη)."""
+    r = base(r)
+    if not ok or not f or f.get('st') in ('post', 'sched') or f.get('hg') is None: return r
     o = dict(r)
-    if tf > tr or (tf == tr and RANK.get(f['st'], 0) >= RANK.get(r.get('st'), 0) and f['st'] != 'sched'):
-        o.update(hg=f['hg'], ag=f['ag'], st=f['st'], min=f.get('min') or r.get('min'), src='f24')
+    o.update(hg=f['hg'], ag=f['ag'], st=f['st'], min=f.get('min') if f['st'] == 'live' else None, src='f24',
+             raw=[r.get('hg'), r.get('ag'), r.get('st'), r.get('min')])
     return o
 
 def overlay_days(days):
-    """Για το live.json: τα σκορ Flashscore ενημερώνονται από το Futbol24 όταν αυτό είναι μπροστά."""
+    """Για το live.json: κάθε αγώνας που έχει βρεθεί στο Futbol24 παίρνει το σκορ του από εκεί."""
     F = load(OUT, {}) or {}
     M, FS = F.get('m') or {}, F.get('fs') or {}
-    if not M or not FS: return days
-    return {d: [merge(r, M.get(FS.get(r['id']))) if FS.get(r['id']) else r for r in rows] for d, rows in days.items()}
+    ok = fresh(F)
+    return {d: [merge(r, M.get(FS.get(r['id'])), ok) for r in rows] for d, rows in days.items()}
+
+# ---------- φύλακας αντιστοίχισης: αν οι δύο πηγές διαφωνούν επίμονα, το ζευγάρι είναι λάθος ----------
+DIS_SEC = 240   # 4 λεπτά συνεχούς διαφωνίας (ένα γκολ το Flashscore το δείχνει το πολύ σε λίγα δευτερόλεπτα)
+
+def guard(F, live, fs, bad, dis, now):
+    """Συγκρίνει κάθε ζευγάρι με το σκορ του Flashscore. Διαφωνία = άλλο σκορ (ή ανάποδο), ή ο ένας ξεκίνησε και ο άλλος όχι.
+    Αν κρατήσει 4 λεπτά, το ζευγάρι σβήνεται και μπαίνει στη μαύρη λίστα· ο αγώνας γυρίζει στο Flashscore."""
+    rows = {}
+    for L in (live.get('days') or {}).values():
+        for r in L: rows[r['id']] = base(r)
+    dropped = []
+    for fsid, fid in list(fs.items()):
+        r, f = rows.get(fsid), F.get(fid)
+        if not r or not f or f['st'] == 'post' or r.get('st') not in ('sched', 'live', 'ht', 'fin'):
+            dis.pop(fsid, None); continue
+        rs, fst = r['st'], f['st']
+        differ = (rs == 'sched') != (fst == 'sched') or (rs != 'sched' and (r.get('hg'), r.get('ag')) != (f.get('hg'), f.get('ag')))
+        if not differ: dis.pop(fsid, None); continue
+        if now - dis.setdefault(fsid, now) >= DIS_SEC:
+            bad[fsid] = fid; fs.pop(fsid, None); dis.pop(fsid, None)
+            dropped.append(f"{r.get('h')}–{r.get('a')} ≠ {f.get('h')}–{f.get('a')}")
+    for k in [k for k in bad if k not in rows]: bad.pop(k)   # η μαύρη λίστα κρατά μόνο αγώνες που υπάρχουν ακόμη
+    return dropped
 
 def loop():
     prev, last_full = None, 0
+    old0 = load(OUT, {}) or {}
+    bad, dis, drops = dict(old0.get('bad') or {}), {}, list(old0.get('drops') or [])
     while True:
         t0 = time.time()
         try:
             F = parse(fetch())
             live = load(f'{WWW}/live.json', {}) or {}
             old = load(OUT, {}) or {}
-            fs = map_fs(F, live, old.get('fs'))
+            fs = map_fs(F, live, old.get('fs'), bad)
+            for x in guard(F, live, fs, bad, dis, time.time()):
+                drops = (drops + [time.strftime('%H:%M') + ' ' + x])[-20:]
             CP = (load(f'{WWW}/data/cpl.json', {}) or {}).get('coupons') or {}
             cp = map_cp(F, CP, load(f'{WWW}/fsd/map.json', {}) or {}, old.get('cp'), fs)
-            sig = json.dumps([F, fs, cp], sort_keys=True)
+            sig = json.dumps([F, fs, cp, bad], sort_keys=True)
             if sig != prev or time.time() - last_full > 60:   # γράφει μόνο όταν αλλάξει κάτι (ή κάθε λεπτό), ώστε το notifier να τρέχει αμέσως στα γκολ
-                save(OUT, {'updated': ath(datetime.now(timezone.utc)).strftime('%Y-%m-%dT%H:%M:%S'), 'm': F, 'fs': fs, 'cp': cp, 'err': None})
+                save(OUT, {'updated': ath(datetime.now(timezone.utc)).strftime('%Y-%m-%dT%H:%M:%S'), 'm': F, 'fs': fs, 'cp': cp, 'bad': bad, 'drops': drops, 'err': None})
                 prev, last_full = sig, time.time()
         except Exception as e:
             print('f24', type(e).__name__, str(e)[:200], flush=True)
