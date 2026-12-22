@@ -774,7 +774,7 @@ function resList(v){   // Over 2.5 / Γκολ-Γκολ / Χ: η λίστα όπ�
   return (N ? `<div class="sec" style="margin:0 0 8px">${big(W, N)}${big(AW, AN, 'μόνο όσα ' + nm + ' συμφώνησε το 🤖 AI') || '<div class="why">Δεν έχει κριθεί ακόμη αγώνας που συμφώνησε το AI.</div>'}</div>` : '') + (H.join('') || `<div class="empty">Δεν υπάρχουν ακόμη αποτελέσματα για ${nm}. Το αρχείο γεμίζει μόνο του από εδώ και πέρα.</div>`)}
 function renderRes(){
   const V = S.resV || 'sb';
-  const tabs = `<div class="chips" style="margin-bottom:8px">${[['sb','SmartBet'],['o','Over 2.5'],['gg','Γκολ-Γκολ'],['x','Χ'],['ai','🤖 AI'],['aifav','⭐ AI ομάδες']].map(([k, l]) => `<button data-resv="${k}" aria-pressed="${V === k}">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="chips flt" style="margin-bottom:8px">${[['sb','SmartBet'],['o','Over 2.5'],['gg','Γκολ-Γκολ'],['x','Χ'],['ai','🤖 AI'],['aifav','⭐ AI ομάδες']].map(([k, l]) => `<button data-resv="${k}" aria-pressed="${V === k}">${l}</button>`).join('')}</div>`;
   const cpT = `<div class="tools"><label class="tog"><input type="checkbox" id="onlyCp" ${S.onlyCp?'checked':''}>Μόνο κουπόνι</label></div>`;
   if (V === 'ai') return $('main').innerHTML = tabs + aiLearnBox() + renderResAI();
   if (V === 'aifav') return $('main').innerHTML = tabs + `<div class="note">Οι «Παίξ' το» του AI από τις ομάδες σου.</div>` + aiLearnBox() + renderResAI(favAiMap());
