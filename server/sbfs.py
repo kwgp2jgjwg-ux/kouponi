@@ -458,10 +458,12 @@ def run(now=None):
         MK = (MKS.get(d) or {}).get('m') or (B.get(f'markets/{d}') or {}).get('m') or {}
         R = {}; CUR['d'] = d
         for m in c.get('matches') or []:
-            mid = MX.get(f"{d}|{m['c']}")
+            # σειρά πηγών: 1) ο ίδιος ο αγώνας στο Flashscore 2) η σελίδα του ίδιου αγώνα στο Agones
+            # 3) άλλος αγώνας των ίδιων ομάδων στο Flashscore (μόνο φόρμα/προϊστορία)
+            g = ((AGM.get('days') or {}).get(d) or {}).get(str(m['c']))
+            mid = M.get(f"{d}|{m['c']}") or (None if g else MX.get(f"{d}|{m['c']}"))
             fd = load(f'{WWW}/fsd/{mid}.json') if mid else None
             ko = datetime.fromisoformat(f"{d}T{m['t']}:00+02:00").timestamp()
-            g = ((AGM.get('days') or {}).get(d) or {}).get(str(m['c']))
             if fd:
                 R[str(m['c'])] = analyse(m, fd, ko, MK.get(str(m['c'])), g)
                 if fd.get('proxy'): R[str(m['c'])].pop('out', None); R[str(m['c'])].pop('doubt', None)   # απουσίες άλλου αγώνα: δεν ισχύουν

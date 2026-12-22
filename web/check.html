@@ -100,7 +100,8 @@ async function run(){
   const ae = [];
   for (const d of days){ const A = (D.ai || {})[d] || {};
     for (const [c, e] of Object.entries(A)){ if (!e || e.err) continue; const a = (D.sb[d] || {})[c]; const m = (D.cp[d].matches || []).find(x => String(x.c) === c);
-      if (!m || f('started')(d, m)) continue;
+      if (!m) { if ((e.v || 0) < 2 && e.t && f('started')(d, {t: e.t}) === false) ae.push(c + ' παλιά έκδοση γνώμης (εκτός κουπονιού)'); continue }
+      if (f('started')(d, m)) continue;
       if ((e.v || 0) < 2) ae.push(c + ' παλιά έκδοση γνώμης'); else if (a && a.cup && !('fmt' in e)) ae.push(c + ' κύπελλο χωρίς μορφή') }}
   chk(!ae.length, 'AI ανά αγώνα: όλες οι γνώμες με την τρέχουσα έκδοση', ae.join('\n'));
   const fe = [];

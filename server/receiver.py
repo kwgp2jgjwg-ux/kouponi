@@ -945,6 +945,14 @@ def ai_upgrade():
             AIUP[f'{d}|{c}'] = time.time()
             code, r = ai_pick({'d': d, 'c': c})
             print('ai-upgrade', d, c, code, (r or {}).get('err', 'ok'))
+            if code == 400 and 'στοιχεία' in str((r or {}).get('err', '')):
+                # δεν είναι (πια) αγώνας του κουπονιού: η παλιά γνώμη σβήνεται, ώστε να μη μείνει καμία παλιάς έκδοσης
+                with AI_LOCK:
+                    try: A2 = json.load(open(AI_OUT, encoding='utf-8')) or {}
+                    except Exception: A2 = {}
+                    if (A2.get(d) or {}).get(c, {}).get('v', 0) < AIV:
+                        A2[d].pop(c, None)
+                        json.dump(A2, open(AI_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(AI_OUT + '.tmp', AI_OUT)
 
 AIUP = {}
 
