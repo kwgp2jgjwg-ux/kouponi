@@ -102,16 +102,20 @@ async function run(){
   add(!cw.length ? 'ok' : 'warn', 'Κύπελλα: όλα έχουν διπλοελεγμένη φάση και μορφή' + (cw.length ? ` (εκκρεμούν ${cw.length})` : ''), cw.join('\n'));
 
   /* 7. AI */
-  const ae = [];
+  const ae = [], ag = [], ah = [], AINEED = k => ({'1': 60, 'Χ': 60, '2': 60, '1Χ': 80, 'Χ2': 80})[k] || 62;
   for (const d of days){ const A = (D.ai || {})[d] || {};
     for (const [c, e] of Object.entries(A)){ if (!e || e.err) continue; const a = (D.sb[d] || {})[c]; const m = (D.cp[d].matches || []).find(x => String(x.c) === c);
       if (!m) { if ((e.v || 0) < 2 && e.t && f('started')(d, {t: e.t}) === false) ae.push(c + ' παλιά έκδοση γνώμης (εκτός κουπονιού)'); continue }
       if (f('started')(d, m)) continue;
-      if ((e.v || 0) < 2) ae.push(c + ' παλιά έκδοση γνώμης'); else if (a && a.cup && !('fmt' in e)) ae.push(c + ' κύπελλο χωρίς μορφή') }}
+      if ((e.v || 0) < 3) ae.push(c + ' παλιά έκδοση γνώμης'); else if (a && a.cup && !('fmt' in e)) ae.push(c + ' κύπελλο χωρίς μορφή');
+      if (e.k && e.pc != null && e.pc < AINEED(e.k)) ag.push(c + ' ' + e.k + ' ' + e.pc + '% κάτω από το όριο ' + AINEED(e.k) + '%');
+      if ((e.v || 0) >= 3 && !/μεταξύ τους|προϊστορ|έχουν παίξει|αναμετρ|συναντ|στην έδρα/i.test(e.why || '')) ah.push(c + ' ' + m.h + '–' + m.a) }}
   chk(!ae.length, 'AI ανά αγώνα: όλες οι γνώμες με την τρέχουσα έκδοση', ae.join('\n'));
+  chk(!ag.length, 'AI ανά αγώνα: καμία πρόταση κάτω από το όριο (νίκη 60%, γκολ 62%, διπλή ευκαιρία 80%)', ag.join('\n'));
+  add(!ah.length ? 'ok' : 'warn', 'AI ανά αγώνα: κάθε ανάλυση γράφει την προϊστορία' + (ah.length ? ` (λείπει σε ${ah.length})` : ''), ah.join('\n'));
   const fe = [];
   for (const d of days){ const F = (D.aifav || {})[d]; if (!F) continue;
-    for (const e of F.play || []) if ((e.v || 0) < 2) fe.push(d + ' ' + e.c + ' παλιά γνώμη');
+    for (const e of F.play || []){ if ((e.v || 0) < 3 && !f('started')(d, {t: e.t})) fe.push(d + ' ' + e.c + ' παλιά γνώμη'); }
     const pc = (F.play || []).map(e => String(e.c));
     for (const c of (F.slip || {}).cs || []) if (!pc.includes(String(c))) fe.push(d + ' δελτίο: ' + c + ' δεν είναι στο Παίξ\' το');
     S.day = d; const all = f('favAiLegs')(d, true); if ((F.slip || {}).note && !f('noteOk')(F.slip.note, all)) fe.push(d + ' σχόλιο δελτίου αναφέρει άλλο σημείο (κρύβεται)') }
