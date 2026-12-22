@@ -184,6 +184,9 @@ def run_once(prev):
     keep = (now - timedelta(days=2)).date().isoformat()
     days = {k: v for k, v in days.items() if k >= keep}
     ag = {k: v for k, v in ag.items() if k >= keep}
+    try:   # Futbol24: όπου είναι πιο μπροστά, τα σκορ ενημερώνονται από εκεί
+        import f24; days = f24.overlay_days(days)
+    except Exception as e: ERRS['f24'] = f'{type(e).__name__}: {e}'[:200]
     doc = {'updated': now.strftime('%Y-%m-%dT%H:%M:%S'), 'tz': 'Europe/Athens', 'src': 'flashscore.mobi', 'err': err, 'jobs': [u for _, u in jobs], 'errs': ERRS, 'days': days, 'ag': ag, 'lst': lst}
     tmp = OUT + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f: json.dump(doc, f, ensure_ascii=False, separators=(',', ':'))

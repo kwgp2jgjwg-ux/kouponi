@@ -31,6 +31,16 @@ async function run(){
     const lm1 = await J('live_meta.json'); await new Promise(r => setTimeout(r, 32000)); const lm2 = await J('live_meta.json');
   const age = lm2 ? Math.round(mins(lm2.updated) * 60) : 1e9, moved = lm1 && lm2 && lm1.updated !== lm2.updated;
   chk(age <= 35 && moved, 'Ζωντανά σκορ: ενημέρωση κάθε 30 δευτερόλεπτα το πολύ (τελευταία πριν από ' + age + '΄΄)', 'Δεν ανανεώθηκαν μέσα σε 32 δευτερόλεπτα');
+  const F24 = await J('f24.json?' + Date.now()), map = await J('fsd/map.json?' + Date.now()) || {};
+  if (!F24) add('bad', 'Futbol24: δεν υπάρχουν δεδομένα', '');
+  else {
+    const age = Math.round(mins(F24.updated) * 60);
+    chk(age <= 75 && !F24.err, 'Futbol24 (γρήγορα γκολ): ενημέρωση πριν από ' + age + '΄΄', F24.err || 'παλιό');
+    const d0 = f('ymd(0)'), M = F24.m || {}, pairs = [], miss = [];
+    for (const m of (D.cp[d0] || {}).matches || []){ const fsid = map[d0 + '|' + m.c], fid = (fsid && (F24.fs || {})[fsid]) || (F24.cp || {})[d0 + '|' + m.c];
+      if (fid && M[fid]) pairs.push(`${m.c} ${m.h}–${m.a}  ↔  ${M[fid].h}–${M[fid].a} (${M[fid].t})`); else miss.push(`${m.c} ${m.h}–${m.a}`) }
+    add(pairs.length ? 'ok' : 'warn', `Futbol24: αντιστοιχίστηκαν ${pairs.length} από ${pairs.length + miss.length} αγώνες σήμερα (οι υπόλοιποι συνεχίζουν από την άλλη πηγή)`, pairs.join('\n') + (miss.length ? '\n— χωρίς Futbol24: ' + miss.join(' · ') : ''));
+  }
   const cpm = mins(D.upd);
   add(cpm < 180 ? 'ok' : 'warn', 'Κουπόνι ΟΠΑΠ από τον υπολογιστή: ' + (D.upd ? 'τελευταία ενημέρωση πριν από ' + Math.round(cpm/60) + ' ώρες' : 'άγνωστο'), cpm < 180 ? '' : 'Η επέκταση στον υπολογιστή δεν έστειλε πρόσφατα. Χρειάζεται ανοιχτός υπολογιστής με Chrome και ξαναφόρτωμα της v1.4.');
 

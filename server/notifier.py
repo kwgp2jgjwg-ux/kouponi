@@ -82,7 +82,19 @@ def loop():
     for d, G in (live.get('ag') or {}).items():
         for u, g in G.items():
             if 'ag:' + u in want: rows['ag:' + u] = (d, {'id': 'ag:' + u, 'h': '', 'a': '', **g})
-    rid = lambda d, c: MAP.get(f'{d}|{c}') or AGU.get(f'{d}|{c}')
+    # Futbol24 (η πιο γρήγορη πηγή): για κάθε αγώνα κρατάμε το σκορ της πηγής που είναι πιο μπροστά
+    F24 = load(f'{WWW}/f24.json', {}) or {}
+    FM, FFS, FCP = F24.get('m') or {}, F24.get('fs') or {}, F24.get('cp') or {}
+    try:
+        import f24 as F24M
+        for mid, (d, r) in list(rows.items()):
+            if FFS.get(mid) in FM: rows[mid] = (d, F24M.merge(r, FM[FFS[mid]]))
+        F24CP = {}
+        for key, fid in FCP.items():
+            if fid in FM and not MAP.get(key) and not AGU.get(key):
+                F24CP[key] = 'f24:' + fid; f = FM[fid]; rows['f24:' + fid] = (key.split('|')[0], {'id': 'f24:' + fid, **f})
+    except Exception as e: print('f24 overlay', e); F24CP = {}
+    rid = lambda d, c: MAP.get(f'{d}|{c}') or AGU.get(f'{d}|{c}') or F24CP.get(f'{d}|{c}')
     # αλλαγές από τον προηγούμενο γύρο
     ev = {}   # mid -> λίστα γεγονότων
     cur = {}
@@ -95,7 +107,7 @@ def loop():
         if s[0] is not None and o[0] is not None and (s[0] or 0) + (s[1] or 0) < (o[0] or 0) + (o[1] or 0): ev.setdefault(mid, []).append('void')   # ακυρωμένο γκολ (VAR)
         if r.get('st') == 'fin' and o[2] != 'fin': ev.setdefault(mid, []).append('fin')
     team = {}   # mid -> (Ελληνικά ονόματα από το κουπόνι)
-    for key, mid in list(MAP.items()) + list(AGU.items()):
+    for key, mid in list(MAP.items()) + list(AGU.items()) + list(F24CP.items()):
         d, c = key.split('|')
         m = next((x for x in (CP.get(d) or {}).get('matches') or [] if str(x['c']) == c), None)
         if m: team[mid] = (m['h'], m['a'], d, int(c))
@@ -188,7 +200,7 @@ if __name__ == '__main__':
     # τρέχει μόλις αλλάξει το live.json (ανανεώνεται κάθε ~15''), ώστε τα γκολ να φεύγουν αμέσως
     last = 0; tick = 0
     while True:
-        try: mt = os.path.getmtime(f'{WWW}/live.json')
+        try: mt = os.path.getmtime(f'{WWW}/live.json') + os.path.getmtime(f'{WWW}/f24.json') if os.path.exists(f'{WWW}/f24.json') else os.path.getmtime(f'{WWW}/live.json')
         except Exception: mt = 0
         if mt != last or time.time() - tick > 60:
             last = mt; tick = time.time()
@@ -201,4 +213,4 @@ if __name__ == '__main__':
                 sub = (load(SUBS, {}) or {}).get(rq.get('sid'))
                 if sub: send(sub, '✅ Δοκιμή SmartBet', 'Οι ειδοποιήσεις έρχονται και με κλειστή οθόνη.', 'test', set())
         except Exception as e: print('test', e)
-        time.sleep(2)
+        time.sleep(1)

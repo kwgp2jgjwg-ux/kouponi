@@ -69,6 +69,26 @@ systemctl enable smartbet-live
 systemctl restart smartbet-live
 echo "apply: φάση 1 (ζωντανά σκορ) OK"
 
+# Ζωντανά σκορ από το Futbol24 (η πιο γρήγορη πηγή), κάθε 5''
+cat > /etc/systemd/system/smartbet-f24.service <<'UNIT'
+[Unit]
+Description=SmartBet – ζωντανά σκορ Futbol24
+After=network-online.target
+Wants=network-online.target
+[Service]
+User=sbapp
+ExecStart=/usr/bin/python3 /opt/smartbet/server/f24.py
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable smartbet-f24
+systemctl restart smartbet-f24
+echo "apply: Futbol24 $(timeout 30 /usr/bin/python3 $DIR/server/f24.py once 2>&1 | tail -1 | cut -c1-200)"
+
 # Βήμα 1 (δοκιμή): Chrome χωρίς οθόνη για το flashscore.com
 if [ ! -x /opt/sbvenv/bin/python ]; then
   apt-get -o DPkg::Lock::Timeout=900 install -y python3-venv libatomic1
@@ -104,10 +124,6 @@ UNIT
 systemctl daemon-reload; systemctl enable smartbet-fs; systemctl restart smartbet-fs
 free -m | head -2
 echo "apply: δοκιμή flashscore.com OK"
-sudo -u sbapp env PLAYWRIGHT_BROWSERS_PATH=/opt/pw HOME=/tmp timeout 120 /opt/sbvenv/bin/python "$DIR/tools/f24probe.py" /var/www/smartbet/fsd/f24probe.json 2>&1 | tail -2 | cut -c1-300 || echo "f24probe απέτυχε"
-# δοκιμή πρόσβασης του server στο futbol24 (εναλλακτική πηγή ζωντανών σκορ)
-B=$(curl -s -m 20 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" -w "\n%{http_code}" "https://www.futbol24.com/" 2>/dev/null)
-echo "apply: πρόσβαση futbol24 -> $(echo "$B" | tail -1) μέγεθος $(echo "$B" | wc -c) μπλοκ $(echo "$B" | grep -c -i -E 'challenge-platform|cf-chl|access denied') api: $(echo "$B" | grep -o -E 'https?://[a-z0-9.-]*(api|ws|live|feed|data)[a-z0-9.-]*\.[a-z]+[^\"'"'"' ]{0,40}' | sort -u | head -8 | tr '\n' ' ')"
 
 # Δέκτης κουπονιού Agones (στέλνει ο Chrome του χρήστη)
 cat > /etc/systemd/system/smartbet-recv.service <<'UNIT'
