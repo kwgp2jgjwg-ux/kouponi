@@ -40,6 +40,9 @@ async function run(){
     for (const m of (D.cp[d0] || {}).matches || []){ const fsid = map[d0 + '|' + m.c], fid = (fsid && (F24.fs || {})[fsid]) || (F24.cp || {})[d0 + '|' + m.c];
       if (fid && M[fid]) pairs.push(`${m.c} ${m.h}–${m.a}  ↔  ${M[fid].h}–${M[fid].a} (${M[fid].t})`); else miss.push(`${m.c} ${m.h}–${m.a}`) }
     add(pairs.length ? 'ok' : 'warn', `Futbol24: αντιστοιχίστηκαν ${pairs.length} από ${pairs.length + miss.length} αγώνες σήμερα (οι υπόλοιποι από το Flashscore)`, pairs.join('\n') + (miss.length ? '\n— χωρίς Futbol24: ' + miss.join(' · ') : ''));
+    { const L = await J('live.json?' + Date.now()) || {}, agc = {}; for (const [u, g] of Object.entries((L.ag || {})[d0] || {})) if (g.c) agc[g.c] = 1;
+      const nofs = ((D.cp[d0] || {}).matches || []).filter(m => !map[d0 + '|' + m.c]), wit = nofs.filter(m => agc[m.c]);
+      add(nofs.length && wit.length < nofs.length ? 'warn' : 'ok', `Αγώνες κουπονιού χωρίς Flashscore σήμερα: ${nofs.length} · με έλεγχο από Agones: ${wit.length}`, nofs.filter(m => !agc[m.c]).map(m => m.c + ' ' + m.h + '–' + m.a + ' (δεν υπάρχει στο Agones)').join('\n')) }
     const drops = F24.drops || [];
     add(drops.length ? 'warn' : 'ok', drops.length ? `Futbol24: ${drops.length} λάθος αντιστοιχίσεις εντοπίστηκαν και αφαιρέθηκαν (γύρισαν στο Flashscore)` : 'Futbol24: καμία λάθος αντιστοίχιση (σκορ ίδιο με το Flashscore)', drops.join('\n'));
   }

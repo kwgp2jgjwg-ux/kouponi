@@ -73,29 +73,23 @@ def loop():
     rows = {}
     for d, L in (live.get('days') or {}).items():
         for r in L: rows[r['id']] = (d, r)
-    # αγώνες χωρίς Flashscore: σκορ από το Agones, με κλειδί 'ag:<διαδρομή>' (η διαδρομή είναι το agu των αναλύσεων)
-    AGU = {}   # 'ημερομηνία|κωδικός' -> 'ag:<διαδρομή>'
+    # Futbol24: κύρια πηγή σκορ· το Flashscore μόνο όταν το Futbol24 δεν δουλεύει ή δεν έχει τον αγώνα
+    # αγώνες κουπονιού χωρίς Flashscore: κλειδί 'cp:ημέρα|κωδικός', Futbol24 πρώτα και Agones εφεδρεία
+    AGU = {}
     for d in CP:
         for c, a in ((load(f'{WWW}/data/sb_{d}.json', {}) or {}).get('m') or {}).items():
-            if a.get('agu') and not MAP.get(f'{d}|{c}'): AGU[f'{d}|{c}'] = 'ag:' + a['agu']
-    want = set(AGU.values())
-    for d, G in (live.get('ag') or {}).items():
-        for u, g in G.items():
-            if 'ag:' + u in want: rows['ag:' + u] = (d, {'id': 'ag:' + u, 'h': '', 'a': '', **g})
-    # Futbol24: κύρια πηγή σκορ· το Flashscore μόνο όταν το Futbol24 δεν δουλεύει ή δεν έχει τον αγώνα
+            if a.get('agu'): AGU[f'{d}|{c}'] = a['agu']
     F24 = load(f'{WWW}/f24.json', {}) or {}
-    FM, FFS, FCP = F24.get('m') or {}, F24.get('fs') or {}, F24.get('cp') or {}
+    FM, FFS = F24.get('m') or {}, F24.get('fs') or {}
+    CPK = {}
     try:
         import f24 as F24M
         ok = F24M.fresh(F24)
-        for mid, (d, r) in list(rows.items()):
-            if not mid.startswith('ag:'): rows[mid] = (d, F24M.merge(r, FM.get(FFS.get(mid)), ok))
-        F24CP = {}
-        for key, fid in FCP.items():
-            if fid in FM and not MAP.get(key) and not AGU.get(key):
-                F24CP[key] = 'f24:' + fid; f = FM[fid]; rows['f24:' + fid] = (key.split('|')[0], {'id': 'f24:' + fid, **f})
-    except Exception as e: print('f24 overlay', e); F24CP = {}
-    rid = lambda d, c: MAP.get(f'{d}|{c}') or AGU.get(f'{d}|{c}') or F24CP.get(f'{d}|{c}')
+        for mid, (d, r) in list(rows.items()): rows[mid] = (d, F24M.merge(r, FM.get(FFS.get(mid)), ok))
+        for key, r in F24M.cp_rows(live, F24, CP, MAP, AGU).items():
+            CPK[key] = r['id']; rows[r['id']] = (key.split('|')[0], {'h': '', 'a': '', **r})
+    except Exception as e: print('f24 overlay', e)
+    rid = lambda d, c: MAP.get(f'{d}|{c}') or CPK.get(f'{d}|{c}')
     # αλλαγές από τον προηγούμενο γύρο
     ev = {}   # mid -> λίστα γεγονότων
     cur = {}
@@ -114,7 +108,7 @@ def loop():
         if s[0] is not None and o[0] is not None and (s[0] or 0) + (s[1] or 0) < (o[0] or 0) + (o[1] or 0): ev.setdefault(mid, []).append('void')   # ακυρωμένο γκολ (VAR)
         if r.get('st') == 'fin' and o[2] != 'fin': ev.setdefault(mid, []).append('fin')
     team = {}   # mid -> (Ελληνικά ονόματα από το κουπόνι)
-    for key, mid in list(MAP.items()) + list(AGU.items()) + list(F24CP.items()):
+    for key, mid in list(MAP.items()) + list(CPK.items()):
         d, c = key.split('|')
         m = next((x for x in (CP.get(d) or {}).get('matches') or [] if str(x['c']) == c), None)
         if m: team[mid] = (m['h'], m['a'], d, int(c))

@@ -140,9 +140,10 @@ def map_fs(F, live, old, bad=None):
             if k: out[r['id']] = k; used.add(k)
     return out
 
-def map_cp(F, CP, MAP, old, fsmap):
+def map_cp(F, CP, MAP, old, fsmap, bad=None):
     """Αγώνες κουπονιού χωρίς Flashscore: αγγλικά ονόματα ΟΠΑΠ + ώρα κουπονιού (±20')."""
-    out = {k: v for k, v in (old or {}).items() if v in F}
+    bad = bad or {}
+    out = {k: v for k, v in (old or {}).items() if v in F and bad.get(k) != v}
     used = set(out.values()) | set(fsmap.values())
     for d, c in (CP or {}).items():
         fd = [(k, f) for k, f in F.items() if f['d'] == d]
@@ -152,7 +153,7 @@ def map_cp(F, CP, MAP, old, fsmap):
             if key in out or MAP.get(key) or not m.get('he'): continue
             cands = []
             for k, f in fd:
-                if k in used: continue
+                if k in used or bad.get(key) == k: continue
                 td = tdiff(m.get('t') or '', f['t'])
                 if td is None or td > 20: continue
                 sc = same_cc(f['cc'], m.get('l'))
@@ -210,34 +211,60 @@ DIS_SEC = 600
 def _min(v):
     m = re.match(r'(\d+)', str(v or '')); return int(m.group(1)) if m else None
 
-def guard(F, live, fs, bad, dis, now, sure):
-    rows = {}
-    for L in (live.get('days') or {}).values():
-        for r in L: rows[r['id']] = base(r)
+def guard(F, pairs, W, bad, dis, now, sure):
+    """pairs: κλειδί → αγώνας Futbol24. W: κλειδί → ίδιος αγώνας στη μάρτυρα-πηγή (Flashscore, ή Agones για αγώνες χωρίς Flashscore)."""
     dropped = []
-    for fsid, fid in list(fs.items()):
-        r, f = rows.get(fsid), F.get(fid)
+    for key, fid in list(pairs.items()):
+        r, f = W.get(key), F.get(fid)
         if not r or not f or f['st'] in ('post', 'sched') or r.get('st') not in ('live', 'ht', 'fin'):
-            dis.pop(fsid, None); continue          # αν το Flashscore δεν έχει ξεκινήσει ακόμη: μπορεί να είναι απλή καθυστέρηση
+            dis.pop(key, None); continue          # αν ο μάρτυρας δεν έχει ξεκινήσει ακόμη: μπορεί να είναι απλή καθυστέρηση
         rh, ra, fh, fa = r.get('hg'), r.get('ag'), f.get('hg'), f.get('ag')
-        if None in (rh, ra, fh, fa): dis.pop(fsid, None); continue
-        if (rh, ra) == (fh, fa) and rh + ra > 0: sure[fsid] = fid
-        if sure.get(fsid) == fid: dis.pop(fsid, None); continue
+        if None in (rh, ra, fh, fa): dis.pop(key, None); continue
+        if (rh, ra) == (fh, fa) and rh + ra > 0: sure[key] = fid
+        if sure.get(key) == fid: dis.pop(key, None); continue
         impossible = rh > fh or ra > fa
         a, b = _min(r.get('min')), _min(f.get('min'))
         if r['st'] == f['st'] == 'live' and a is not None and b is not None and abs(a - b) > 10: impossible = True
-        if not impossible: dis.pop(fsid, None); continue
-        if now - dis.setdefault(fsid, now) >= DIS_SEC:
-            bad[fsid] = fid; fs.pop(fsid, None); dis.pop(fsid, None)
-            dropped.append(f"{r.get('h')}–{r.get('a')} {rh}-{ra} ≠ {f.get('h')}–{f.get('a')} {fh}-{fa}")
+        if not impossible: dis.pop(key, None); continue
+        if now - dis.setdefault(key, now) >= DIS_SEC:
+            bad[key] = fid; pairs.pop(key, None); dis.pop(key, None)
+            dropped.append(f"{r.get('h') or key}{('–' + r['a']) if r.get('a') else ''} {rh}-{ra} ≠ {f.get('h')}–{f.get('a')} {fh}-{fa}")
     for D in (bad, sure):
-        for k in [k for k in D if k not in rows]: D.pop(k)
+        for k in [k for k in D if k not in W]: D.pop(k)
     return dropped
+
+def ag_index(live):
+    """Ζωντανά σκορ Agones ανά 'ημέρα|κωδικός ΟΠΑΠ' (ο κωδικός διαβάζεται από τη γραμμή του Agones)."""
+    out = {}
+    for d, G in (live.get('ag') or {}).items():
+        for u, g in G.items():
+            if g.get('c'): out[f"{d}|{g['c']}"] = {'id': 'ag:' + u, **g}
+    return out
+
+def cp_rows(live, F, CP, MAP, AGU=None):
+    """Αγώνες κουπονιού χωρίς Flashscore: κύρια πηγή Futbol24, εφεδρεία το Agones.
+    AGU: 'ημέρα|κωδικός' → διαδρομή Agones από τις αναλύσεις (όταν η γραμμή δεν έδωσε κωδικό)."""
+    ok = fresh(F); M, FC = F.get('m') or {}, F.get('cp') or {}
+    AGI = ag_index(live); AG = live.get('ag') or {}; out = {}
+    for d, c in (CP or {}).items():
+        for m in c.get('matches') or []:
+            key = f"{d}|{m['c']}"
+            if MAP.get(key): continue
+            b = AGI.get(key)
+            if not b and AGU and AGU.get(key):
+                g = (AG.get(d) or {}).get(AGU[key]); b = g and {'id': 'ag:' + AGU[key], **g}
+            f = M.get(FC.get(key))
+            if not b and not f: continue
+            r = dict(b) if b else {'st': 'sched', 'min': None, 'hg': None, 'ag': None}
+            r['id'] = 'cp:' + key
+            out[key] = merge(r, f, ok)
+    return out
 
 def loop():
     prev, last_full = None, 0
     old0 = load(OUT, {}) or {}
     bad, dis, drops, sure = dict(old0.get('bad') or {}), {}, list(old0.get('drops') or []), dict(old0.get('sure') or {})
+    badcp, discp, surecp = dict(old0.get('badcp') or {}), {}, dict(old0.get('surecp') or {})
     while True:
         t0 = time.time()
         try:
@@ -245,13 +272,15 @@ def loop():
             live = load(f'{WWW}/live.json', {}) or {}
             old = load(OUT, {}) or {}
             fs = map_fs(F, live, old.get('fs'), bad)
-            for x in guard(F, live, fs, bad, dis, time.time(), sure):
-                drops = (drops + [time.strftime('%H:%M') + ' ' + x])[-20:]
+            W = {r['id']: base(r) for L in (live.get('days') or {}).values() for r in L}
             CP = (load(f'{WWW}/data/cpl.json', {}) or {}).get('coupons') or {}
-            cp = map_cp(F, CP, load(f'{WWW}/fsd/map.json', {}) or {}, old.get('cp'), fs)
-            sig = json.dumps([F, fs, cp, bad, sure], sort_keys=True)
+            cp = map_cp(F, CP, load(f'{WWW}/fsd/map.json', {}) or {}, old.get('cp'), fs, badcp)
+            now = time.time()
+            for x in guard(F, fs, W, bad, dis, now, sure) + guard(F, cp, ag_index(live), badcp, discp, now, surecp):
+                drops = (drops + [time.strftime('%H:%M') + ' ' + x])[-20:]
+            sig = json.dumps([F, fs, cp, bad, sure, badcp, surecp], sort_keys=True)
             if sig != prev or time.time() - last_full > 60:   # γράφει μόνο όταν αλλάξει κάτι (ή κάθε λεπτό), ώστε το notifier να τρέχει αμέσως στα γκολ
-                save(OUT, {'updated': ath(datetime.now(timezone.utc)).strftime('%Y-%m-%dT%H:%M:%S'), 'm': F, 'fs': fs, 'cp': cp, 'bad': bad, 'sure': sure, 'drops': drops, 'err': None})
+                save(OUT, {'updated': ath(datetime.now(timezone.utc)).strftime('%Y-%m-%dT%H:%M:%S'), 'm': F, 'fs': fs, 'cp': cp, 'bad': bad, 'sure': sure, 'badcp': badcp, 'surecp': surecp, 'drops': drops, 'err': None})
                 prev, last_full = sig, time.time()
         except Exception as e:
             print('f24', type(e).__name__, str(e)[:200], flush=True)

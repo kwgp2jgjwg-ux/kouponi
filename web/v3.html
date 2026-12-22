@@ -161,6 +161,7 @@ const days = () => Object.keys(D.cp).filter(d => d >= ymd(-1)).sort();
 // ζωντανό σκορ: Flashscore (live.json) μέσω της αντιστοίχισης κωδικού → αγώνα Flashscore
 function live(d, m){const mid = D.map[d+'|'+m.c];
   if (mid) for (const r of (D.live.days||{})[d] || []) if (r.id === mid) return r;
+  const q = ((D.live.cp||{})[d]||{})[m.c]; if (q) return q;   // χωρίς Flashscore: Futbol24, εφεδρεία Agones
   const u = ((D.sb[d]||{})[m.c]||{}).agu, g = u && ((D.live.ag||{})[d]||{})[u];  // αγώνες χωρίς Flashscore: σκορ από το Agones
   return g ? {id:'ag:'+u, ...g} : null}
 const started = (d, m) => { const l = live(d, m); if (l && l.st !== 'sched') return true; return Date.now() >= new Date(d+'T'+m.t+':00+02:00').getTime() };

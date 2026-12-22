@@ -74,7 +74,8 @@ def parse_ag(page):
         elif re.search(r'\d', txt) or n in (2, 3): st = 'live'
         else: st = 'sched'
         mn = re.sub(r"[^0-9+]", '', txt) if st == 'live' else None
-        out[hr.group(1)] = {'st': st, 'min': mn or None, 'hg': g[0] if g else None, 'ag': g[1] if g else None}
+        cd = re.search(r'href="[^"]*/livescore/[^"]*"[^>]*>\s*(\d{1,6})\s*</a>', r)   # κωδικός ΟΠΑΠ της γραμμής (ή «-»)
+        out[hr.group(1)] = {'st': st, 'min': mn or None, 'hg': g[0] if g else None, 'ag': g[1] if g else None, 'c': cd.group(1) if cd else None}
     return out
 
 # ---- live στατιστικά (flashscore.mobi/match/<id>/?t=stats) για τα «ανατροπή;» ----
@@ -187,7 +188,18 @@ def run_once(prev):
     try:   # Futbol24: κύρια πηγή σκορ για κάθε αγώνα που έχει βρεθεί εκεί· αλλιώς μένει το Flashscore
         import f24; days = f24.overlay_days(days)
     except Exception as e: ERRS['f24'] = f'{type(e).__name__}: {e}'[:200]
-    doc = {'updated': now.strftime('%Y-%m-%dT%H:%M:%S'), 'tz': 'Europe/Athens', 'src': 'flashscore.mobi', 'err': err, 'jobs': [u for _, u in jobs], 'errs': ERRS, 'days': days, 'ag': ag, 'lst': lst}
+    cpl = {}
+    try:   # αγώνες κουπονιού χωρίς Flashscore: σκορ από Futbol24, εφεδρεία Agones
+        import f24
+        CP = {d: v for d, v in ((load_json(f'{WWW}/data/cpl.json', {}) or {}).get('coupons') or {}).items() if d >= keep}
+        AGU = {}
+        for d in CP:
+            for c, a in ((load_json(f'{WWW}/data/sb_{d}.json', {}) or {}).get('m') or {}).items():
+                if a.get('agu'): AGU[f'{d}|{c}'] = a['agu']
+        for key, r in f24.cp_rows({'ag': ag}, load_json(f24.OUT, {}) or {}, CP, load_json(f'{WWW}/fsd/map.json', {}) or {}, AGU).items():
+            d, c = key.split('|'); cpl.setdefault(d, {})[c] = r
+    except Exception as e: ERRS['cp'] = f'{type(e).__name__}: {e}'[:200]
+    doc = {'updated': now.strftime('%Y-%m-%dT%H:%M:%S'), 'tz': 'Europe/Athens', 'src': 'flashscore.mobi', 'err': err, 'jobs': [u for _, u in jobs], 'errs': ERRS, 'days': days, 'ag': ag, 'cp': cpl, 'lst': lst}
     tmp = OUT + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f: json.dump(doc, f, ensure_ascii=False, separators=(',', ':'))
     os.replace(tmp, OUT)
