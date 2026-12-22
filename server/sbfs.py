@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """SmartBet – η μία ανάλυση, με τα στοιχεία του flashscore.com (fsd/<id>.json) και το κουπόνι του Agones.
 Χωρίς αποδόσεις στην πρόβλεψη: οι αποδόσεις μπαίνουν ΜΟΝΟ για να κρυφτούν όσα είναι κάτω από 1.30.
-Πηγές (ίδια βάρη με το SmartBet v2): σεζόν συνολικά 35%, σεζόν έδρα/εκτός 20%, φόρμα 8 τελευταίων πρωταθλήματος 30%,
-8 τελευταίοι εντός (γηπεδούχος) / εκτός (φιλοξενούμενος) πρωταθλήματος 15%, και προϊστορία έως 20% (με 4+ αναμετρήσεις).
+Πηγές: σεζόν συνολικά 35%, σεζόν έδρα/εκτός 20%, φόρμα 8 τελευταίων πρωταθλήματος 30%, 8 τελευταίοι εντός/εκτός 15%,
+και προϊστορία έως 20% (4+ αναμετρήσεις) ή έως 28% (5+ τα τελευταία 3 χρόνια). Όλα με το σκορ της κανονικής διάρκειας.
+Κανόνες ανά τύπο αγώνα (match_type): πρωτάθλημα · κύπελλο (διόρθωση κατηγορίας) · 1ος/ρεβάνς διπλών αγώνων ·
+τελικός/Σούπερ Καπ (ουδέτερο γήπεδο χωρίς έδρα, γκολ ×0.90).
 Γράφει /var/www/smartbet/data/sb_<D>.json = {"date","updated","m": {κωδικός: ανάλυση}}."""
 import json, os, re, sys, time
 from datetime import datetime, timedelta, timezone
@@ -12,12 +14,13 @@ import sbcore as C
 WWW = '/var/www/smartbet'
 DAY = 86400
 
-TIER_UP, TIER_DOWN = 1.25, 0.70  # μεγάλη / μικρή κατηγορία σε μπαράζ
+TIER_UP, TIER_DOWN = 1.30, 0.66  # μεγάλη / μικρή κατηγορία σε κύπελλο/μπαράζ (ανά επίπεδο διαφοράς, έως 2)
 # επίπεδο κατηγορίας (1 = πρώτη) για αγώνες κυπέλλου ανάμεσα σε ομάδες διαφορετικών πρωταθλημάτων
 TIERS = {
  'ENGLAND': {'premier league': 1, 'championship': 2, 'league one': 3, 'league two': 4, 'national league': 5,
              'national league north': 6, 'national league south': 6, 'premier league 2': 4, 'u21 premier league': 4,
-             'professional development league': 5, 'premier league cup': 4},
+             'professional development league': 5, 'premier league cup': 4, 'premier league international cup': 4,
+             'southern league': 7, 'isthmian league': 7, 'northern premier league': 7},
  'SCOTLAND': {'premiership': 1, 'championship': 2, 'league one': 3, 'league two': 4},
  'SPAIN': {'laliga': 1, 'laliga2': 2, 'laliga hypermotion': 2, 'primera rfef': 3, 'segunda rfef': 4, 'tercera rfef': 5},
  'ITALY': {'serie a': 1, 'serie b': 2, 'serie c': 3, 'serie d': 4, 'primavera 1': 4},
@@ -31,11 +34,54 @@ TIERS = {
  'CYPRUS': {'first division': 1, 'second division': 2},
  'AUSTRIA': {'bundesliga': 1, '2. liga': 2},
  'SWITZERLAND': {'super league': 1, 'challenge league': 2},
- 'EGYPT': {'premier league': 1, 'division 2 a': 2},
+ 'EGYPT': {'premier league': 1, 'division 2 a': 2, 'division 2': 2},
+ 'JAPAN': {'j1 league': 1, 'j2 league': 2, 'j3 league': 3, 'jfl': 4},
+ 'SAUDI ARABIA': {'saudi professional league': 1, 'division 1': 2, 'division 2': 3},
+ 'INDIA': {'isl': 1, 'i-league': 2, 'i-league 2': 3},
+ 'IRAN': {'persian gulf pro league': 1, 'azadegan league': 2},
+ 'WALES': {'cymru premier': 1, 'cymru north': 2, 'cymru south': 2},
+ 'ALGERIA': {'ligue 1': 1, 'ligue 2': 2},
+ 'MOROCCO': {'botola pro': 1, 'botola 2': 2},
+ 'TUNISIA': {'ligue professionnelle 1': 1, 'ligue 2': 2},
+ 'NORWAY': {'eliteserien': 1, 'obos-ligaen': 2, '1. division': 2},
+ 'SWEDEN': {'allsvenskan': 1, 'superettan': 2},
+ 'DENMARK': {'superliga': 1, '1st division': 2},
+ 'POLAND': {'ekstraklasa': 1, '1. liga': 2, '2. liga': 3},
+ 'CZECH REPUBLIC': {'chance liga': 1, 'fnl': 2},
+ 'ROMANIA': {'superliga': 1, 'liga 2': 2},
+ 'CROATIA': {'hnl': 1, 'prva nl': 2},
+ 'SERBIA': {'super liga': 1, 'prva liga': 2},
+ 'ISRAEL': {"ligat ha'al": 1, 'leumit league': 2},
+ 'QATAR': {'qsl': 1, 'qatar stars league': 1, 'second division': 2},
+ 'UNITED ARAB EMIRATES': {'uae league': 1, 'division 1': 2},
 }
+# νέοι/U21/U23 σε διοργανώσεις με πρώτες ομάδες: πάντα χαμηλότερα από κάθε επαγγελματική κατηγορία της χώρας
+YOUTH_RE = re.compile(r'\b(u-?1[7-9]|u-?2[0-3]|primavera|youth|reserves?|next gen|development|premier league 2|premier league cup|ii)\b', re.I)
 # αγώνες κυπέλλου / ευρωπαϊκών διοργανώσεων: η φάση και η μορφή βρίσκονται με αναζήτηση (cupinfo στον receiver), όχι από μνήμη
 CUP_RE = re.compile(r'cup|trophy|pokal|coupe|copa|coppa|ta[çc]a|kupa|beker|pucar|cupa|super ?cup|supercopa|shield|play.?off|κύπελλο|'
-                    r'champions|europa|conference|libertadores|sudamericana|nations league|qualif|world cup|euro|afc|caf|concacaf|club world', re.I)
+                    r'champions\b|europa|conference|libertadores|sudamericana|nations league|qualif|world cup|euro|afc|caf|concacaf|club world', re.I)
+SUPER_RE = re.compile(r'super ?cup|supercopa|supercoppa|super coupe|troph[ée]e des champions|community shield|supertaça|supertaca|s[üu]per kupa|супер', re.I)
+FINAL_G = 0.90      # τελικός / Σούπερ Καπ: λιγότερα γκολ (ένας αγώνας για τρόπαιο, πιο κλειστός)
+LEAD2_G = 0.85      # ρεβάνς με προβάδισμα 2+ γκολ από τον 1ο αγώνα: η ομάδα που προηγείται κλείνεται
+LIST_MIN = 6        # λίστες Over/Γκολ-Γκολ: κάθε ομάδα με 6+ αγώνες σεζόν στο πρωτάθλημα που κρίνεται
+CUPI = {}           # φάση/μορφή κυπέλλων (data/cupinfo.json, από την αναζήτηση του server)
+def match_type(d, m, cc, comp, leg1):
+    """Τι αγώνας είναι: 'league' πρωτάθλημα, 'cup' κύπελλο (ένας αγώνας / όμιλος), 'leg1'/'leg2' διπλοί αγώνες,
+    'final' τελικός ή Σούπερ Καπ. Επιστρέφει (τύπος, ουδέτερο γήπεδο, σκορ 1ου αγώνα από τη σκοπιά του γηπεδούχου ή None)."""
+    ci = (CUPI.get(d) or {}).get(str(m.get('c'))) or {}
+    fmt = ci.get('fmt'); neutral = ci.get('neutral')
+    if fmt == 'final' or SUPER_RE.search(comp or '') or SUPER_RE.search(m.get('l') or '') or re.search(r'σούπερ καπ', m.get('l') or '', re.I):
+        return 'final', (neutral is not False), None
+    if (leg1 and CUP_RE.search(comp or '')) or (fmt == 'two_legs' and ci.get('leg') == 2):
+        sc = None
+        if leg1:
+            a, b = [int(x) for x in leg1['s'].split('-')]
+            sc = (a, b) if leg1['h'] == m['h'] else (b, a)
+        return 'leg2', False, sc
+    if fmt == 'two_legs': return 'leg1', False, None
+    if CUP_RE.search(comp or '') or fmt == 'single': return 'cup', bool(neutral), None
+    return 'league', False, None
+
 def cup_format(cc, comp, leg1):
     """Μόνο ό,τι ξέρουμε σίγουρα από τα δεδομένα: αν είναι επαναληπτικός (υπάρχει 1ος αγώνας τις τελευταίες 21 μέρες)."""
     if not CUP_RE.search(comp or ''): return None
@@ -43,12 +89,16 @@ def cup_format(cc, comp, leg1):
     return ''
 
 def tier_of(cc, comp):
-    """Επίπεδο κατηγορίας από τη χώρα και το όνομα του πρωταθλήματος· None αν είναι άγνωστο."""
-    c = (comp or '').strip().lower()
-    t = (TIERS.get((cc or '').upper()) or {}).get(c)
-    if t: return t
-    if re.search(r'\b(u1[89]|u2[0-3]|youth|primavera|reserve|ii)\b', c): return 9  # ομάδες νέων/Β': πάντα κάτω από επαγγελματική
-    return None
+    """Επίπεδο κατηγορίας από τη χώρα και το όνομα του πρωταθλήματος· None αν είναι άγνωστο.
+    Ονόματα με όμιλο ή περιοχή («2. Lig White Group», «Regionalliga West») βρίσκονται από την αρχή του ονόματος."""
+    c = re.sub(r'\s+', ' ', (comp or '').strip().lower().replace('ü', 'u').replace('ş', 's').replace('ı', 'i'))
+    T = TIERS.get((cc or '').upper()) or {}
+    t = T.get(c)
+    if t is None and YOUTH_RE.search(c): t = max(T.values()) + 1 if T else 9   # νέοι/Β' ομάδες: κάτω από κάθε επαγγελματική
+    w = c.split(' ')
+    while t is None and len(w) > 1:
+        w = w[:-1]; t = T.get(' '.join(w))
+    return t
 
 # ---------- δεύτερη πηγή: βαθμολογίες και στατιστικά Agones ----------
 AG = {'st': {}, 'facts': {}, 'tx': {}, 'lx': {}}
@@ -105,11 +155,13 @@ def xrule(x):
     def ok(k, need, n):
         r = x.get(k); return bool(r) and r[1] >= n and r[0] / r[1] >= need
     S, V, H = XRULE['season'], XRULE['venue'], XRULE['h2']
-    if not (ok('htr', *S) and ok('atr', *S) and ok('hdr', *V) and ok('adr', *V) and ok('h2r', *H)): return None
+    nv = bool(x.get('nv'))
+    if not (ok('htr', *S) and ok('atr', *S) and (nv or (ok('hdr', *V) and ok('adr', *V))) and ok('h2r', *H)): return None
     f = lambda k: x[k][0] / x[k][1]
-    return round((f('htr') + f('atr')) * .15 + (f('hdr') + f('adr')) * .15 + f('h2r') * .2 + x['px'] * .2, 4)
+    ven = (f('htr') + f('atr')) if nv else (f('hdr') + f('adr'))
+    return round((f('htr') + f('atr')) * .15 + ven * .15 + f('h2r') * .2 + x['px'] * .2, 4)
 
-def xprofile(m, g, res, shH, saA, h2hs):
+def xprofile(m, g, res, shH, saA, h2hs, neutral=False):
     """Στοιχεία Χ του αγώνα με πραγματικούς αριθμούς και αν περνάει τον κανόνα Χ (xrule)."""
     px = (res.get('p') or {}).get('Χ')
     if px is None: return None
@@ -141,6 +193,7 @@ def xprofile(m, g, res, shH, saA, h2hs):
             if mm: h2.append((int(mm.group(1)), int(mm.group(2))))
         h2 = h2[:10]  # η γραμμή του τωρινού αγώνα δεν έχει σκορ, οπότε δεν μετράει
     if h2: out['h2r'] = [sum(a == b for a, b in h2), len(h2)]
+    if neutral: out['nv'] = 1   # ουδέτερο γήπεδο: ο κανόνας Χ δεν κοιτάει εντός/εκτός
     r = xrule(out)
     if r: out['ok'] = 1; out['s'] = r
     return out
@@ -222,8 +275,23 @@ def season(rows):
 
 def form_str(rows): return ''.join('Ν' if r['gf'] > r['ga'] else 'Ι' if r['gf'] == r['ga'] else 'Η' for r in rows)
 
+def reg_time(hh):
+    """Στους αγώνες που κρίθηκαν στην παράταση ή στα πέναλτι το Flashscore γράφει το τελικό (π.χ. 1-0 για νίκη στα πέναλτι)
+    και στο «et» το σκορ πριν από αυτά, π.χ. «(0:0)». Η ανάλυση μετράει το σκορ της κανονικής διάρκειας."""
+    out = {}
+    for bk, blk in (hh or {}).items():
+        nb = {}
+        for k, L in (blk or {}).items():
+            nl = []
+            for x in L or []:
+                mm = re.match(r'\((\d+):(\d+)\)', str(x.get('et') or ''))
+                nl.append(dict(x, hg=int(mm[1]), ag=int(mm[2])) if mm else x)
+            nb[k] = nl
+        out[bk] = nb
+    return out
+
 def analyse(m, fd, now_ts, mk=None, g=None):
-    hh = fd.get('hh') or {}
+    hh = reg_time(fd.get('hh') or {})
     ov = hh.get('Overall') or {}
     blocks = [k for k in ov if k.startswith('Last matches')]
     h2h = ov.get('Head-to-head matches') or []
@@ -270,14 +338,21 @@ def analyse(m, fd, now_ts, mk=None, g=None):
     hl = [r for r in H if r['v'] == 'H'][:8]; al = [r for r in A if r['v'] == 'A'][:8]
     hs = [x for x in h2h if x['ts'] < now_ts and x['ts'] > now_ts - 6 * 365 * DAY and 'Friendly' not in (x['comp'] or '')][:10]
     h2hs = [((x['hg'], x['ag']) if x['hid'] == hid else (x['ag'], x['hg'])) for x in hs]
+    h2hs3 = [((x['hg'], x['ag']) if x['hid'] == hid else (x['ag'], x['hg'])) for x in hs if x['ts'] > now_ts - 3 * 365 * DAY]
+    l1x = [x for x in hs if now_ts - x['ts'] < 21 * DAY]
+    leg1x = None
+    if l1x:
+        x = l1x[0]; leg1x = {'h': m['h'] if x['hid'] == hid else m['a'], 's': f"{x['hg']}-{x['ag']}"}
+    mt, neutral, lead1 = match_type(CUR['d'], m, cc, comp, leg1x)
     st = {'hf': form_str(f8h), 'af': form_str(f8a), 'hfg': [sum(r['gf'] for r in f8h), sum(r['ga'] for r in f8h)],
           'afg': [sum(r['gf'] for r in f8a), sum(r['ga'] for r in f8a)],
-          'hhl': [(r['gf'], r['ga']) for r in hl], 'ahl': [(r['gf'], r['ga']) for r in al], 'h2hs': h2hs}
-    res = C.sb_predict(m, st, rec, None)
+          'hhl': [(r['gf'], r['ga']) for r in hl], 'ahl': [(r['gf'], r['ga']) for r in al], 'h2hs': h2hs,
+          'h2hs3': h2hs3, 'h2hn3': len(h2hs3)}
+    res = C.sb_predict(m, st, rec, None, neutral=neutral)
     # δεύτερη πηγή: η πλήρης βαθμολογία του πρωταθλήματος (όλες οι ομάδες → σωστοί μέσοι όροι γκολ εντός/εκτός)
     agr = ag_rec(m, g) if not basis else None
     if agr:
-        r2 = C.sb_predict(m, st, agr, None)
+        r2 = C.sb_predict(m, st, agr, None, neutral=neutral)
         if 'lh' in res and 'lh' in r2:
             repick(res, (res['lh'] + r2['lh']) / 2, (res['la'] + r2['la']) / 2); res['src2'] = 1
         elif 'lh' in r2: res = r2; res['src2'] = 1
@@ -347,7 +422,8 @@ def analyse(m, fd, now_ts, mk=None, g=None):
             else:
                 res.update(pick=None, pp=None, odd=None, verdict='avoid', tops=None, fav=None,
                            nopick=f'Κύπελλο ανάμεσα σε {basis[0]} και {basis[1]}: δεν ξέρουμε ποια κατηγορία είναι μεγαλύτερη, οπότε δεν δίνεται πρόταση.')
-                res['ls'] = lists_of(m, mk, res)   # οι λίστες Over/Γκολ-Γκολ της εφαρμογής τον δείχνουν κανονικά
+                res.update(mt=mt, ls={})   # άγνωστη κατηγορία: τα ποσοστά δεν είναι αξιόπιστα, ούτε στις λίστες
+                if neutral: res['nt'] = 1
                 return res
         # διόρθωση κατηγορίας: τα γκολ της μικρής κατηγορίας μετράνε λιγότερο απέναντι σε ομάδα της μεγάλης
         lh, la = res['lh'], res['la']
@@ -366,8 +442,26 @@ def analyse(m, fd, now_ts, mk=None, g=None):
                    verdict='avoid' if not k else 'play',
                    tops=[f'{i}-{j}' for _, i, j in sorted(((M[i][j], i, j) for i in range(n) for j in range(n) if C.sb_grade(k, i, j)), reverse=True)[:3]] if k else None)
     if res.get('tier') and isinstance(res.get('_ai'), dict): res['_ai'].update(tier=res['tier'], tgap=res.get('tgap', 1))
+    # τύπος αγώνα: τελικός (λιγότερα γκολ) / ρεβάνς με μεγάλο προβάδισμα (η ομάδα που προηγείται κλείνεται)
+    res['mt'] = mt
+    if neutral: res['nt'] = 1
+    if lead1: res['lead1'] = list(lead1)
+    fac = FINAL_G if mt == 'final' else LEAD2_G if (mt == 'leg2' and lead1 and abs(lead1[0] - lead1[1]) >= 2) else 1
+    if fac != 1 and 'lh' in res:
+        lh, la = res['lh'] * fac, res['la'] * fac
+        P = C.sb_probs(lh, la); M = C.sb_matrix(lh, la); n = len(M)
+        P['Over 1.5'] = sum(M[i][j] for i in range(n) for j in range(n) if i + j >= 2)
+        cands = sorted([(0, -P[k], k) for k in ('1', '2') if P[k] >= C.SB_NEED['win']] +
+                       [(1, -P[k], k) for k in ('Over 2.5', 'GG') if P[k] >= C.SB_NEED['goals'] and mt != 'leg2'] +
+                       [(2, -P[k], k) for k in ('1Χ', 'Χ2') if P[k] >= C.SB_NEED['dc']])
+        k = cands[0][2] if cands else None
+        res.update(lh=round(lh, 2), la=round(la, 2), top='%d-%d' % P['top'], fav=None,
+                   p={x: round(P[x], 3) for x in ('1', 'Χ', '2', 'Over 2.5', 'GG', 'Over 1.5')}, odd=None,
+                   pick=k, pp=round(P[k], 3) if k else None, verdict='avoid' if not k else 'play',
+                   tops=[f'{i}-{j}' for _, i, j in sorted(((M[i][j], i, j) for i in range(n) for j in range(n) if C.sb_grade(k, i, j)), reverse=True)[:3]] if k else None)
+    if isinstance(res.get('_ai'), dict): res['_ai'].update(mt=mt, **({'neutral': 1} if neutral else {}), **({'lead1': list(lead1)} if lead1 else {}))
     try:
-        xs = xprofile(m, g, res, sH, sA, h2hs)
+        xs = xprofile(m, g, res, sH, sA, h2hs, neutral)
         if xs: res['xs'] = xs
     except Exception as e:
         print('xprofile', m.get('c'), e)
@@ -384,14 +478,18 @@ def lists_of(m, mk, res):
     """Σε ποιες λίστες της εφαρμογής μπαίνει ο αγώνας: 'o' Over 2.5, 'gg' Γκολ-Γκολ, 'x' Χ → [πιθανότητα, απόδοση].
     Ίδιοι κανόνες με τις καρτέλες: 60%+ και όχι απόδοση κάτω από 1.30· Χ μόνο με τον κανόνα Χ."""
     P = res.get('p') or {}; out = {}
+    se = res.get('season') or [0, 0]
+    lead = res.get('lead1')
+    goals_ok = min(se) >= LIST_MIN and not (res.get('mt') == 'leg2' and lead and abs(lead[0] - lead[1]) >= 2)
     for key, k in (('o', 'Over 2.5'), ('gg', 'GG')):
+        if not goals_ok: break
         p = P.get(k)
         if p is None or round(p * 100) < LIST_NEED: continue
         o = C.sb_odd_of(m, mk, k)
         if o and o < 1.30: continue
         out[key] = [round(p, 3), o]
     xs = res.get('xs') or {}
-    if xs.get('ok'): out['x'] = [xs['px'], C.sb_odd_of(m, mk, 'Χ')]
+    if xs.get('ok') and not (res.get('mt') == 'leg2' and lead and abs(lead[0] - lead[1]) >= 1): out['x'] = [xs['px'], C.sb_odd_of(m, mk, 'Χ')]
     return out
 
 def coupons_merged(B):
@@ -462,7 +560,8 @@ def run(now=None):
     CP = coupons_merged(B)
     MKS = markets_merged()
     ag_load()
-    global AGM; AGM = load(f'{WWW}/data/agmatch.json', {}) or {}
+    global AGM, CUPI; AGM = load(f'{WWW}/data/agmatch.json', {}) or {}
+    CUPI = load(f'{WWW}/data/cupinfo.json', {}) or {}
     yd = (ath.date() - timedelta(days=1)).isoformat()
     if CP.get(yd):  # χθεσινοί αγώνες που τελείωσαν μετά τα μεσάνυχτα
         try: archive(yd, CP[yd], (load(f'{WWW}/data/sb_{yd}.json', {}) or {}).get('m') or {}, M, now)

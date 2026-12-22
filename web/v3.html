@@ -257,7 +257,7 @@ function rowsFor(d){
       return {R: o.sort((x,y) => y.p - x.p), note:'Ομάδες με εκτίμηση νίκης 55%+ (πολύ δυνατές: 70%+), από φόρμα, έδρα και προϊστορία. Απόδοση κάτω από 1.30 δεν φαίνεται.'}}
     case 'goals': {const gg = S.gView === 'gg', keys = gg ? ['GG'] : ['Over 2.5'], o = [];
       for (const r of R.filter(up)) if (r.P){   // κάθε αγώνας μία φορά
-        const two = keys.map(k => {const od = oo(r)[k]; return {k, p:r.P[k], o:od, ok: Math.round(r.P[k]*100) >= 60 && !(od && od < MIN_ODD)}});
+        const two = keys.map(k => {const od = oo(r)[k]; return {k, p:r.P[k], o:od, ok: !!((r.a || {}).ls || {})[k === 'GG' ? 'gg' : 'o'] && !(od && od < MIN_ODD)}});   // μέλος της λίστας: μόνο όπως το αποφάσισε ο server (ls)
         if (two.some(x => x.ok)) o.push({...r, two, mk: gg ? 'gg' : 'o', p:Math.max(...two.filter(x => x.ok).map(x => x.p)), b: gg ? 0 : agChips(r.m).filter(e => e.g==='O').length - agChips(r.m).filter(e => e.g==='U').length})}
       return {R: o.sort((x,y) => (y.p + .03*y.b) - (x.p + .03*x.b)), note: gg ? 'Γκολ-Γκολ: σκοράρουν και οι δύο ομάδες. Μπαίνει με 60%+, από το πιο σίγουρο. Απόδοση κάτω από 1.30 δεν φαίνεται.' + MK_NOTE : 'Over 2.5: 3 γκολ και πάνω. Μπαίνει με 60%+, από το πιο σίγουρο. Απόδοση κάτω από 1.30 δεν φαίνεται.' + MK_NOTE}}
     case 'x': {const o = R.filter(up).map(r => ({...r, xr: xRule(r.a)})).filter(r => r.xr).map(r => ({...r, k:'Χ', p:r.a.xs.px, o:oo(r)['Χ'], low:false, mk:'x'}));
@@ -296,8 +296,14 @@ function h2venue(a, m){const L = (a.h2hl || []).filter(x => x.h === m.h); if (!(
   if (!L.length) return `<div class="why" style="margin:0 0 6px">Στην έδρα της ${esc(m.h)}: δεν έχουν παίξει εκεί.</div>`;
   let w = 0, x = 0, l = 0; for (const r of L){const [p, q] = String(r.s).split('-').map(Number); if (p > q) w++; else if (p === q) x++; else l++}
   return `<div class="why" style="margin:0 0 6px">Στην έδρα της ${esc(m.h)}: ${L.length} αγώνες: <b>${w}</b> νίκες ${esc(m.h)} · <b>${x}</b> ισοπαλίες · <b>${l}</b> νίκες ${esc(m.a)}</div>`}
-const VAL = 1.05;   // 💎 αξία: η απόδοση πληρώνει τουλάχιστον 5% πάνω από την πιθανότητα (πιθανότητα × απόδοση ≥ 1.05)
-const valB = (p, o) => p && o && p * o >= VAL ? ' <span class="val" title="Η απόδοση πληρώνει πάνω από την πιθανότητα">💎</span>' : '';
+const VAL = 1.05;
+// 💎 μόνο όταν: η απόδοση πληρώνει 5%+ πάνω από την πιθανότητα, η ανάλυση δεν απέχει πάνω από 15 μονάδες από την απόδοση
+// (τόσο μεγάλη απόσταση συνήθως είναι λάθος της ανάλυσης, όχι αξία) και το AI δεν διαφωνεί
+const valB = (p, o, dis) => p && o && !dis && p * o >= VAL && p - 1 / o <= .15 ? ' <span class="val" title="Η απόδοση πληρώνει πάνω από την πιθανότητα">💎</span>' : '';
+const MKEY = {'Over 2.5': 'o', 'GG': 'gg', 'Χ': 'x'};
+function aiNo(d, c, k){const mk = MKEY[k], am = (((D.am || {})[d] || {})[c] || {});
+  if (mk && am[mk] && am[mk][0] === 0) return true;
+  const ai = ((D.ai || {})[d] || {})[c]; return !!(ai && ai.k && ai.k !== k && !mk)}
 /* ===== 🎯 Δελτίο ημέρας (server: data/daily.json): 2-3 επιλογές που συμφωνούν ανάλυση και AI, απόδοση γύρω στο 2.00 ===== */
 function dailyBox(d){const L = (D.daily || {})[d]; if (!L || !(L.legs || []).length) return d === ymd(0) && D.daily ? '<div class="sec dly" style="margin:0 0 10px"><h4>🎯 Δελτίο ημέρας</h4><div class="why" style="margin-top:0">Δεν βρέθηκαν ακόμη 2-3 επιλογές που να συμφωνούν ανάλυση και AI με απόδοση γύρω στο 2.00. Ξαναψάχνεται αυτόματα κάθε λίγα λεπτά.</div></div>' : '';
   const st = L.legs.map(l => {const m = (D.cp[d]?.matches || []).find(x => x.c === l.c); const v = m && live(d, m); return v && v.st === 'fin' ? settle(l.k, v.hg, v.ag) : null});
@@ -320,12 +326,12 @@ function finMark(r){const l = live(r.d, r.m); if (!l || l.st !== 'fin' || r.two)
   const k = r.k || (leanOf(r.d, r.m) || {}).k, ok = k ? settle(k, l.hg, l.ag) : null;
   return ok === null ? '' : `<b class="${ok ? 'won' : 'lost'}" style="display:block;font-size:15px">${ok ? '✓ βγήκε' : '✗ δεν βγήκε'}</b>`}
 function rowHtml(r){const m = r.m, d = r.d;
-  const right = r.two ? `<div class="pk">${r.two.map(x => `<div style="${x.ok?'':'opacity:.55'}"><b style="font-size:13.5px;display:inline">${PK[x.k]}</b> <span class="pp ${x.ok?pclass(x.p):'lo'}">${Math.round(x.p*100)}%</span> <span>${x.o ? f2(x.o) : '—'}</span>${x.ok ? valB(x.p, x.o) : ''}</div>`).join('')}</div>`
-    : r.k ? `<div class="pk ${r.low?'low':''}"><b>${esc(r.lbl ? r.lbl + ' νίκη' : PK[r.k]||r.k)}</b><span class="pp ${pclass(r.mk === 'x' ? r.p + .35 : r.p)}">${Math.round(r.p*100)}%</span> <span>${r.o ? f2(r.o) : '—'}</span>${r.low ? '' : valB(r.p, r.o)}${r.low ? '<span style="display:block;font-size:12px">κάτω από 1.30</span>' : ''}</div>`
+  const right = r.two ? `<div class="pk">${r.two.map(x => `<div style="${x.ok?'':'opacity:.55'}"><b style="font-size:13.5px;display:inline">${PK[x.k]}</b> <span class="pp ${x.ok?pclass(x.p):'lo'}">${Math.round(x.p*100)}%</span> <span>${x.o ? f2(x.o) : '—'}</span>${x.ok ? valB(x.p, x.o, aiNo(d, m.c, x.k)) : ''}</div>`).join('')}</div>`
+    : r.k ? `<div class="pk ${r.low?'low':''}"><b>${esc(r.lbl ? r.lbl + ' νίκη' : PK[r.k]||r.k)}</b><span class="pp ${pclass(r.mk === 'x' ? r.p + .35 : r.p)}">${Math.round(r.p*100)}%</span> <span>${r.o ? f2(r.o) : '—'}</span>${r.low ? '' : valB(r.p, r.o, aiNo(d, m.c, r.k))}${r.low ? '<span style="display:block;font-size:12px">κάτω από 1.30</span>' : ''}</div>`
     : (ln => ln ? `<div class="pk lean" style="opacity:.6"><b>${esc(PK[ln.k] || ln.k)}</b><span class="pp lo">${Math.round(ln.p*100)}%</span> <span>${ln.o ? f2(ln.o) : '—'}</span><span style="display:block;font-size:12px">αν έπαιζες κάτι</span></div>` : `<div class="pk"><span>${esc(noPick(r))}</span></div>`)(leanOf(d, m));
   const right2 = right.replace(/<\/div>$/, finMark(r) + '</div>'), dl = S.flt === 'my' && d !== S.day ? `<small>${esc(dayLbl(d))}</small>` : '';
   return `<div class="row" data-open="${d}|${m.c}"><div class="cd">${isX(m) ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${m.c}</b>`}${dl}<small>${esc(m.t)}</small><div class="ic">${bellBtn(d, m)}${pinBtn(d, m)}</div></div>
-   <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}${(((D.cup || {})[d] || {})[m.c] || {}).confirmed && D.cup[d][m.c].phase ? ' · <b>' + esc(D.cup[d][m.c].phase) + '</b>' : ''}</div>${r.mk === 'x' ? `<div class="xw">${xCounts(r.a.xs)}</div>` : ''}${r.mk ? aiMark(d, m.c, r.mk) : ''}</div>${right2}</div>`}
+   <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}${(((D.cup || {})[d] || {})[m.c] || {}).confirmed && D.cup[d][m.c].phase ? ' · <b>' + esc(D.cup[d][m.c].phase) + '</b>' : ''}${(r.a || {}).nt ? ' · ουδέτερο γήπεδο' : ''}</div>${r.mk === 'x' ? `<div class="xw">${xCounts(r.a.xs)}</div>` : ''}${r.mk ? aiMark(d, m.c, r.mk) : ''}</div>${right2}</div>`}
 function renderGames(){
   const {R, note} = rowsFor(S.day);
   $('main').innerHTML = `<div class="chips flt">${FLT.map(([k,l]) => `<button data-flt="${k}" aria-pressed="${S.flt===k}">${l}</button>`).join('')}</div>
@@ -342,9 +348,9 @@ function renderGames(){
    Και οι δύο ομάδες 30%+ ισοπαλίες στη σεζόν (8+ αγώνες), γηπεδούχος 25%+ εντός και φιλοξενούμενος 25%+ εκτός (4+ αγώνες),
    μεταξύ τους 30%+ (3+ αγώνες). Χωρίς πραγματικά στοιχεία ομάδων δεν μπαίνει. */
 const X_NOTE = 'Μπαίνει μόνο όταν και οι δύο ομάδες έχουν 30%+ ισοπαλίες στη σεζόν (από 8+ αγώνες), ο γηπεδούχος 25%+ εντός και ο φιλοξενούμενος 25%+ εκτός (από 4+ αγώνες), και μεταξύ τους 30%+ (από 3+ αγώνες). Χωρίς πραγματικά στοιχεία ομάδων δεν μπαίνει. Το ποσοστό είναι η πιθανότητα Χ (μια ισοπαλία σπάνια ξεπερνά το 35%). Πρώτα τα πιο δυνατά.' + '<br>🤖 = η κρίση του AI για κάθε αγώνα (δεν κόβει την πρόταση).';
-const VAL_NOTE = '<br>💎 = αξία: η απόδοση πληρώνει περισσότερο απ\' όσο δείχνει η πιθανότητα (π.χ. 60% με απόδοση 1.80+).';
+const VAL_NOTE = '<br>💎 = αξία: η απόδοση πληρώνει περισσότερο απ\' όσο δείχνει η πιθανότητα (π.χ. 60% με απόδοση 1.80+), χωρίς διαφωνία του AI.';
 const MK_NOTE = '<br>🤖 = η κρίση του AI για κάθε αγώνα (δεν κόβει την πρόταση).' + VAL_NOTE;
-function xRule(a){const x = a && a.xs; return x && x.ok ? {s: x.s} : null}
+function xRule(a){const x = a && a.xs; return x && x.ok && ((a.ls || {}).x) ? {s: x.s} : null}   // κανόνας Χ του server + λίστα (π.χ. όχι ρεβάνς με προβάδισμα)
 const fr = r => r ? `${r[0]}/${r[1]}` : '—';
 function xCounts(x){return `Ισοπαλίες σεζόν: <b>${fr(x.htr)}</b> – <b>${fr(x.atr)}</b> · εντός/εκτός: <b>${fr(x.hdr)}</b> – <b>${fr(x.adr)}</b> · μεταξύ τους: <b>${fr(x.h2r)}</b>`}
 function aiMark(d, c, k){const e = (((D.am || {})[d] || {})[c] || {})[k];
@@ -544,7 +550,11 @@ function cupLine(d, m, a){
   if (ci && ci.txt) return `<b>Φάση και μορφή:</b> ${esc(ci.txt)} Τα σημεία ΟΠΑΠ μετράνε μόνο το κανονικό 90΄.`;
   if (!a.cup) return '';
   return `<b>Φάση και μορφή:</b> ${ci ? 'δεν επιβεβαιώθηκαν από επίσημη πηγή' : 'ελέγχονται (ενημερώνεται σε λίγα λεπτά)'}.${a.fmt ? ' ' + esc(a.fmt) : ''} Τα σημεία ΟΠΑΠ μετράνε μόνο το κανονικό 90΄.`}
+const MT_T = {final: '🏆 <b>Τελικός</b>, ένας αγώνας: η ανάλυση βγάζει λίγο λιγότερα γκολ, γιατί οι τελικοί είναι συνήθως πιο κλειστοί, και η πρόσφατη προϊστορία μετράει περισσότερο.',
+  cup: '🏆 <b>Κύπελλο</b>, ένας αγώνας: κάθε ομάδα κρίνεται από το δικό της πρωτάθλημα, με διόρθωση για τη διαφορά κατηγορίας.',
+  leg1: '🏆 <b>1ος αγώνας</b> διπλών αγώνων.', leg2: '🏆 <b>Ρεβάνς</b>: μετράει και το σκορ του 1ου αγώνα.'};
 function why(m, a, d){const o = [];
+  if (MT_T[a.mt]) o.push(MT_T[a.mt] + (a.nt ? ' <b>Ουδέτερο γήπεδο:</b> δεν μετράει πλεονέκτημα έδρας.' : '') + (a.mt === 'leg2' && a.lead1 && Math.abs(a.lead1[0] - a.lead1[1]) >= 2 ? ' Η μία ομάδα προηγείται με 2+ γκολ, οπότε δεν προτείνονται Over, Γκολ-Γκολ και Χ.' : ''));
   const cl = cupLine(d, m, a); if (cl) o.push(cl);
   if (a.leg1 && !(((D.cup || {})[d] || {})[m.c] || {}).txt) o.push(`<b>Επαναληπτικός:</b> 1ος αγώνας ${esc(a.leg1.d)} ${esc(a.leg1.h)} <b>${esc(a.leg1.s)}</b> ${esc(a.leg1.a)}.`);
   if (a.basis) o.push(a.basis[0] === a.basis[1] ? `Η φόρμα μετριέται στο πρωτάθλημα όπου παίζουν και οι δύο (${esc(a.basis[0])}).` : `<b>Διαφορετικά πρωταθλήματα:</b> η φόρμα κάθε ομάδας μετριέται στο δικό της (${esc(a.basis[0])} · ${esc(a.basis[1])}).`);

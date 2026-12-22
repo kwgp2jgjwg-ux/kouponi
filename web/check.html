@@ -103,12 +103,32 @@ async function run(){
     add(lost.length ? 'warn' : 'ok', 'Ζωντανό σκορ: κάθε αγώνας του κουπονιού που άρχισε φαίνεται στο Live' + (lost.length ? ' (λείπουν ' + lost.length + ')' : ''), lost.join('\n')) }
   Object.assign(S, save);
 
+  { // Κανόνες ανά τύπο αγώνα (πρωτάθλημα / κύπελλο / ρεβάνς / τελικός) — μόνο οι νέοι κανόνες
+    const te = [], le = [], ge = []; let nf = 0, nc = 0;
+    const SUP = /σούπερ καπ|super ?cup|supercopa|supercoppa/i;
+    for (const d of days) for (const m of D.cp[d].matches || []){ const a = (D.sb[d] || {})[m.c]; if (!a || !a.p) continue;
+      if (SUP.test(m.l || '') && a.mt !== 'final') te.push(`${m.c} ${m.h}–${m.a}: Σούπερ Καπ χωρίς τύπο «τελικός»`);
+      if (/τσάμπιονσιπ|championship/i.test(m.l || '') && (a.cup || a.mt === 'cup')) te.push(`${m.c} ${m.l}: πρωτάθλημα σαν κύπελλο`);
+      if (!a.mt) te.push(`${m.c} ${m.h}–${m.a}: χωρίς τύπο αγώνα`);
+      if (a.mt === 'final') nf++; if (a.mt === 'cup') nc++;
+      const ls = a.ls || {}, se = a.season || [0, 0];
+      if ((ls.o || ls.gg) && Math.min(...se) < 6) le.push(`${m.c} ${m.h}–${m.a}: σε λίστα με ${Math.min(...se)} αγώνες σεζόν`);
+      if (/δεν ξέρουμε ποια κατηγορία/.test(a.nopick || '') && Object.keys(ls).length) le.push(`${m.c} ${m.h}–${m.a}: άγνωστη κατηγορία αλλά σε λίστα`);
+      if (a.mt === 'leg2' && a.lead1 && Math.abs(a.lead1[0] - a.lead1[1]) >= 2 && (ls.o || ls.gg || ls.x)) le.push(`${m.c}: ρεβάνς με προβάδισμα 2+ σε λίστα`);
+      // 💎: μόνο αν πληρώνει 5%+ πάνω, απέχει ≤15 μονάδες από την απόδοση και το AI δεν διαφωνεί
+      for (const [k, key] of [['Over 2.5', 'o'], ['GG', 'gg']]) if (ls[key]){ const [p, o] = ls[key]; if (!o) continue;
+        const shows = !!f('valB')(p, o, f('aiNo')(d, m.c, k)), am = ((((D.am || {})[d] || {})[m.c] || {})[key] || []);
+        const want = p * o >= 1.05 && p - 1 / o <= .15 && am[0] !== 0;
+        if (shows !== want) ge.push(`${m.c} ${k}: 💎 ${shows ? 'φαίνεται' : 'λείπει'} ενώ δεν πρέπει`) } }
+    chk(!te.length, `Τύπος αγώνα σε όλους: ${nf} τελικοί/Σούπερ Καπ, ${nc} κύπελλα, τα υπόλοιπα πρωτάθλημα`, te.join('\n'));
+    chk(!le.length, 'Λίστες Over/Γκολ-Γκολ: μόνο με 6+ αγώνες σεζόν, ποτέ με άγνωστη κατηγορία ή ρεβάνς με προβάδισμα 2+', le.join('\n'));
+    chk(!ge.length, '💎 μόνο όταν το AI δεν διαφωνεί και η ανάλυση απέχει έως 15 μονάδες από την απόδοση', ge.join('\n')) }
   /* 5. Χ: ένας κανόνας με πραγματικούς αριθμούς, ξαναμετρημένος εδώ ανεξάρτητα */
   const xe = [], xold = [], xok = (x, k, need, n) => x[k] && x[k][1] >= n && x[k][0] / x[k][1] >= need;
   let xn = 0;
   for (const d of days) for (const m of D.cp[d].matches || []){ const x = ((D.sb[d] || {})[m.c] || {}).xs; if (!x) continue;
     if (['x', 'hd', 'ad', 'htd', 'atd', 'h2', 'ag'].some(k => k in x)) xold.push(m.c);
-    const pass = !!(xok(x, 'htr', .30, 8) && xok(x, 'atr', .30, 8) && xok(x, 'hdr', .25, 4) && xok(x, 'adr', .25, 4) && xok(x, 'h2r', .30, 3));
+    const pass = !!(xok(x, 'htr', .30, 8) && xok(x, 'atr', .30, 8) && (x.nv || (xok(x, 'hdr', .25, 4) && xok(x, 'adr', .25, 4))) && xok(x, 'h2r', .30, 3));   // nv: ουδέτερο γήπεδο, χωρίς εντός/εκτός
     if (pass !== !!x.ok) xe.push(`${d} ${m.c} ${m.h}–${m.a}: ${pass ? 'περνάει αλλά λείπει' : 'μπήκε χωρίς να περνάει'}`); if (pass) xn++ }
   chk(!xe.length, `Χ: μόνο ο νέος κανόνας (σεζόν 30%+ από 8+, εντός/εκτός 25%+ από 4+, μεταξύ τους 30%+ από 3+) · ${xn} Χ`, xe.join('\n'));
   chk(!xold.length, 'Χ: δεν έχει μείνει τίποτα από τον παλιό κανόνα', xold.join(', '));
@@ -117,8 +137,11 @@ async function run(){
   const me = [], mw = [];
   for (const d of days) for (const m of D.cp[d].matches || []){ const a = (D.sb[d] || {})[m.c] || {}, ls = a.ls || {}; if (f('started')(d, m)) continue;
     const P = a.p || {}, o = f('odds')(d, m);
-    for (const [k, K] of [['o', 'Over 2.5'], ['gg', 'GG']]){ const inL = P[K] != null && Math.round(P[K] * 100) >= 60 && !(o[K] && o[K] < 1.30); if (inL !== !!ls[k]) me.push(`${d} ${m.c} ${K}: λίστα ${inL ? 'ναι' : 'όχι'}, αρχείο ${ls[k] ? 'ναι' : 'όχι'}`) }
-    if (!!ls.x !== !!(a.xs && a.xs.ok)) me.push(`${d} ${m.c} Χ: διαφορά λίστας/κανόνα`);
+    for (const [k, K, gv] of [['o', 'Over 2.5', 'over'], ['gg', 'GG', 'gg']]){   // η εφαρμογή δείχνει ακριβώς τη λίστα του server (εκτός απόδοσης <1.30)
+      S.day = d; S.flt = 'goals'; S.gView = gv; const row = f('rowsFor')(d).R.find(r => r.m.c === m.c), inL = !!(row && row.two.some(x => x.ok)), want = !!ls[k] && !(o[K] && o[K] < 1.30);
+      if (inL !== want) me.push(`${d} ${m.c} ${K}: εφαρμογή ${inL ? 'ναι' : 'όχι'}, server ${want ? 'ναι' : 'όχι'}`) }
+    const lead = a.mt === 'leg2' && a.lead1 && Math.abs(a.lead1[0] - a.lead1[1]) >= 1;
+    if (!!ls.x !== !!(a.xs && a.xs.ok && !lead)) me.push(`${d} ${m.c} Χ: διαφορά λίστας/κανόνα`);
     const mins = (new Date(`${d}T${m.t}:00+02:00`) - Date.now()) / 6e4, AM = ((D.am || {})[d] || {})[m.c] || {};
     for (const k of Object.keys(ls)) if (!AM[k] && mins < 60) mw.push(`${m.c} ${m.h}–${m.a} (${k}) αρχίζει σε ${Math.round(mins)}′ χωρίς κρίση AI`) }
   add(!me.length ? 'ok' : 'warn', 'Λίστες Over 2.5 / Γκολ-Γκολ / Χ: ίδιες στην εφαρμογή και στο αρχείο του απολογισμού' + (me.length ? ` (${me.length} διαφορές, συνήθως αλλαγή απόδοσης μέσα στα τελευταία λεπτά)` : ''), me.slice(0, 15).join('\n'));
