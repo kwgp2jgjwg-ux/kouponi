@@ -38,6 +38,16 @@ except Exception as e: acc = {'codes': None, 'err': str(e)[:80]}
 try: acc['fails'] = json.load(open('/var/lib/smartbet/login_fails.json', encoding='utf-8'))
 except Exception: acc['fails'] = []
 out['access'] = acc
+try:   # κατανάλωση AI ανά ημέρα και ανά λειτουργία (μόνο αριθμοί)
+    from collections import defaultdict
+    U2 = defaultdict(lambda: defaultdict(lambda: [0, 0, 0, 0]))
+    for ln in open('/var/lib/smartbet/ai_usage.log', errors='replace'):
+        try: r = json.loads(ln)
+        except Exception: continue
+        x = U2[r.get('at', '')[:10]][r.get('tool', '?')]
+        x[0] += 1; x[1] += r.get('in') or 0; x[2] += r.get('out') or 0; x[3] += r.get('search') or 0
+    out['ai_usage'] = {d: {t: dict(zip(('calls', 'in', 'out', 'search'), v)) for t, v in sorted(T.items())} for d, T in sorted(U2.items())[-10:]}
+except Exception as e: out['ai_usage'] = {'err': str(e)[:80]}
 p = '/var/www/smartbet/status.json'
 os.makedirs('/var/www/smartbet', exist_ok=True)
 json.dump(out, open(p + '.tmp', 'w'), ensure_ascii=False, indent=1); os.replace(p + '.tmp', p)
