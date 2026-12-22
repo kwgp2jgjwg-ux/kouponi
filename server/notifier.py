@@ -190,13 +190,20 @@ def loop():
                 if r.get('st') in ('post', 'canc'): stt.append('won'); continue   # αναβολή/ακύρωση: η επιλογή μετράει με απόδοση 1.00
                 ok = settle(w['k'], r.get('hg') or 0, r.get('ag') or 0)
                 stt.append(('won' if ok else 'lost') if r.get('st') == 'fin' else ('ok' if ok else 'no'))
-            if 'lost' in stt: s = 'lost'
+            mn = W[0].get('mn')   # σύστημα (π.χ. Χ 3-4-5-6): κερδίζει με mn σωστά
+            if mn:
+                n = len(stt); good = sum(x == 'won' for x in stt); now_ok = sum(x in ('won', 'ok') for x in stt)
+                if stt.count('lost') > n - mn: s = 'lost'
+                elif all(x in ('won', 'lost') for x in stt): s = 'won' if good >= mn else 'lost'
+                elif now_ok >= mn and 'wait' not in stt: s = 'winning'
+                else: s = 'open'
+            elif 'lost' in stt: s = 'lost'
             elif all(x == 'won' for x in stt): s = 'won'
             elif any(x in ('ok', 'no') for x in stt) and all(x in ('won', 'ok') for x in stt): s = 'winning'
             else: s = 'open'
             k = f'{sid}|{name}'; o = sst.get(k)
             if not first and o is not None and s != o and pr.get('slips', True):
-                if s == 'winning': send(sub, '🎉 Το δελτίο κερδίζει τώρα', f'{name}: όλες οι επιλογές πιάνουν αυτή τη στιγμή', f'w{k}', dead)
+                if s == 'winning': send(sub, '🎉 Το δελτίο κερδίζει τώρα', f'{name}: ' + (f'πιάνει τώρα το σύστημα' if mn else 'όλες οι επιλογές πιάνουν αυτή τη στιγμή'), f'w{k}', dead)
                 elif s == 'won': send(sub, '🏆 Δελτίο κερδισμένο', name, f'w{k}', dead)
                 elif s == 'lost' and o != 'lost': send(sub, '✖ Δελτίο χαμένο', name, f'w{k}', dead)
             sst[k] = s

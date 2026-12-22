@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""SmartBet – Χ (ο ΜΟΝΟΣ τρόπος για ισοπαλίες, δοκιμασμένος σε 20.000 παλιούς αγώνες 2019-2025).
+Βήμα 1: υποψήφιοι = αγώνες όλου του κουπονιού με απόδοση Χ στον ΟΠΑΠ 3.00 και κάτω.
+Βήμα 2: βαθμός = ισορροπία (απόδοση 1 κοντά στο 2) + χαμηλή απόδοση Χ + ισοπαλίες των ομάδων στη σεζόν
+        + ισοπαλίες στην προϊστορία (3+ αγώνες). Κάθε κριτήριο μετριέται με τις ίδιες κλίμακες με τη δοκιμή.
+Βήμα 3: το AI ελέγχει τους 10 καλύτερους και ΜΟΝΟ αφαιρεί όσους έχουν σοβαρό λόγο εναντίον (data/xai.json).
+Βγάζει: «Χ της ημέρας» (ο καλύτερος κάθε μέρας) και ένα «Σύστημα Χ 3-4-5-6» με τους 6 καλύτερους όλου του κουπονιού.
+Μετά τη σέντρα ό,τι έχει βγει μένει όπως ήταν (κλειδωμένο) για να φαίνεται τι έπιασε· όταν τελειώσει πάει στο ιστορικό
+(μέτρηση: πόσα Χ πιάνει ο τρόπος). Αποτελέσματα από το αρχείο απολογισμού (arch.json)."""
+import json, os
+from datetime import datetime, timedelta, timezone
+from itertools import combinations
+from math import prod, comb
+
+WWW = '/var/www/smartbet'
+OUT = f'{WWW}/data/xsys.json'
+XAI = f'{WWW}/data/xai.json'
+XMAX = 3.00          # βήμα 1: απόδοση Χ ΟΠΑΠ έως 3.00
+SYS_N = 6            # σύστημα 3-4-5-6 από 6 αγώνες
+SYS_K = (3, 4, 5, 6)
+AI_TOP = 10          # πόσους καλύτερους ελέγχει το AI
+# κλίμακες (μέσος, τυπική απόκλιση) από τη δοκιμή στους υποψήφιους (Χ ≤ 3.00) 2019-2025
+Z = {'bal': (-0.0984, 0.0699), 'mkt': (0.3107, 0.0112), 'teams': (0.2929, 0.0747), 'h2h': (0.326, 0.2214)}
+
+def load(p, d=None):
+    try: return json.load(open(p, encoding='utf-8'))
+    except Exception: return d
+
+def save(p, x):
+    json.dump(x, open(p + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(p + '.tmp', p)
+
+def ko_of(d, t):
+    try: return datetime.fromisoformat(f'{d}T{t}:00+02:00')
+    except Exception: return None
+
+def rate(x, n):
+    return x[0] / x[1] if x and len(x) == 2 and x[1] >= n else None
+
+def score(o, xd):
+    """Βαθμός βήματος 2 (μεγαλύτερος = πιο πιθανό Χ)."""
+    s = sum(1 / v for v in o); pH, pD, pA = [1 / v / s for v in o]
+    z = lambda k, v: (v - Z[k][0]) / Z[k][1] if v is not None else 0.0
+    ht, at = rate((xd or {}).get('htr'), 8), rate((xd or {}).get('atr'), 8)
+    teams = (ht + at) / 2 if ht is not None and at is not None else None
+    return round(z('bal', -abs(pH - pA)) + z('mkt', pD) + z('teams', teams) + z('h2h', rate((xd or {}).get('h2r'), 3)), 3)
+
+def candidates(CP, now):
+    """Βήματα 1-2: όλοι οι υποψήφιοι όλου του κουπονιού (και όσοι άρχισαν, για τα κλειδωμένα), από τον καλύτερο."""
+    today = (now + timedelta(hours=2)).date().isoformat()
+    OP = (load(f'{WWW}/data/opap.json', {}) or {}).get('days') or {}
+    out = []
+    for d in sorted(CP):
+        if d < today: continue
+        SB = (load(f'{WWW}/data/sb_{d}.json', {}) or {}).get('m') or {}
+        OPS = {str(x.get('id')): str(x.get('st') or '').upper() for x in (OP.get(d) or {}).get('matches') or []}
+        for m in (CP[d] or {}).get('matches') or []:
+            o = m.get('o') or []
+            if len(o) != 3 or not all(o) or o[1] > XMAX: continue
+            if OPS.get(str(m.get('oid')), 'ACTIVE') not in ('ACTIVE', ''): continue   # παγωμένος/ακυρωμένος στον ΟΠΑΠ
+            a = SB.get(str(m['c'])) or {}
+            lead = a.get('lead1')
+            if a.get('mt') == 'leg2' and lead and abs(lead[0] - lead[1]) >= 1: continue   # κανόνας τύπου αγώνα: ρεβάνς με προβάδισμα
+            ko = ko_of(d, m['t'])
+            if not ko: continue
+            out.append({'d': d, 'c': m['c'], 't': m['t'], 'h': m['h'], 'a': m['a'], 'l': m.get('l', ''), 'x': 1 if m.get('xo') else 0,
+                        'o': o[1], 'sc': score(o, a.get('xd')), 'ko': ko.timestamp()})
+    return sorted(out, key=lambda r: (-r['sc'], r['o']))
+
+def res_of(A, l):
+    """Αποτέλεσμα αγώνα από το αρχείο: 'hit' / 'miss' / 'void' (αναβολή-ακύρωση) / None (δεν τελείωσε)."""
+    e = (A.get(l['d']) or {}).get(str(l['c'])) or {}
+    if e.get('off') in ('post', 'canc'): return 'void'
+    s = e.get('s')
+    if s: return 'hit' if s[0] == s[1] else 'miss'
+    return None
+
+def payout(legs):
+    """Σύστημα 3-4-5-6: επιστροφή για 1 μονάδα ανά στήλη (αναβολή = απόδοση 1.00)."""
+    w = [1.0 if l['r'] == 'void' else l['o'] for l in legs if l['r'] in ('hit', 'void')]
+    return round(sum(prod(c) for k in SYS_K for c in combinations(w, k)), 2)
+
+def cols():
+    return sum(comb(SYS_N, k) for k in SYS_K)
+
+def build(now=None):
+    now = now or datetime.now(timezone.utc); ts = now.timestamp()
+    CP = (load(f'{WWW}/data/cpl.json', {}) or {}).get('coupons') or {}
+    A = load(f'{WWW}/data/arch.json', {}) or {}
+    VETO = load(XAI, {}) or {}
+    X = load(OUT, {}) or {}
+    C = candidates(CP, now)
+    vet = lambda r: ((VETO.get(r['d']) or {}).get(str(r['c'])) or [0])[0] == 1
+    ok = [r for r in C if not vet(r)]
+    up = [r for r in ok if r['ko'] > ts]
+    # ---- Σύστημα 3-4-5-6: κλειδώνει στην πρώτη σέντρα· μετά το τέλος πάει στο ιστορικό ----
+    S = X.get('sys')
+    if S:
+        for l in S['legs']: l['r'] = res_of(A, l)
+        locked = any(l['ko'] <= ts for l in S['legs'])
+        done = all(l['r'] for l in S['legs']) or all(ts > l['ko'] + 36 * 3600 for l in S['legs'])
+        if locked and done:
+            hits = sum(1 for l in S['legs'] if l['r'] == 'hit')
+            X.setdefault('hist', []).append({**S, 'hits': hits, 'cols': cols(), 'ret': payout(S['legs']), 'end': now.strftime('%Y-%m-%dT%H:%M')})
+            S = None
+        elif not locked: S = None
+    if not S and len(up) >= SYS_N:
+        S = {'id': now.strftime('%Y%m%d%H%M'), 'legs': [{k: r[k] for k in ('d', 'c', 't', 'h', 'a', 'l', 'x', 'o', 'sc', 'ko')} for r in up[:SYS_N]]}
+        for l in S['legs']: l['r'] = None
+    X['sys'] = S
+    X['cols'] = cols()
+    # εναλλακτικές: όταν κάποιοι αγώνες του συστήματος άρχισαν, οι επόμενοι καλύτεροι που δεν έχουν αρχίσει
+    inS = {(l['d'], l['c']) for l in (S or {}).get('legs') or []}
+    X['alt'] = [{k: r[k] for k in ('d', 'c', 't', 'h', 'a', 'l', 'x', 'o', 'sc', 'ko')} for r in up if (r['d'], r['c']) not in inS][:SYS_N] \
+        if S and any(l['ko'] <= ts for l in S['legs']) else []
+    # ---- Χ της ημέρας: ο καλύτερος κάθε μέρας· κλειδώνει στη σέντρα του ----
+    D = X.get('day') or {}
+    days = sorted({d for d in CP if d >= (now + timedelta(hours=2)).date().isoformat()})
+    for d in days:
+        cur = D.get(d)
+        if cur and cur['ko'] <= ts: continue
+        best = next((r for r in up if r['d'] == d), None)
+        D[d] = {k: best[k] for k in ('d', 'c', 't', 'h', 'a', 'l', 'x', 'o', 'sc', 'ko')} if best else None
+    for d, v in D.items():
+        if v: v['r'] = res_of(A, v)
+    keep = (now + timedelta(hours=2) - timedelta(days=120)).date().isoformat()
+    X['day'] = {d: v for d, v in D.items() if d >= keep}
+    X['hist'] = [h for h in X.get('hist') or [] if h.get('end', '') >= keep]
+    X['top'] = [{k: r[k] for k in ('d', 'c', 'sc', 'o')} for r in ok[:AI_TOP * 2]]   # για τον έλεγχο AI και τη σελίδα ελέγχου
+    X['n'] = len(C)
+    X['at'] = (now + timedelta(hours=2)).strftime('%Y-%m-%dT%H:%M')
+    save(OUT, X)
+    cleanup()
+    return {'cand': len(C), 'sys': bool(S), 'days': sum(1 for d in days if D.get(d))}
+
+def cleanup():
+    """Σβήνει ό,τι έμεινε από τον παλιό κανόνα Χ στα αρχεία (xs, λίστα 'x', κρίσεις AI 'x')."""
+    for p, fix in ((f'{WWW}/data/arch.json', 'arch'), (f'{WWW}/data/aimark.json', 'mark')):
+        D = load(p); ch = False
+        if not isinstance(D, dict) or not os.access(p, os.W_OK): continue
+        for day in D.values():
+            if not isinstance(day, dict): continue
+            for e in day.values():
+                if not isinstance(e, dict): continue
+                if fix == 'arch':
+                    if 'xs' in e: e.pop('xs'); ch = True
+                    if isinstance(e.get('ls'), dict) and 'x' in e['ls']: e['ls'].pop('x'); ch = True
+                    if isinstance(e.get('ai'), dict) and 'x' in e['ai']: e['ai'].pop('x'); ch = True
+                elif 'x' in e: e.pop('x'); ch = True
+        if ch:
+            try: save(p, D)
+            except Exception as e: print('xsys cleanup', p, e)
+
+if __name__ == '__main__':
+    print(json.dumps(build(), ensure_ascii=False))

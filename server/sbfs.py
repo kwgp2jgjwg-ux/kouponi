@@ -5,7 +5,7 @@
 και προϊστορία έως 20% (4+ αναμετρήσεις) ή έως 28% (5+ τα τελευταία 3 χρόνια). Όλα με το σκορ της κανονικής διάρκειας.
 Κανόνες ανά τύπο αγώνα (match_type): πρωτάθλημα · κύπελλο (διόρθωση κατηγορίας) · 1ος/ρεβάνς διπλών αγώνων ·
 τελικός/Σούπερ Καπ (ουδέτερο γήπεδο χωρίς έδρα, γκολ ×0.90).
-Γράφει /var/www/smartbet/data/sb_<D>.json = {"date","updated","m": {κωδικός: ανάλυση}}."""
+Γράφει /var/www/smartbet/data/sb_<D>.json = {"date","updated","m": {κωδικός: ανάλυση}} και, μέσω xsys.py, το data/xsys.json (Χ)."""
 import json, os, re, sys, time
 from datetime import datetime, timedelta, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -148,45 +148,15 @@ def ag_rec(m, g=None):
            'away': {ren(r[1]): [r[4], r[5], r[6], r[7], r[8]] for r in L.get('away') or []}}
     return rec if rec['home'] and rec['away'] else None
 
-XRULE = {'season': (.30, 8), 'venue': (.25, 4), 'h2': (.30, 3)}
-def xrule(x):
-    """Κανόνας Χ (ο μόνος): και οι δύο ομάδες 30%+ ισοπαλίες στη σεζόν (8+ αγώνες), γηπεδούχος 25%+ εντός και
-    φιλοξενούμενος 25%+ εκτός (4+ αγώνες), μεταξύ τους 30%+ (3+ αγώνες). Πραγματικοί αριθμοί· χωρίς στοιχεία δεν μπαίνει.
-    Επιστρέφει τη σειρά (μεγαλύτερο = πιο δυνατό) ή None."""
-    def ok(k, need, n):
-        r = x.get(k); return bool(r) and r[1] >= n and r[0] / r[1] >= need
-    S, V, H = XRULE['season'], XRULE['venue'], XRULE['h2']
-    nv = bool(x.get('nv'))
-    if not (ok('htr', *S) and ok('atr', *S) and (nv or (ok('hdr', *V) and ok('adr', *V))) and ok('h2r', *H)): return None
-    f = lambda k: x[k][0] / x[k][1]
-    ven = (f('htr') + f('atr')) if nv else (f('hdr') + f('adr'))
-    return round((f('htr') + f('atr')) * .15 + ven * .15 + f('h2r') * .2 + x['px'] * .2, 4)
-
-def xprofile(m, g, res, shH, saA, h2hs, neutral=False):
-    """Στοιχεία Χ του αγώνα με πραγματικούς αριθμούς και αν περνάει τον κανόνα Χ (xrule)."""
-    px = (res.get('p') or {}).get('Χ')
-    if px is None: return None
+def xinfo(m, g, h2hs):
+    """Στοιχεία για τον βαθμό Χ (xsys.py): ισοπαλίες των ομάδων στη σεζόν [Χ, αγώνες] και στην προϊστορία."""
     L = (g or {}).get('st') if g and (g.get('st') or {}).get('total') else AG['st'].get(_nz(m.get('l')))
-    ld = None; th = ta = hh = aa = None
+    out = {}
     if L and L.get('total'):
-        P = sum(r[2] for r in L['total']); D = sum(r[5] for r in L['total'])
-        ld = D / P if P >= 20 else None
         th = _find(L['total'], (g or {}).get('h') or m['h']) or _find(L['total'], m['h'])
         ta = _find(L['total'], (g or {}).get('a') or m['a']) or _find(L['total'], m['a'])
-        hh = th and _find(L.get('home') or [], th[1]); aa = ta and _find(L.get('away') or [], ta[1])
-    # ΜΟΝΟ πραγματικοί αριθμοί [ισοπαλίες, αγώνες]: σεζόν, εντός (γηπεδούχος), εκτός (φιλοξενούμενος), μεταξύ τους
-    out = {'px': round(px, 3)}
-    if ld is not None: out['ld'] = round(ld, 3)
-    if th and th[2]: out['htr'] = [th[5], th[2]]
-    if ta and ta[2]: out['atr'] = [ta[5], ta[2]]
-    if hh and hh[2]: out['hdr'] = [hh[5], hh[2]]
-    elif shH:
-        hs = [r for r in shH if r['v'] == 'H']
-        if hs: out['hdr'] = [sum(r['gf'] == r['ga'] for r in hs), len(hs)]
-    if aa and aa[2]: out['adr'] = [aa[5], aa[2]]
-    elif saA:
-        as_ = [r for r in saA if r['v'] == 'A']
-        if as_: out['adr'] = [sum(r['gf'] == r['ga'] for r in as_), len(as_)]
+        if th and th[2]: out['htr'] = [th[5], th[2]]
+        if ta and ta[2]: out['atr'] = [ta[5], ta[2]]
     h2 = list(h2hs or [])
     if not h2 and g:
         for r in g.get('h2') or []:
@@ -194,10 +164,7 @@ def xprofile(m, g, res, shH, saA, h2hs, neutral=False):
             if mm: h2.append((int(mm.group(1)), int(mm.group(2))))
         h2 = h2[:10]  # η γραμμή του τωρινού αγώνα δεν έχει σκορ, οπότε δεν μετράει
     if h2: out['h2r'] = [sum(a == b for a, b in h2), len(h2)]
-    if neutral: out['nv'] = 1   # ουδέτερο γήπεδο: ο κανόνας Χ δεν κοιτάει εντός/εκτός
-    r = xrule(out)
-    if r: out['ok'] = 1; out['s'] = r
-    return out
+    return out or None
 
 def _comp(t):
     """«ΚΥΠΡΟΣ: 1η Κατηγορία: PHASE 1» → ('ΚΥΠΡΟΣ', '1η Κατηγορία')"""
@@ -462,10 +429,10 @@ def analyse(m, fd, now_ts, mk=None, g=None):
                    tops=[f'{i}-{j}' for _, i, j in sorted(((M[i][j], i, j) for i in range(n) for j in range(n) if C.sb_grade(k, i, j)), reverse=True)[:3]] if k else None)
     if isinstance(res.get('_ai'), dict): res['_ai'].update(mt=mt, **({'neutral': 1} if neutral else {}), **({'lead1': list(lead1)} if lead1 else {}))
     try:
-        xs = xprofile(m, g, res, sH, sA, h2hs, neutral)
-        if xs: res['xs'] = xs
+        xd = xinfo(m, g, h2hs)
+        if xd: res['xd'] = xd
     except Exception as e:
-        print('xprofile', m.get('c'), e)
+        print('xinfo', m.get('c'), e)
     facts_check(CUR['d'], m, res)
     # αποδόσεις: ΜΟΝΟ για να κρυφτεί ό,τι είναι κάτω από 1.30 (ο άσσος/διπλός από το κουπόνι)
     if res.get('pick'):
@@ -476,8 +443,8 @@ def analyse(m, fd, now_ts, mk=None, g=None):
 
 LIST_NEED = 60   # Over 2.5 / Γκολ-Γκολ: 60%+ (στρογγυλεμένο), όπως οι καρτέλες της εφαρμογής
 def lists_of(m, mk, res):
-    """Σε ποιες λίστες της εφαρμογής μπαίνει ο αγώνας: 'o' Over 2.5, 'gg' Γκολ-Γκολ, 'x' Χ → [πιθανότητα, απόδοση].
-    Ίδιοι κανόνες με τις καρτέλες: 60%+ και όχι απόδοση κάτω από 1.30· Χ μόνο με τον κανόνα Χ."""
+    """Σε ποιες λίστες της εφαρμογής μπαίνει ο αγώνας: 'o' Over 2.5, 'gg' Γκολ-Γκολ → [πιθανότητα, απόδοση].
+    Ίδιοι κανόνες με τις καρτέλες: 60%+ και όχι απόδοση κάτω από 1.30. Το Χ βγαίνει χωριστά (xsys.py)."""
     P = res.get('p') or {}; out = {}
     se = res.get('season') or [0, 0]
     lead = res.get('lead1')
@@ -489,8 +456,6 @@ def lists_of(m, mk, res):
         o = C.sb_odd_of(m, mk, k)
         if o and o < 1.30: continue
         out[key] = [round(p, 3), o]
-    xs = res.get('xs') or {}
-    if xs.get('ok') and not (res.get('mt') == 'leg2' and lead and abs(lead[0] - lead[1]) >= 1): out['x'] = [xs['px'], C.sb_odd_of(m, mk, 'Χ')]
     return out
 
 def coupons_merged(B):
@@ -509,7 +474,7 @@ ARCH = f'{WWW}/data/arch.json'
 def archive(d, c, R, M, now, MK=None):
     """Απολογισμός: κρατά την πρόταση κάθε αγώνα όπως ήταν στην έναρξη και το τελικό σκορ (60 μέρες).
     Κρατά και ό,τι χρειάζονται οι λίστες της εφαρμογής για να δείχνουν τον αγώνα «κλειδωμένο» μετά τη σέντρα:
-    πιθανότητες (P), κανόνα Χ (xs) και αποδόσεις ΟΠΑΠ (mo, mk) της στιγμής πριν την έναρξη."""
+    πιθανότητες (P) και αποδόσεις ΟΠΑΠ (mo, mk) της στιγμής πριν την έναρξη."""
     A = load(ARCH, {}) or {}
     day = A.setdefault(d, {})
     LJ = load(f'{WWW}/live.json', {}) or {}
@@ -528,7 +493,6 @@ def archive(d, c, R, M, now, MK=None):
                 mk = {kk: v[0] for kk, v in (AM.get(k) or {}).items() if kk in a['ls'] and isinstance(v, list)}
                 if mk: e['ai'] = mk
             if a.get('p'): e['P'] = a['p']
-            if a.get('xs'): e['xs'] = a['xs']
             if a.get('nt'): e['nt'] = 1
             if m.get('o'): e['mo'] = m['o']
             q = {kk: v for kk, v in ((MK or {}).get(k) or {}).items() if kk in ('dc', 'ou', 'ou15', 'gg')}
@@ -610,6 +574,9 @@ def run(now=None):
         p = f'{WWW}/data/sb_{d}.json'
         json.dump(doc, open(p + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(p + '.tmp', p)
         out[d] = {k: sum(1 for v in R.values() if v.get('verdict') == k) for k in ('play', 'low', 'avoid', 'pending')}
+    try:   # Χ της ημέρας και Σύστημα Χ (ο μόνος τρόπος για Χ)
+        import xsys; out['x'] = xsys.build(now)
+    except Exception as e: print('xsys', e)
     return out
 
 if __name__ == '__main__':

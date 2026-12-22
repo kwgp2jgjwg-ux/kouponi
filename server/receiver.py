@@ -183,7 +183,7 @@ def save_sub(b):
         watch = []
         for w in (b.get('watch') or [])[:200]:
             if re.fullmatch(r'\d{4}-\d\d-\d\d', str(w.get('d', ''))) and str(w.get('c', '')).isdigit():
-                watch.append({'d': w['d'], 'c': int(w['c']), 'k': str(w.get('k', ''))[:20], 'slip': str(w.get('slip', ''))[:40]})
+                watch.append({'d': w['d'], 'c': int(w['c']), 'k': str(w.get('k', ''))[:20], 'slip': str(w.get('slip', ''))[:40], **({'mn': int(w['mn'])} if str(w.get('mn', '')).isdigit() else {})})
         pr = {k: bool((b.get('prefs') or {}).get(k, True)) for k in ('goals', 'slips', 'favs', 'comeback', 'sys', 'morning', 'odds')}
         follow = []   # 🔔 αγώνες που παρακολουθεί ο χρήστης, με τις ειδοποιήσεις που διάλεξε
         for f in (b.get('follow') or [])[:100]:
@@ -1121,19 +1121,18 @@ def ai_upgrade():
 MARK_OUT = '/var/www/smartbet/data/aimark.json'
 MARK_LOCK = threading.Lock()
 MARK_LIM = 80   # κρίσεις (αγώνες) την ημέρα, δικό τους όριο
-MARK_NM = {'o': 'Over 2.5', 'gg': 'Γκολ-Γκολ (σκοράρουν και οι δύο)', 'x': 'Ισοπαλία (Χ)'}
-MARK_PROMPT = """Είσαι αναλυτής ποδοσφαίρου. Το πρόγραμμα έβαλε αυτόν τον αγώνα σε μία ή περισσότερες λίστες (Over 2.5, Γκολ-Γκολ, Ισοπαλία).
+MARK_NM = {'o': 'Over 2.5', 'gg': 'Γκολ-Γκολ (σκοράρουν και οι δύο)'}
+MARK_PROMPT = """Είσαι αναλυτής ποδοσφαίρου. Το πρόγραμμα έβαλε αυτόν τον αγώνα σε μία ή περισσότερες λίστες (Over 2.5, Γκολ-Γκολ).
 Σου δίνω τα στοιχεία του αγώνα και, για κάθε λίστα, την πιθανότητα που βγάζει το πρόγραμμα. Δεν σου δίνω αποδόσεις: κρίνε μόνο από το ποδόσφαιρο.
 Για ΚΑΘΕ λίστα πες αν συμφωνείς ότι αξίζει να παιχτεί:
 - Over 2.5 και Γκολ-Γκολ: συμφωνείς μόνο αν η δική σου πιθανότητα είναι 60% ή παραπάνω.
-- Ισοπαλία: μια ισοπαλία σπάνια ξεπερνά το 35%. Συμφωνείς μόνο αν η δική σου πιθανότητα για Χ είναι 30% ή παραπάνω και τα στοιχεία (ισοπαλίες στη σεζόν, εντός/εκτός, μεταξύ τους, ισορροπία δυνάμεων, κίνητρο) δείχνουν πραγματικά ισοπαλία.
 - Λάβε υπόψη την προϊστορία συνολικά και στην έδρα του αγώνα, τη φόρμα, τις απουσίες και το πλαίσιο (κύπελλο, κίνητρο, ξεκούραση).
 - Το «why» είναι ΜΙΑ σύντομη πρόταση στα ελληνικά με συγκεκριμένο νούμερο από τα στοιχεία. Μην αναφέρεις πηγές, αποδόσεις ή ότι είσαι AI.
 Απάντησε ΠΑΝΤΑ καλώντας το εργαλείο «krisi» (χωρίς άλλο κείμενο)."""
 MARK_TOOL = {'name': 'krisi', 'description': 'Συμφωνείς ή όχι με κάθε λίστα του αγώνα.',
              'input_schema': {'type': 'object', 'required': ['items'], 'properties': {
                  'items': {'type': 'array', 'items': {'type': 'object', 'required': ['key', 'agree', 'pc', 'why'], 'properties': {
-                     'key': {'type': 'string', 'enum': ['o', 'gg', 'x']},
+                     'key': {'type': 'string', 'enum': ['o', 'gg']},
                      'agree': {'type': 'boolean', 'description': 'true αν συμφωνείς ότι αξίζει να παιχτεί'},
                      'pc': {'type': 'integer', 'minimum': 0, 'maximum': 100, 'description': 'η δική σου πιθανότητα να βγει'},
                      'why': {'type': 'string', 'description': 'μία σύντομη πρόταση με νούμερο'}}}},
@@ -1187,7 +1186,7 @@ def ai_mark(maxn=6):
         try: T = {str(m['c']): m['t'] for m in ((json.load(open('/var/www/smartbet/data/cpl.json', encoding='utf-8')) or {}).get('coupons') or {}).get(d, {}).get('matches') or []}
         except Exception: T = {}
         for c, a in R.items():
-            ls = (a or {}).get('ls') or {}
+            ls = {k: v for k, v in ((a or {}).get('ls') or {}).items() if k in MARK_NM}
             if not ls or c not in T: continue
             try: ko = datetime.strptime(f'{d} {T[c]}', '%Y-%m-%d %H:%M')
             except Exception: continue
@@ -1203,6 +1202,65 @@ def ai_mark(maxn=6):
         try: err = ai_mark_one(d, c, need)
         except Exception as ex: err = str(ex)
         print('ai-mark', d, c, ','.join(need), err or 'ok')
+
+# ===== Χ: το AI ελέγχει τους καλύτερους υποψήφιους (xsys.py) και ΜΟΝΟ αφαιρεί όσους έχουν σοβαρό λόγο εναντίον =====
+XAI_OUT = '/var/www/smartbet/data/xai.json'
+XAI_LOCK = threading.Lock()
+XAI_PROMPT = """Είσαι αναλυτής ποδοσφαίρου. Το πρόγραμμα διάλεξε αυτόν τον αγώνα ως πιθανή ισοπαλία (Χ στο 90΄) από τις αποδόσεις, την ισορροπία των ομάδων,
+τις ισοπαλίες τους στη σεζόν και την προϊστορία. Η δουλειά σου είναι ΜΟΝΟ να βρεις αν υπάρχει ΣΟΒΑΡΟΣ λόγος να ΜΗΝ μπει:
+- μια ομάδα πρέπει οπωσδήποτε να κερδίσει (π.χ. τελευταία αγωνιστική για άνοδο/παραμονή, ρεβάνς όπου χρειάζεται νίκη, όμιλος που θέλει νίκη),
+- σοβαρές απουσίες που χαλάνε την ισορροπία (πολλοί βασικοί εκτός στη μία ομάδα),
+- κάτι άλλο συγκεκριμένο και επιβεβαιωμένο από τα στοιχεία (π.χ. μία ομάδα παίζει με ρεζέρβες).
+Αν δεν υπάρχει τέτοιος λόγος, veto = false. Μην αφαιρείς για γενικούς λόγους ή επειδή «μπορεί να κερδίσει κάποιος».
+Το «why» είναι ΜΙΑ σύντομη πρόταση στα ελληνικά. Μην αναφέρεις πηγές, αποδόσεις ή ότι είσαι AI.
+Απάντησε ΠΑΝΤΑ καλώντας το εργαλείο «xelegxos» (χωρίς άλλο κείμενο)."""
+XAI_TOOL = {'name': 'xelegxos', 'description': 'Υπάρχει σοβαρός λόγος να μην μπει ο αγώνας ως Χ;',
+            'input_schema': {'type': 'object', 'required': ['veto', 'why'], 'properties': {
+                'veto': {'type': 'boolean', 'description': 'true ΜΟΝΟ με σοβαρό, συγκεκριμένο λόγο εναντίον της ισοπαλίας'},
+                'why': {'type': 'string', 'description': 'μία σύντομη πρόταση'}}}}
+XAI_LIM = 30   # έλεγχοι την ημέρα, δικό τους όριο
+XAIUP = {}
+
+def xai_check(maxn=4):
+    """Ελέγχει τους 10 καλύτερους υποψήφιους Χ που δεν έχουν αρχίσει και δεν έχουν ελεγχθεί."""
+    if not aikey(): return
+    try: XS = json.load(open('/var/www/smartbet/data/xsys.json', encoding='utf-8')) or {}
+    except Exception: return
+    try: V = json.load(open(XAI_OUT, encoding='utf-8')) or {}
+    except Exception: V = {}
+    now = ath_now().replace(tzinfo=None); done = 0; checked = 0
+    for r in XS.get('top') or []:
+        if checked >= 10: break
+        d, c = r['d'], str(r['c'])
+        if c in (V.get(d) or {}): checked += 1; continue
+        try: CP = {str(m['c']): m for m in (((json.load(open('/var/www/smartbet/data/cpl.json', encoding='utf-8')) or {}).get('coupons') or {}).get(d) or {}).get('matches') or []}
+        except Exception: CP = {}
+        m = CP.get(c)
+        if not m: continue
+        try:
+            if now >= datetime.strptime(f"{d} {m['t']}", '%Y-%m-%d %H:%M') - timedelta(minutes=5): continue
+        except Exception: continue
+        checked += 1
+        if done >= maxn or time.time() - XAIUP.get(f'{d}|{c}', 0) < 1800: continue
+        cp = '/var/lib/smartbet/ai_count.json'; today = ath_now().date().isoformat()
+        try: cnt = json.load(open(cp, encoding='utf-8'))
+        except Exception: cnt = {}
+        if cnt.get('d') != today: cnt = {'d': today, 'n': 0}
+        if cnt.get('xai', 0) >= XAI_LIM or cost_today() >= DAY_LIMIT: print('xai: όριο ημέρας'); return
+        cnt['xai'] = cnt.get('xai', 0) + 1; json.dump(cnt, open(cp, 'w', encoding='utf-8'))
+        XAIUP[f'{d}|{c}'] = time.time(); done += 1
+        D, txt = ai_dossier(d, c)
+        if not D: continue
+        j, err = claude_call(XAI_PROMPT, txt, XAI_TOOL, 500, search=0)
+        print('xai', d, c, err or j)
+        if err or not isinstance((j or {}).get('veto'), bool): continue
+        with XAI_LOCK:
+            try: V = json.load(open(XAI_OUT, encoding='utf-8')) or {}
+            except Exception: V = {}
+            V.setdefault(d, {})[c] = [1 if j['veto'] else 0, str(j.get('why') or '')[:300]]
+            keep = (ath_now().date() - timedelta(days=3)).isoformat()
+            V = {k: v for k, v in V.items() if k >= keep}
+            json.dump(V, open(XAI_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(XAI_OUT + '.tmp', XAI_OUT)
 
 # ===== 🎯 Δελτίο ημέρας: 2-3 επιλογές που συμφωνούν ανάλυση ΚΑΙ AI, συνολική απόδοση γύρω στο 2.00 =====
 DAILY_OUT = '/var/www/smartbet/data/daily.json'
@@ -1265,6 +1323,9 @@ AIUP = {}
 
 def ai_upgrade_loop():
     time.sleep(90)
+    try:   # ο παλιός κανόνας Χ δεν υπάρχει πια: σβήνονται οι παλιές κρίσεις AI για «Χ»
+        import xsys; xsys.cleanup()
+    except Exception as e: print('x-cleanup', e)
     while True:
         try: ai_upgrade()
         except Exception as e: print('ai-upgrade', e)
@@ -1272,6 +1333,8 @@ def ai_upgrade_loop():
         except Exception as e: print('ai-mark', e)
         try: daily_build()
         except Exception as e: print('daily', e)
+        try: xai_check()
+        except Exception as e: print('xai', e)
         time.sleep(300)
 
 def learn_loop():
