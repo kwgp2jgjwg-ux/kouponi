@@ -198,9 +198,24 @@ def loop():
             if not (sub.get('prefs') or {}).get('comeback', True): continue
             for mid, t, b in CB: send(sub, t, b, f'cb{mid}', dead)
     cbs = {k: v for k, v in cbs.items() if time.time() - v < 86400}
+    # 🖥️ Ο υπολογιστής σταμάτησε να στέλνει κουπόνι (πάνω από 60' χωρίς αποστολή): ειδοποίηση, ξανά κάθε 3 ώρες, και όταν ξαναρχίσει
+    pc = st.get('pc') or {}
+    try:
+        last = max([os.path.getmtime(f'{WWW}/data/{f}') for f in ('agones.json', 'opap.json') if os.path.exists(f'{WWW}/data/{f}')] or [0])
+        gap = (time.time() - last) / 60 if last else 0
+        if last and gap > 60 and time.time() - (pc.get('sent') or 0) > 3 * 3600:
+            for sid, sub in subs.items():
+                if (sub.get('prefs') or {}).get('sys', True):
+                    send(sub, '🖥️ Το κουπόνι δεν ενημερώνεται', f'Ο υπολογιστής δεν έχει στείλει κουπόνι εδώ και {int(gap // 60)} ώρ. {int(gap % 60)} λεπ. Άνοιξέ τον με το Chrome (και δες ότι υπάρχει η επέκταση SmartBet).', 'pcdown', dead)
+            pc = {'sent': time.time(), 'down': 1}
+        elif last and gap <= 15 and pc.get('down'):
+            for sid, sub in subs.items():
+                if (sub.get('prefs') or {}).get('sys', True): send(sub, '✅ Το κουπόνι ενημερώνεται ξανά', 'Ο υπολογιστής στέλνει κανονικά.', 'pcdown', dead)
+            pc = {}
+    except Exception as e: print('pc', e)
     for sid in dead: subs.pop(sid, None)
     if dead: save(SUBS, subs)
-    save(STATE, {'m': cur, 'slip': {k: v for k, v in sst.items() if k.split('|')[0] in subs}, 'cb': cbs, 'at': time.time()})
+    save(STATE, {'m': cur, 'slip': {k: v for k, v in sst.items() if k.split('|')[0] in subs}, 'cb': cbs, 'pc': pc, 'at': time.time()})
 
 if __name__ == '__main__':
     # τρέχει μόλις αλλάξει το live.json (ανανεώνεται κάθε ~15''), ώστε τα γκολ να φεύγουν αμέσως
