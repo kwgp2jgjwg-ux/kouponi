@@ -187,7 +187,7 @@ function secR(){const v = SEC === 'r' ? 'o' : SEC.slice(2);
    <div class="sec" style="margin:0 0 8px"><div class="big"><div class="c ${pclass(w/n)}">${pc(w/n)}</div><div><b>${w} από ${n} σωστά</b><span>όλα τα ${nm} της λίστας</span></div></div>
    <div class="big" style="margin-top:10px"><div class="c ${pclass(aw/an)}">${pc(aw/an)}</div><div><b>${aw} από ${an} σωστά</b><span>μόνο όσα ${nm} συμφώνησε το 🤖 AI</span></div></div></div>
    <h2>Χθες: 3/4 σωστά · με ✔ AI: 2/3</h2><div class="list">${ex.map((s, i) => `<div class="row"><div class="cd"><b>${130 + i}</b><small>20:00</small></div><div><div class="tm">${s[0]}</div><div class="lg">${lbl} · 🤖 ${s[3] ? '✔' : '✖'}</div></div><div class="pk"><b class="${ok(s, i) ? 'won' : 'lost'}">${s[1]} ${ok(s, i) ? '✔' : '✖'}</b></div></div>`).join('')}</div>`}
-function render(){$('o').innerHTML = SEC === 'x' ? secX() : SEC === 'g' || SEC === 'gg' ? secG() : secR();
+function render(){$("o").className = ""; $("o").innerHTML = SEC === 'x' ? secX() : SEC === 'g' || SEC === 'gg' ? secG() : secR();
   document.querySelectorAll('main>.chips button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s[0] === SEC[0] || (b.dataset.s === 'g' && SEC === 'gg')))}
 document.addEventListener('click', e => {const b = e.target.closest('[data-s]'); if (!b) return; SEC = b.dataset.s; render(); scrollTo(0, 0)});
 load().then(render).catch(e => $('o').textContent = 'Σφάλμα: ' + e);
