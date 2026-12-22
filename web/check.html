@@ -91,6 +91,16 @@ async function run(){
     for (const d of days){ S.day = d; S.flt = 'all'; for (const r of f('rowsFor')(d).R) if (f('isFin')(d, r.m)) fe2.push(d + ' ' + r.m.c);
       S.flt = 'fin'; for (const r of f('rowsFor')(d).R) if (!f('isFin')(d, r.m)) fe3.push(d + ' ' + r.m.c) }
     chk(!fe2.length && !fe3.length, '«Όλοι»: μόνο αγώνες που δεν τελείωσαν · «🏁 Τελικά»: μόνο αγώνες που τελείωσαν', fe2.concat(fe3).join('\n')) }
+  { // 🔴 Live: ίδιοι αγώνες με όσους δείχνει σε εξέλιξη το ζωντανό σκορ· κανένας αγώνας «χαμένος» (άρχισε, χωρίς σκορ)
+    const le = [], lost = [], now = Date.now(); let ln = 0; const d0 = f('ymd')(0);
+    for (const d of days){ S.day = d; S.flt = 'live';
+      const want = (D.cp[d].matches || []).filter(m => {const l = f('live')(d, m); return l && (l.st === 'live' || l.st === 'ht')}).map(m => m.c).sort((a,b) => a-b);
+      const got = f('rowsFor')(d).R.map(r => r.m.c).sort((a,b) => a-b); ln += got.length;
+      if (want.join() !== got.join()) le.push(`${d}: παίζονται ${want.join(',') || '—'} · στο Live ${got.join(',') || '—'}`);
+      if (d === d0) for (const m of D.cp[d].matches || []){ const ko = new Date(d + 'T' + m.t + ':00+02:00').getTime(), l = f('live')(d, m);
+        if (now > ko + 10*60000 && now < ko + 100*60000 && !(l && l.st !== 'sched')) lost.push(`${m.c} ${m.h}–${m.a} (${m.t}): άρχισε αλλά δεν έχει ζωντανό σκορ`) } }
+    chk(!le.length, `🔴 Live: δείχνει ακριβώς τους αγώνες του κουπονιού που παίζονται τώρα (${ln})`, le.join('\n'));
+    add(lost.length ? 'warn' : 'ok', 'Ζωντανό σκορ: κάθε αγώνας του κουπονιού που άρχισε φαίνεται στο Live' + (lost.length ? ' (λείπουν ' + lost.length + ')' : ''), lost.join('\n')) }
   Object.assign(S, save);
 
   /* 5. Χ: ένας κανόνας με πραγματικούς αριθμούς, ξαναμετρημένος εδώ ανεξάρτητα */

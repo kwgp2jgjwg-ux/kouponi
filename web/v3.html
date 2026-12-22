@@ -263,7 +263,10 @@ function rowsFor(d){
     case 'x': {const o = R.filter(up).map(r => ({...r, xr: xRule(r.a)})).filter(r => r.xr).map(r => ({...r, k:'Χ', p:r.a.xs.px, o:oo(r)['Χ'], low:false, mk:'x'}));
       return {R: o.sort((x,y) => y.xr.s - x.xr.s), note: X_NOTE}}
     case 'fav': return {R: R.filter(r => fav(r.m.h) || fav(r.m.a)), note: (S.favs.length ? 'Οι αγώνες των ομάδων που ακολουθείς. Προσθέτεις ομάδα με το ☆ μέσα στον αγώνα.' : 'Δεν ακολουθείς ακόμη ομάδες. Άνοιξε έναν αγώνα και πάτα ☆ δίπλα στην ομάδα.') + (ls.get('favImp', false) ? '' : '<br><button class="btn" data-favimp="1" style="margin-top:8px">⭐ Φέρε τις ομάδες της παλιάς εφαρμογής</button>')};
-    case 'live': return {R: R.filter(r => {const l = live(d, r.m); return l && (l.st === 'live' || l.st === 'ht')}), note:'Αγώνες σε εξέλιξη (ενημέρωση κάθε 30 δευτερόλεπτα το πολύ).'};
+    case 'live': {const L = R.filter(r => {const l = live(d, r.m); return l && (l.st === 'live' || l.st === 'ht')});
+      if (L.length) return {R: L, note:'Αγώνες του κουπονιού σε εξέλιξη (ενημέρωση κάθε 30 δευτερόλεπτα το πολύ).'};
+      const nx = R.filter(r => {const l = live(d, r.m); return !(l && l.st !== 'sched') && Date.now() < new Date(d+'T'+r.m.t+':00+02:00').getTime()}).sort((x,y) => x.m.t.localeCompare(y.m.t))[0];
+      return {R: [], note: (d === ymd(0) ? 'Αυτή τη στιγμή δεν παίζεται κανένας αγώνας του κουπονιού.' : 'Δεν παίζεται κανένας αγώνας αυτής της μέρας τώρα.') + (nx ? ` Επόμενος: <b>${nx.m.c}</b> ${esc(nx.m.h)} – ${esc(nx.m.a)} στις <b>${esc(nx.m.t)}</b>.` : ' Δεν έχει άλλους αγώνες σήμερα.')}}
     case 'fin': {const F = R.filter(r => isFin(d, r.m)).sort((x,y) => y.m.t.localeCompare(x.m.t) || x.m.c - y.m.c), P = F.filter(r => r.play), w = P.filter(r => {const l = live(d, r.m); return settle(r.k, l.hg, l.ag)}).length;
       return {R: F, note: F.length ? `${esc(dayLbl(d))}: <b>${F.length}</b> τελικά${P.length ? ` · προτάσεις <b>${w}/${P.length}</b> σωστές` : ''}. Δίπλα σε κάθε αγώνα: ✓ βγήκε / ✗ δεν βγήκε η πρόταση (ή, αχνά, το «αν έπαιζες κάτι»).` : 'Δεν έχει τελειώσει ακόμη κανένας αγώνας αυτής της ημέρας.'}}
     case 'my': return {R: myRows(), note:'Οι αγώνες που διάλεξες με 📌 και όσοι έχουν 🔔. Πρώτα όσοι παίζονται τώρα, μετά οι επόμενοι, στο τέλος όσοι τελείωσαν. Φεύγουν μόνοι τους την επόμενη μέρα.'};
@@ -327,12 +330,12 @@ function renderGames(){
   const {R, note} = rowsFor(S.day);
   $('main').innerHTML = `<div class="chips flt">${FLT.map(([k,l]) => `<button data-flt="${k}" aria-pressed="${S.flt===k}">${l}</button>`).join('')}</div>
    <div class="tools"><input type="search" id="q" placeholder="Ομάδα, πρωτάθλημα ή κωδικός" value="${esc(S.q)}"><label class="tog"><input type="checkbox" id="onlyCp" ${S.onlyCp?'checked':''}>Μόνο κουπόνι</label></div>
-   ${note ? `<div class="note">${note}</div>` : ''}
+   ${note && !(S.flt === 'live' && !R.length) ? `<div class="note">${note}</div>` : ''}
    ${S.flt === 'goals' ? `<div class="chips"><button data-gv="over" aria-pressed="${S.gView!=='gg'}">Over 2.5</button><button data-gv="gg" aria-pressed="${S.gView==='gg'}">Γκολ-Γκολ</button></div>` : ''}
    ${S.flt === 'x' ? `<div class="chips"><button data-xv="day" aria-pressed="${S.xView!=='sys'}">Της ημέρας</button><button data-xv="sys" aria-pressed="${S.xView==='sys'}">🎯 Συστήματα Χ (4 ημέρες)</button></div>` : ''}
    ${S.flt === 'fav' && S.favs.length ? `<div class="chips"><button data-favv="day" aria-pressed="${S.favView!=='all'}">Αγώνες ημέρας</button><button data-favv="all" aria-pressed="${S.favView==='all'}">Όλες οι ομάδες (${favMain().length})</button></div>` : ''}
    ${S.flt === 'play' ? dailyBox(S.day) : ''}
-   ${S.flt === 'x' && S.xView === 'sys' ? xSysHtml() : S.flt === 'fav' && S.favView === 'all' ? favAllHtml() : (S.flt === 'fav' && S.favs.length ? favAiBox(S.day) : '') + (R.length ? `<div class="list">${R.map(rowHtml).join('')}</div>` : '<div class="empty">Κανένας αγώνας εδώ.</div>')}`;
+   ${S.flt === 'x' && S.xView === 'sys' ? xSysHtml() : S.flt === 'fav' && S.favView === 'all' ? favAllHtml() : (S.flt === 'fav' && S.favs.length ? favAiBox(S.day) : '') + (R.length ? `<div class="list">${R.map(rowHtml).join('')}</div>` : `<div class="empty">${S.flt === 'live' ? '🔴 ' + note : 'Κανένας αγώνας εδώ.'}</div>`)}`;
 }
 
 /* ===== Χ: ένας κανόνας, με πραγματικούς αριθμούς (τον υπολογίζει η ανάλυση στον server: xs.ok) =====
