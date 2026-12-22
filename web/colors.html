@@ -1,0 +1,12 @@
+<!doctype html><html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
+<title>SmartBet · Χρώματα</title><style>
+body{margin:0;background:#1b1d21;color:#eee;font:15px/1.4 system-ui,-apple-system,sans-serif}
+.top{padding:calc(10px + env(safe-area-inset-top)) 10px 8px;position:sticky;top:0;background:#1b1d21;z-index:2}
+h1{font-size:17px;margin:0 0 4px}.n{font-size:12.5px;color:#aaa;margin-bottom:8px}
+.o{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
+.o button{flex:none;width:150px;text-align:left;border:2px solid #333;background:#26292e;color:#eee;border-radius:12px;padding:8px}
+.o button[aria-pressed=true]{border-color:#fff}.o b{display:block;font-size:14px}.o small{display:block;color:#aaa;font-size:11.5px;margin-top:3px}
+iframe{display:block;width:100%;height:calc(100vh - 150px);border:0;background:#000}
+</style></head><body><div class="top"><h1>Διάλεξε χρώματα</h1><div class="n">Είναι η κανονική εφαρμογή με τους σημερινούς αγώνες. Πάτα έναν αγώνα για να δεις και την καρτέλα του, και τις καρτέλες κάτω.</div><div class="o"><button data-p="0" aria-pressed="false"><b>Τωρινό</b><small>Όπως είναι τώρα (πράσινο).</small></button><button data-p="1" aria-pressed="true"><b>1. Γραφίτης & μπλε</b><small>Ουδέτερο σκούρο γκρι, μπλε για ό,τι πατιέται. Το πράσινο μένει μόνο για «κέρδισε/σωστό».</small></button><button data-p="2" aria-pressed="false"><b>2. Μαύρο & χρυσό</b><small>Σχεδόν μαύρο, χρυσό/κίτρινο για κουμπιά και προτάσεις. Πολύ έντονη αντίθεση.</small></button><button data-p="3" aria-pressed="false"><b>3. Ναυτικό μπλε & τιρκουάζ</b><small>Σκούρο μπλε φόντο, τιρκουάζ για κουμπιά. Πιο «ψυχρό», ξεκούραστο.</small></button><button data-p="4" aria-pressed="false"><b>4. Ανοιχτό (λευκό) & μπλε</b><small>Λευκό φόντο με μαύρα γράμματα και μπλε κουμπιά. Το πιο ευανάγνωστο στο φως της ημέρας.</small></button></div></div>
+<iframe id="f" src="v3.html?check=1&pal=1" title="Προεπισκόπηση"></iframe>
+<script>document.querySelector('.o').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('.o button').forEach(x=>x.setAttribute('aria-pressed',x===b));document.getElementById('f').src='v3.html?check=1'+(b.dataset.p!=='0'?'&pal='+b.dataset.p:'')};</script></body></html>

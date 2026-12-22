@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light only">
 <meta name="theme-color" content="#0a2a1f">
-<script>try{if(localStorage.getItem('thm')!=='light')document.documentElement.classList.add('dark')}catch(e){document.documentElement.classList.add('dark')}</script>
+<script>try{if(localStorage.getItem('thm')!=='light')document.documentElement.classList.add('dark')}catch(e){document.documentElement.classList.add('dark')}</script><script>try{const p=new URLSearchParams(location.search).get('pal');if(/^[1-4]$/.test(p)){document.documentElement.classList.add('pal-'+p);if(p==='4')document.documentElement.classList.remove('dark')}}catch(e){}</script>
 <title>SmartBet</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SmartBet">
 <style>
@@ -123,6 +123,35 @@ html.dark .pk .pp.lo,html.dark .pk.low .pp,html.dark .big .c.lo{background:#4f64
 html.dark .toast{background:#e2ebe5;color:#0d1813}
 html.dark header{background:#0a2a1f}
 .thm{border:0;background:rgba(255,255,255,.13);color:#fff;border-radius:999px;width:34px;height:34px;font-size:16px;flex:none}
+/* δοκιμαστικοί χρωματισμοί (μόνο με ?pal=1..4, για να διαλέξει ο χρήστης) */
+html.pal-1{--bg:#121417;--card:#1b1e23;--ink:#eef0f3;--mut:#a7afba;--line:#2c3139;--acc:#3b7cf5;--acc2:#6ea1ff;--hi:#ffc845;--w:#2fbf6a;--d:#c9a227;--l:#ff6b6b;--live:#ff4d4d;--sel:#1e335a;--okb:#16391f;--okt:#85e0a8;--nob:#4a1f24;--not:#ffb3b3;--onacc:#ffffff;color-scheme:dark}
+html.pal-1 header{background:#16191e}html.pal-1 nav.tabs{background:#16191e}html.pal-1 .days button[aria-pressed=true]{color:#1a1400}
+html.pal-1 .chips button,html.pal-1 .btn.g,html.pal-1 .sh .top .x,html.pal-1 .sh .top .bell{background:#262a31;color:var(--ink)}html.pal-1 .sh .top .bell.on{background:var(--acc)}
+html.pal-1 .chips button[aria-pressed=true],html.pal-1 .btn,html.pal-1 .pk .pp,html.pal-1 .big .c,html.pal-1 .odds button.in,html.pal-1 .odds button.in b{color:var(--onacc)}html.pal-1 .btn.g{color:var(--ink)}html.pal-1 .chips button[aria-pressed=true]{background:var(--acc)}
+html.pal-1 .bars div{background:#22262c}html.pal-1 .bars div.sel{background:var(--sel)}html.pal-1 .odds button{background:#22262c}html.pal-1 .tools input[type=search]{background:var(--card);color:var(--ink)}
+html.pal-1 .pk .pp.m,html.pal-1 .big .c.m{background:#5b7fc2;color:#fff}html.pal-1 .pk .pp.lo,html.pal-1 .pk.low .pp,html.pal-1 .big .c.lo{background:#4b5563;color:#fff}
+html.pal-1 .ag span,html.pal-1 table.st tr.me td{background:#3b3212;color:#f3d878}html.pal-1 .sl .rm{background:#4a2323}html.pal-1 .toast{background:#eef0f3;color:#121417}
+html.pal-2{--bg:#0f0f11;--card:#1a1a1d;--ink:#f3f3f3;--mut:#adadb3;--line:#2e2e33;--acc:#f0b429;--acc2:#ffd166;--hi:#f0b429;--w:#2fbf6a;--d:#c9a227;--l:#ff6b6b;--live:#ff4d4d;--sel:#3a2f10;--okb:#16391f;--okt:#85e0a8;--nob:#4a1f24;--not:#ffb3b3;--onacc:#141414;color-scheme:dark}
+html.pal-2 header{background:#141416}html.pal-2 nav.tabs{background:#141416}html.pal-2 .days button[aria-pressed=true]{color:#141414}
+html.pal-2 .chips button,html.pal-2 .btn.g,html.pal-2 .sh .top .x,html.pal-2 .sh .top .bell{background:#27272b;color:var(--ink)}html.pal-2 .sh .top .bell.on{background:var(--acc)}
+html.pal-2 .chips button[aria-pressed=true],html.pal-2 .btn,html.pal-2 .pk .pp,html.pal-2 .big .c,html.pal-2 .odds button.in,html.pal-2 .odds button.in b{color:var(--onacc)}html.pal-2 .btn.g{color:var(--ink)}html.pal-2 .chips button[aria-pressed=true]{background:var(--acc)}
+html.pal-2 .bars div{background:#222226}html.pal-2 .bars div.sel{background:var(--sel)}html.pal-2 .odds button{background:#222226}html.pal-2 .tools input[type=search]{background:var(--card);color:var(--ink)}
+html.pal-2 .pk .pp.m,html.pal-2 .big .c.m{background:#b8892a;color:#fff}html.pal-2 .pk .pp.lo,html.pal-2 .pk.low .pp,html.pal-2 .big .c.lo{background:#4a4a50;color:#fff}
+html.pal-2 .ag span,html.pal-2 table.st tr.me td{background:#3b3212;color:#f3d878}html.pal-2 .sl .rm{background:#4a2323}html.pal-2 .toast{background:#f3f3f3;color:#0f0f11}
+html.pal-3{--bg:#0b1322;--card:#131d31;--ink:#e7eef8;--mut:#a2b2c9;--line:#233150;--acc:#1fb6d6;--acc2:#5fd3ea;--hi:#ffcf5a;--w:#2fbf6a;--d:#c9a227;--l:#ff6b6b;--live:#ff4d4d;--sel:#123a4a;--okb:#16391f;--okt:#85e0a8;--nob:#4a1f24;--not:#ffb3b3;--onacc:#04121a;color-scheme:dark}
+html.pal-3 header{background:#0e1830}html.pal-3 nav.tabs{background:#0e1830}html.pal-3 .days button[aria-pressed=true]{color:#1a1400}
+html.pal-3 .chips button,html.pal-3 .btn.g,html.pal-3 .sh .top .x,html.pal-3 .sh .top .bell{background:#1c2944;color:var(--ink)}html.pal-3 .sh .top .bell.on{background:var(--acc)}
+html.pal-3 .chips button[aria-pressed=true],html.pal-3 .btn,html.pal-3 .pk .pp,html.pal-3 .big .c,html.pal-3 .odds button.in,html.pal-3 .odds button.in b{color:var(--onacc)}html.pal-3 .btn.g{color:var(--ink)}html.pal-3 .chips button[aria-pressed=true]{background:var(--acc)}
+html.pal-3 .bars div{background:#1a2640}html.pal-3 .bars div.sel{background:var(--sel)}html.pal-3 .odds button{background:#1a2640}html.pal-3 .tools input[type=search]{background:var(--card);color:var(--ink)}
+html.pal-3 .pk .pp.m,html.pal-3 .big .c.m{background:#1a8aa3;color:#fff}html.pal-3 .pk .pp.lo,html.pal-3 .pk.low .pp,html.pal-3 .big .c.lo{background:#46536b;color:#fff}
+html.pal-3 .ag span,html.pal-3 table.st tr.me td{background:#3b3212;color:#f3d878}html.pal-3 .sl .rm{background:#4a2323}html.pal-3 .toast{background:#e7eef8;color:#0b1322}
+html.pal-4{--bg:#f4f5f7;--card:#ffffff;--ink:#111827;--mut:#4b5563;--line:#e3e6eb;--acc:#2563eb;--acc2:#3b82f6;--hi:#f59e0b;--w:#16a34a;--d:#a16207;--l:#dc2626;--live:#dc2626;--sel:#dbeafe;--okb:#dcfce7;--okt:#166534;--nob:#fee2e2;--not:#991b1b;--onacc:#ffffff;color-scheme:light}
+html.pal-4 header{background:#1e293b}html.pal-4 nav.tabs{background:#ffffff}html.pal-4 .days button[aria-pressed=true]{color:#1a1400}
+html.pal-4 .chips button,html.pal-4 .btn.g,html.pal-4 .sh .top .x,html.pal-4 .sh .top .bell{background:#eef0f3;color:var(--ink)}html.pal-4 .sh .top .bell.on{background:var(--acc)}
+html.pal-4 .chips button[aria-pressed=true],html.pal-4 .btn,html.pal-4 .pk .pp,html.pal-4 .big .c,html.pal-4 .odds button.in,html.pal-4 .odds button.in b{color:var(--onacc)}html.pal-4 .btn.g{color:var(--ink)}html.pal-4 .chips button[aria-pressed=true]{background:var(--acc)}
+html.pal-4 .bars div{background:#f1f3f6}html.pal-4 .bars div.sel{background:var(--sel)}html.pal-4 .odds button{background:#f8f9fb}html.pal-4 .tools input[type=search]{background:var(--card);color:var(--ink)}
+html.pal-4 .pk .pp.m,html.pal-4 .big .c.m{background:#5b8def;color:#fff}html.pal-4 .pk .pp.lo,html.pal-4 .pk.low .pp,html.pal-4 .big .c.lo{background:#9ca3af;color:#fff}
+html.pal-4 .ag span,html.pal-4 table.st tr.me td{background:#fff4c2;color:#5a4800}html.pal-4 .sl .rm{background:#fde2e2}html.pal-4 .toast{background:#111827;color:#ffffff}
 </style>
 </head>
 <body>
