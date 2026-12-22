@@ -1,0 +1,194 @@
+<!doctype html><html lang="el" class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>SmartBet · Προεπισκόπηση</title><style>
+:root{--bg:#f2f4f8;--card:#fff;--ink:#0f172a;--mut:#475569;--line:#dfe4ec;--acc:#0e7fa8;--acc2:#0ea5c9;--hi:#ffcf5a;--w:#16a34a;--d:#a16207;--l:#dc2626;--live:#dc2626;--sel:#dff3fa;--onacc:#fff;--lean:#c2410c;--leant:#b45309;--okb:#dcfce7;--okt:#166534;--nob:#fee2e2;--not:#991b1b;color-scheme:light only}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;color:inherit}
+header{background:#0e1830;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;position:sticky;top:0;z-index:20}
+.hrow{display:flex;align-items:center;gap:10px}
+header h1{margin:0;font-size:21px;flex:1}header h1 i{color:var(--hi);font-style:normal}
+.upd{font-size:12.5px;opacity:.75;text-align:right}
+.days{display:flex;gap:6px;margin-top:8px;overflow-x:auto;scrollbar-width:none}
+.days button,.chips button{flex:none;border:0;border-radius:999px;padding:7px 13px;font-weight:700;font-size:14px;white-space:nowrap;min-height:36px}
+.days button{background:rgba(255,255,255,.13);color:#fff}.days button[aria-pressed=true]{background:var(--hi);color:#122019}
+main{max-width:760px;margin:0 auto;padding:8px 10px calc(90px + env(safe-area-inset-bottom))}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:4px 0 8px}
+.chips button{background:#e8edf3;color:var(--ink)}.chips button[aria-pressed=true]{background:var(--acc);color:#fff}
+.tools{display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
+.tools input[type=search]{flex:1 1 200px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:15px;background:#fff}
+.tog{flex:none;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);white-space:nowrap}.tog input{width:18px;height:18px;accent-color:var(--acc2)}
+.note{font-size:12.5px;color:var(--mut);margin:4px 4px 8px}
+.chev{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--line);color:var(--mut);font-size:12px}
+.nxm,.fxm{cursor:pointer}.anl{color:var(--acc);font-size:12.5px;white-space:nowrap}
+.lgg>div:first-child{min-width:0}.lgg .lg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lggin{background:var(--bg);padding:0 0 4px 10px;border-bottom:1px solid var(--line)}
+.frow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.fx-x{border:0;background:transparent;color:var(--mut);font-size:17px;padding:6px 8px;min-width:36px;min-height:36px}
+.fxl{padding:4px 12px 10px 26px;border-bottom:1px solid var(--line);font-size:13.5px}.fxl div{padding:5px 0;border-top:1px dashed var(--line)}.fxl div:first-child{border-top:0}
+.fxl b{font-weight:700;margin-right:4px}.fxl small{display:block;color:var(--mut);font-size:12px}
+.list{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.row{display:grid;grid-template-columns:48px 1fr auto;gap:8px;align-items:center;padding:10px 10px;border-bottom:1px solid var(--line);cursor:pointer}
+.row:last-child{border:0}
+.cd{text-align:center}.cd b{display:block;font-size:16px}.cd small{font-size:12px;color:var(--mut)}.cd .x{font-size:12.5px;font-weight:700;color:var(--mut);line-height:1.1}
+.tm{font-weight:700;font-size:15px;line-height:1.25}.tm .sc{color:var(--live);font-weight:800}
+.lg{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk{text-align:right;min-width:74px}.pk b{display:block;font-size:15px}.pk span{font-size:12px;color:var(--mut)}
+.pk .pp{display:inline-block;border-radius:8px;padding:1px 6px;font-weight:800;font-size:12.5px;color:#fff;background:var(--acc)}
+.pk .pp.m{background:#3a9cc0}.pk .pp.lo{background:#94a3b8}
+.pk.low b{color:var(--mut)}.pk.low .pp{background:#94a3b8}
+.live{color:var(--live);font-weight:800}.ft{color:var(--mut);font-weight:700}
+.won{color:var(--w);font-weight:800}.lost{color:var(--l);font-weight:800}
+.ag{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}.ag span{background:#fff4c2;color:#5a4800;border-radius:6px;padding:0 5px;font:600 12px system-ui}
+.empty{color:var(--mut);padding:22px;text-align:center}
+h2{font-size:15px;margin:16px 4px 6px;color:var(--mut)}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:30}
+nav.tabs button{border:0;background:none;padding:8px 2px 9px;font-size:12.5px;font-weight:700;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:1px;position:relative}
+nav.tabs button span{font-size:20px;line-height:1.1}nav.tabs button[aria-pressed=true]{color:var(--acc)}
+nav.tabs .bdg{position:absolute;top:4px;left:55%;background:var(--live);color:#fff;border-radius:999px;font-size:12.5px;padding:0 5px;min-width:16px}
+/* φύλλο αγώνα */
+.sheet{position:fixed;inset:0;z-index:50;display:none}.sheet.on{display:block}
+.sheet .bg{position:absolute;inset:0;background:rgba(0,0,0,.35)}
+.sheet .pn{position:absolute;left:0;right:0;bottom:0;top:6vh;background:var(--bg);border-radius:18px 18px 0 0;overflow-y:auto;padding:0 0 calc(24px + env(safe-area-inset-bottom))}
+.sh{position:sticky;top:0;background:var(--bg);padding:12px 14px 8px;border-bottom:1px solid var(--line);z-index:2}
+.sh .top{display:flex;align-items:center;gap:8px}.sh .top .x{margin-left:auto;border:0;background:#e8edf3;border-radius:999px;width:36px;height:36px;font-size:18px}
+.sh .fav{border:0;background:none;font-size:22px;padding:0 4px}
+.sh h3{margin:6px 0 0;font-size:19px;line-height:1.25}
+.sec{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:10px 10px;padding:12px}
+.sec>h4{margin:0 0 8px;font-size:14px;color:var(--mut);text-transform:uppercase;letter-spacing:.03em}
+.big{display:flex;align-items:center;gap:12px}
+.big .c{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font:800 19px system-ui;color:#fff;background:var(--acc);flex:none}
+.big .c.m{background:#3a9cc0}.big .c.lo{background:#94a3b8}
+.big b{font-size:22px;display:block;line-height:1.15}.big span{font-size:13.5px;color:var(--mut)}
+.bars{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.bars div{background:#eef2f7;border-radius:9px;padding:6px 2px;text-align:center;font-size:12px;color:var(--mut)}
+.bars div b{display:block;font-size:15px;color:var(--ink)}.bars div.sel{background:var(--sel);outline:2px solid var(--acc2)}
+.why{font-size:14px;margin-top:10px;line-height:1.5}
+.odds{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px}
+.odds button{border:1px solid var(--line);background:#f8fafc;border-radius:10px;padding:6px 2px;text-align:center;font-size:12px;color:var(--mut)}
+.odds button b{display:block;font-size:16px;color:var(--ink)}.odds button.in{background:var(--acc);border-color:var(--acc)}.odds button.in,.odds button.in b{color:#fff}
+.odds button.pick{outline:2px solid var(--hi)}
+.og{font-size:12px;color:var(--mut);margin:8px 0 4px;font-weight:700}
+.fr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}.fr:last-child{border:0}
+.f{display:inline-flex;gap:3px;flex:none}.f i{font-style:normal;width:21px;height:21px;border-radius:5px;display:inline-grid;place-items:center;font-size:12px;font-weight:800;color:#fff}
+.f .N{background:var(--w)}.f .I{background:var(--d)}.f .H{background:var(--l)}
+.hl{font-size:14px;padding:4px 0;border-bottom:1px dashed var(--line)}.hl:last-child{border:0}
+table.st{width:100%;border-collapse:collapse;font-size:13.5px}table.st th{color:var(--mut);font-weight:600;text-align:right;padding:4px}table.st td{padding:5px 4px;text-align:right;border-top:1px solid var(--line)}
+table.st td:nth-child(2),table.st th:nth-child(2){text-align:left}table.st tr.me td{background:#fff4c2;font-weight:700}
+.fact{font-size:14px;padding:5px 0;border-bottom:1px dashed var(--line)}.fact:last-child{border:0}.fact b{color:var(--acc)}
+.btn{border:0;border-radius:12px;padding:11px 14px;font-weight:700;background:var(--acc);color:#fff;min-height:44px}
+.btn.g{background:#e8edf3;color:var(--ink)}
+.sl{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}.sl:last-child{border:0}
+.sl .rm{border:0;background:#f3d9d9;color:var(--l);border-radius:8px;width:32px;height:32px;font-weight:800}
+.kv{display:flex;justify-content:space-between;padding:4px 0;font-size:14.5px}.kv b{font-size:16px}
+input.num{width:90px;border:1px solid var(--line);border-radius:10px;padding:8px;font-size:16px;text-align:right}
+.sys{font-size:13.5px;margin-top:8px}.sys td{padding:3px 6px}
+.stats iframe{width:100%;height:calc(100vh - 190px);border:0;border-radius:14px;background:var(--bg)}
+.toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0f172a;color:#fff;border-radius:12px;padding:10px 14px;font-size:14px;z-index:60;display:none}
+
+/* σκούρο θέμα (προεπιλογή): ναυτικό μπλε */
+.bell{border:0;background:none;font-size:15px;padding:2px 0 0;opacity:.35;filter:grayscale(1);line-height:1;display:block;margin:2px auto 0}.bell.on{opacity:1;filter:none}
+.sh .top .bell{margin:0 0 0 auto;font-size:20px;width:36px;height:36px;border-radius:999px;background:#e8edf3;padding:0}.sh .top .bell.on{background:var(--acc)}.sh .top .bell + .x{margin-left:0}
+.bellm{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}.bellm[hidden]{display:none}
+.bellm .bx{background:var(--card);color:var(--ink);width:100%;max-width:480px;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.bellm h4{margin:0 0 2px;font-size:17px}.bellm .mt{color:var(--mut);font-size:14px;margin-bottom:10px}
+.bellm label{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line);font-size:16px}.bellm label input{width:22px;height:22px;accent-color:var(--acc2);flex:none;margin:1px 0 0}
+.bellm label small{display:block;color:var(--mut);font-size:12.5px}.bellm .bt{display:flex;gap:8px;margin-top:14px}.bellm .bt .btn{flex:1}
+.gate{position:fixed;inset:0;z-index:999;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
+.gate[hidden]{display:none}.gate .bx{width:100%;max-width:340px;text-align:center}.gate h1{font-size:30px;margin:0 0 6px}.gate h1 i{color:var(--acc2);font-style:normal}
+.gate p{color:var(--mut);margin:0 0 18px;font-size:15px}.gate input{width:100%;box-sizing:border-box;font-size:20px;text-align:center;letter-spacing:1px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin-bottom:12px}
+.gate .btn{width:100%;font-size:17px}.gate ol{text-align:left;padding-left:22px;margin:0 0 14px;line-height:1.55}.gate ol li{margin:0 0 10px}.gate small{color:var(--mut)}
+.gate .lnk{display:inline-block;margin-top:16px;color:var(--mut);font-size:14px;text-decoration:underline;background:none;border:0}.gate .ok{color:var(--acc2);font-weight:700;margin-top:12px}
+.garrow{position:fixed;font-size:44px;line-height:1;color:var(--acc2);animation:gbob 1s ease-in-out infinite;pointer-events:none}.garrow.dn{bottom:6px;left:50%;margin-left:-22px}.garrow.up{top:4px;right:14px}
+@keyframes gbob{0%,100%{transform:translateY(0)}50%{transform:translateY(10px)}}.garrow.up{animation-name:gbobu}@keyframes gbobu{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}.gate .er{color:var(--l);min-height:22px;margin-top:10px;font-size:14px}
+.thm{border:0;background:rgba(255,255,255,.13);color:#fff;border-radius:999px;width:34px;height:34px;font-size:16px;flex:none}
+html.dark{--bg:#0b1322;--card:#131d31;--ink:#eaf1fb;--mut:#a9b8cd;--line:#24324e;--acc:#22c3e6;--acc2:#67dcf2;--hi:#ffcf5a;--w:#2fbf6a;--d:#c9a227;--l:#ff6b6b;--live:#ff4d4d;--sel:#123a4a;--okb:#16391f;--okt:#85e0a8;--nob:#4a1f24;--not:#ffb3b3;--onacc:#03121a;--lean:#f5a524;--leant:#ffc864;color-scheme:dark}
+html.dark header{background:#0e1830}html.dark nav.tabs{background:#0e1830}html.dark .days button[aria-pressed=true]{color:#1a1400}
+html.dark .chips button,html.dark .btn.g,html.dark .sh .top .x,html.dark .sh .top .bell{background:#1c2944;color:var(--ink)}html.dark .sh .top .bell.on{background:var(--acc)}
+html.dark .chips button[aria-pressed=true],html.dark .btn,html.dark .odds button.in,html.dark .odds button.in b{color:var(--onacc)}html.dark .btn.g{color:var(--ink)}html.dark .chips button[aria-pressed=true]{background:var(--acc)}
+html.dark .bars div{background:#1a2640}html.dark .bars div.sel{background:var(--sel)}html.dark .odds button{background:#1a2640}html.dark .tools input[type=search]{background:var(--card);color:var(--ink)}
+html.dark .ag span,html.dark table.st tr.me td{background:#3b3212;color:#f3d878}html.dark .sl .rm{background:#4a2323}html.dark .toast{background:#eaf1fb;color:#0b1322}
+/* πραγματικές προτάσεις: φωτεινές, με λάμψη */
+html.dark .pk .pp{background:#22d3ee;color:#03121a;box-shadow:0 0 10px rgba(34,211,238,.65)}
+html.dark .pk .pp.m{background:#0fb5d6;color:#03121a;box-shadow:0 0 6px rgba(34,211,238,.45)}
+html.dark .pk .pp.lo{background:transparent;color:#67dcf2;border:1.5px solid #22c3e6;box-shadow:none}
+html.dark .big .c{background:#22d3ee;color:#03121a;box-shadow:0 0 18px rgba(34,211,238,.6),0 0 4px rgba(34,211,238,.9)}
+html.dark .big .c.m{background:#0fb5d6;color:#03121a;box-shadow:0 0 12px rgba(34,211,238,.45)}
+html.dark .big .c.lo{background:transparent;color:#67dcf2;border:2px solid #22c3e6;box-shadow:none}
+html.dark .pk:not(.lean):not(.low) b,html.dark .big:not(.lean) b{color:#ffffff}
+/* κάτω από 1.30: πραγματική αλλά δεν προτείνεται */
+html.dark .pk.low .pp{background:#3a4660;color:#cfd8e6;box-shadow:none}html.dark .pk.low b{color:var(--mut)}
+/* «αν έπαιζες κάτι»: πορτοκαλί περίγραμμα, χωρίς λάμψη */
+html.dark .pk.lean,html.dark .big.lean{opacity:1!important}
+html.dark .pk.lean .pp{background:transparent;color:var(--leant);border:1.5px dashed var(--lean);box-shadow:none}
+html.dark .pk.lean b{color:var(--leant);font-weight:600}html.dark .pk.lean span:last-child{color:var(--lean)}
+html.dark .big.lean .c{background:transparent;color:var(--leant);border:2px dashed var(--lean);box-shadow:none}
+html.dark .big.lean b{color:var(--leant)}html.dark .big.lean small{color:var(--lean)!important}
+
+/* φωτεινό θέμα: πραγματικές προτάσεις έντονες, «αν έπαιζες κάτι» πορτοκαλί διακεκομμένο */
+html:not(.dark) .pk .pp,html:not(.dark) .big .c{box-shadow:0 0 8px rgba(14,165,201,.45)}
+html:not(.dark) .pk .pp.lo,html:not(.dark) .big .c.lo,html:not(.dark) .pk.low .pp{box-shadow:none}
+html:not(.dark) .pk.lean,html:not(.dark) .big.lean{opacity:1!important}
+html:not(.dark) .pk.lean .pp{background:transparent;color:var(--leant);border:1.5px dashed var(--lean);box-shadow:none}
+html:not(.dark) .pk.lean b{color:var(--leant);font-weight:600}html:not(.dark) .pk.lean span:last-child{color:var(--lean)}
+html:not(.dark) .big.lean .c{background:transparent;color:var(--leant);border:2px dashed var(--lean);box-shadow:none}
+html:not(.dark) .big.lean b{color:var(--leant)}html:not(.dark) .big.lean small{color:var(--lean)!important}
+.xw{font-size:12.5px;color:var(--mut);margin-top:3px}.xw b{color:var(--ink)}
+.aim{font-size:12.5px;margin-top:4px;padding:3px 7px;border-radius:8px;display:inline-block}.aim i{opacity:.8}
+.aim.ok{background:var(--okb);color:var(--okt)}.aim.no{background:var(--nob);color:var(--not)}
+</style></head><body>
+<header><div class="hrow"><h1>Smart<i>Bet</i> · Προεπισκόπηση</h1></div><div class="upd" style="text-align:left">Μόνο για έγκριση · η εφαρμογή δεν έχει αλλάξει</div></header>
+<main>
+<div class="chips"><button data-s="x" aria-pressed="true">1. Χ</button><button data-s="g">2. Over / Γκολ-Γκολ + AI</button><button data-s="r">3. Απολογισμός</button></div>
+<div id="o" class="empty">Φόρτωση…</div>
+</main>
+<script>
+const $ = id => document.getElementById(id), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ymd = off => new Intl.DateTimeFormat('en-CA', {timeZone:'Europe/Athens'}).format(new Date(Date.now() + off*864e5));
+const pc = x => Math.round(x * 100) + '%', f2 = x => (+x).toFixed(2), pclass = p => p >= .75 ? '' : p >= .62 ? 'm' : 'lo';
+const raw = (v, base) => v ? [Math.max(0, Math.round(v[0] * (v[1] + 6) - base * 6)), v[1]] : null;
+const fr = r => r ? `${r[0]}/${r[1]}` : '—';
+const dl = d => d === ymd(0) ? 'Σήμερα' : d === ymd(1) ? 'Αύριο' : d.slice(8) + '/' + d.slice(5, 7);
+// ΝΕΟΣ ΚΑΝΟΝΑΣ Χ: μόνο πραγματικοί αριθμοί
+function xNew(x){if (!x) return null; const base = x.ld ?? .26;
+  const hT = x.htr || raw(x.htd, base), aT = x.atr || raw(x.atd, base), hH = x.hdr, aA = x.adr, h2 = x.h2r;
+  const ok = (r, n, need) => r && r[1] >= n && r[0] / r[1] >= need;
+  if (!(ok(hT, 8, .30) && ok(aT, 8, .30) && ok(hH, 4, .25) && ok(aA, 4, .25) && ok(h2, 3, .30))) return null;
+  return {hT, aT, hH, aA, h2, s: (hT[0]/hT[1] + aT[0]/aT[1]) * .15 + (hH[0]/hH[1] + aA[0]/aA[1]) * .15 + h2[0]/h2[1] * .2 + x.px * .2}}
+const AIEX = (i, k) => i % 3 === 2 ? `<div class="aim no">🤖 ✖ Διαφωνεί · <i>εδώ το AI θα γράφει σε μία γραμμή γιατί δεν το παίζει</i></div>` : `<div class="aim ok">🤖 ✔ Συμφωνεί · <i>εδώ το AI θα γράφει σε μία γραμμή γιατί</i></div>`;
+let D = {}, SEC = 'x';
+async function load(){const cpl = await (await fetch('data/cpl.json?x=' + Date.now())).json(); D.cp = cpl.coupons || {}; D.mk = cpl.markets || {}; D.sb = {};
+  for (const d of [ymd(0), ymd(1), ymd(2), ymd(3)]) try{D.sb[d] = (await (await fetch(`data/sb_${d}.json?x=` + Date.now())).json()).m || {}}catch(e){D.sb[d] = {}}}
+const mk = (d, m) => ((D.mk[d] || {}).m || {})[m.c] || {};
+const started = (d, m) => new Date(`${d}T${m.t}:00+02:00`) < new Date();
+function row(d, m, right, extra){return `<div class="row"><div class="cd">${m.xo ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${m.c}</b>`}<small>${esc(m.t)}</small></div><div><div class="tm">${esc(m.h)} – ${esc(m.a)}</div><div class="lg">${esc(dl(d))} · ${esc(m.l)}</div>${extra || ''}</div>${right}</div>`}
+function secX(){const H = [];
+  for (const d of [ymd(0), ymd(1), ymd(2), ymd(3)]){const L = [];
+    for (const m of (D.cp[d] || {}).matches || []){if (started(d, m)) continue; const a = D.sb[d][m.c], x = a && a.xs, r = xNew(x); if (!r) continue;
+      L.push({d, m, x, r, o: m.o && m.o[1]})}
+    L.sort((p, q) => q.r.s - p.r.s);
+    H.push(`<h2>${dl(d)} · ${L.length} Χ</h2>` + (L.length ? `<div class="list">${L.map((c, i) => row(c.d, c.m, `<div class="pk"><b>Ισοπαλία</b><span class="pp ${pclass(c.x.px + .35)}">${pc(c.x.px)}</span> <span>${c.o ? f2(c.o) : '—'}</span></div>`,
+      `<div class="xw">Ισοπαλίες σεζόν: <b>${fr(c.r.hT)}</b> – <b>${fr(c.r.aT)}</b> · εντός/εκτός: <b>${fr(c.r.hH)}</b> – <b>${fr(c.r.aA)}</b> · μεταξύ τους: <b>${fr(c.r.h2)}</b></div>` + AIEX(i))).join('')}</div>` : '<div class="empty">Κανένας αγώνας δεν περνάει τον κανόνα.</div>'));
+  }
+  return `<div class="note"><b>Νέα καρτέλα Χ.</b> Μπαίνει μόνο όταν και οι δύο ομάδες έχουν 30%+ ισοπαλίες στη σεζόν (8+ αγώνες), ο γηπεδούχος 25%+ εντός και ο φιλοξενούμενος 25%+ εκτός (4+ αγώνες), και μεταξύ τους 30%+ (3+ αγώνες). Χωρίς πραγματικά στοιχεία δεν μπαίνει. Το ποσοστό δεξιά είναι η <b>πραγματική πιθανότητα Χ</b> (μια ισοπαλία σπάνια ξεπερνά το 35%). Από κάτω τα πραγματικά νούμερα, π.χ. 7/15 = 7 ισοπαλίες σε 15 αγώνες.</div><div class="note" style="color:var(--lean)">Η γραμμή 🤖 είναι <b>παράδειγμα</b> του πού θα φαίνεται η κρίση του AI. Δεν έχει τρέξει ακόμα.</div>` + H.join('')}
+function secG(){const gg = SEC === 'gg', K = gg ? 'GG' : 'Over 2.5', L = [], d = ymd(0);
+  for (const dd of [ymd(0), ymd(1)]) for (const m of (D.cp[dd] || {}).matches || []){if (started(dd, m)) continue; const a = D.sb[dd][m.c]; if (!a || !a.p) continue;
+    const p = a.p[K] || 0, x = mk(dd, m), o = gg ? (x.gg || [])[0] : (x.ou || [])[0]; if (Math.round(p * 100) >= 60 && !(o && o < 1.30)) L.push({d: dd, m, p, o})}
+  L.sort((p, q) => q.p - p.p);
+  return `<div class="chips"><button data-s="g" aria-pressed="${!gg}">Over 2.5</button><button data-s="gg" aria-pressed="${gg}">Γκολ-Γκολ</button></div>
+   <div class="note">Η λίστα μένει <b>ίδια</b> με σήμερα (60%+, όχι κάτω από 1.30). Το καινούργιο είναι η γραμμή 🤖 κάτω από κάθε αγώνα: το AI λέει αν συμφωνεί και γιατί. <b>Δεν κόβει</b> την πρόταση.</div><div class="note" style="color:var(--lean)">Οι γραμμές 🤖 εδώ είναι <b>παράδειγμα</b> (ποιες λένε ✔ και ποιες ✖ είναι τυχαίο).</div>` +
+   (L.length ? `<div class="list">${L.slice(0, 15).map((c, i) => row(c.d, c.m, `<div class="pk"><b>${gg ? 'Γκολ-Γκολ' : 'Over 2.5'}</b><span class="pp ${pclass(c.p)}">${pc(c.p)}</span> <span>${c.o ? f2(c.o) : '—'}</span></div>`, AIEX(i))).join('')}</div>` : '<div class="empty">Κανένας αγώνας.</div>')}
+function secR(){const v = SEC === 'r' ? 'o' : SEC.slice(2);
+  const T = [['sb','SmartBet'],['o','Over 2.5'],['gg','Γκολ-Γκολ'],['x','Χ'],['ai','🤖 AI'],['af','⭐ AI ομάδες']];
+  const N = {o:['Over 2.5', 14, 20, 9, 11, 'Over 2.5 64% · 1.72'], gg:['Γκολ-Γκολ', 11, 18, 7, 10, 'Γκολ-Γκολ 62% · 1.80'], x:['Χ', 3, 9, 2, 4, 'Ισοπαλία 33% · 3.20'], sb:['SmartBet', 0,0,0,0,'']}[v] || null;
+  let H = `<div class="chips">${T.map(([k, l]) => `<button data-s="r_${k}" aria-pressed="${k === v}">${l}</button>`).join('')}</div>`;
+  if (!N || v === 'sb') return H + `<div class="note">Η καρτέλα <b>${v === 'sb' ? 'SmartBet' : v === 'ai' ? '🤖 AI' : '⭐ AI ομάδες'}</b> μένει όπως είναι σήμερα.</div>`;
+  const [nm, w, n, aw, an, lbl] = N;
+  const ex = [['Μες Σάχρε – Εστεγκάλ', '1-1', true, true], ['Ελ Μασρί – Ελ Γκούνα', '2-1', false, true], ['Μας – Μαχρίμπ', '0-0', true, false], ['Μπράγκα – Βίσεου', '3-1', true, true]];
+  const ok = (s, i) => v === 'x' ? s[2] : i !== 1;
+  return H + `<div class="note" style="color:var(--lean)"><b>Παράδειγμα με φανταστικούς αγώνες και νούμερα</b>, για να δεις τη μορφή. Τα πραγματικά ξεκινούν από την ημέρα που θα περάσει η αλλαγή.</div>
+   <div class="sec" style="margin:0 0 8px"><div class="big"><div class="c ${pclass(w/n)}">${pc(w/n)}</div><div><b>${w} από ${n} σωστά</b><span>όλα τα ${nm} της λίστας</span></div></div>
+   <div class="big" style="margin-top:10px"><div class="c ${pclass(aw/an)}">${pc(aw/an)}</div><div><b>${aw} από ${an} σωστά</b><span>μόνο όσα ${nm} συμφώνησε το 🤖 AI</span></div></div></div>
+   <h2>Χθες: 3/4 σωστά · με ✔ AI: 2/3</h2><div class="list">${ex.map((s, i) => `<div class="row"><div class="cd"><b>${130 + i}</b><small>20:00</small></div><div><div class="tm">${s[0]}</div><div class="lg">${lbl} · 🤖 ${s[3] ? '✔' : '✖'}</div></div><div class="pk"><b class="${ok(s, i) ? 'won' : 'lost'}">${s[1]} ${ok(s, i) ? '✔' : '✖'}</b></div></div>`).join('')}</div>`}
+function render(){$('o').innerHTML = SEC === 'x' ? secX() : SEC === 'g' || SEC === 'gg' ? secG() : secR();
+  document.querySelectorAll('main>.chips button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s[0] === SEC[0] || (b.dataset.s === 'g' && SEC === 'gg')))}
+document.addEventListener('click', e => {const b = e.target.closest('[data-s]'); if (!b) return; SEC = b.dataset.s; render(); scrollTo(0, 0)});
+load().then(render).catch(e => $('o').textContent = 'Σφάλμα: ' + e);
+</script></body></html>
