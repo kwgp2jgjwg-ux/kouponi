@@ -4,31 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light only">
-<meta name="theme-color" content="#0a2a1f">
-<script>try{if(localStorage.getItem('thm')!=='light')document.documentElement.classList.add('dark')}catch(e){document.documentElement.classList.add('dark')}</script><script>try{const p=new URLSearchParams(location.search).get('pal');if(/^[1-7]$/.test(p)){document.documentElement.classList.add('pal-'+p);if(p==='4')document.documentElement.classList.remove('dark')}}catch(e){}</script>
+<meta name="theme-color" content="#0e1830">
+<script>try{if(localStorage.getItem('thm')!=='light')document.documentElement.classList.add('dark')}catch(e){document.documentElement.classList.add('dark')}</script>
 <title>SmartBet</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SmartBet">
 <style>
-:root{--bg:#f3f5f2;--card:#fff;--ink:#14211b;--mut:#5f6f66;--line:#e1e7e3;--acc:#0f6b45;--acc2:#1a8f4e;--hi:#ffd447;--w:#1a8f4e;--d:#9a8a2a;--l:#c43c3c;--live:#d62828;color-scheme:light only}
+:root{--bg:#f2f4f8;--card:#fff;--ink:#0f172a;--mut:#475569;--line:#dfe4ec;--acc:#0e7fa8;--acc2:#0ea5c9;--hi:#ffcf5a;--w:#16a34a;--d:#a16207;--l:#dc2626;--live:#dc2626;--sel:#dff3fa;--onacc:#fff;--lean:#c2410c;--leant:#b45309;--okb:#dcfce7;--okt:#166534;--nob:#fee2e2;--not:#991b1b;color-scheme:light only}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 button{font:inherit;color:inherit}
-header{background:#0f3d2e;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;position:sticky;top:0;z-index:20}
+header{background:#0e1830;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;position:sticky;top:0;z-index:20}
 .hrow{display:flex;align-items:center;gap:10px}
 header h1{margin:0;font-size:21px;flex:1}header h1 i{color:var(--hi);font-style:normal}
-.upd{font-size:11.5px;opacity:.75;text-align:right}
+.upd{font-size:12.5px;opacity:.75;text-align:right}
 .days{display:flex;gap:6px;margin-top:8px;overflow-x:auto;scrollbar-width:none}
 .days button,.chips button{flex:none;border:0;border-radius:999px;padding:7px 13px;font-weight:700;font-size:14px;white-space:nowrap;min-height:36px}
 .days button{background:rgba(255,255,255,.13);color:#fff}.days button[aria-pressed=true]{background:var(--hi);color:#122019}
 main{max-width:760px;margin:0 auto;padding:8px 10px calc(90px + env(safe-area-inset-bottom))}
 .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:4px 0 8px}
-.chips button{background:#e4ebe6;color:var(--ink)}.chips button[aria-pressed=true]{background:var(--acc);color:#fff}
+.chips button{background:#e8edf3;color:var(--ink)}.chips button[aria-pressed=true]{background:var(--acc);color:#fff}
 .tools{display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
 .tools input[type=search]{flex:1 1 200px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:15px;background:#fff}
 .tog{flex:none;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);white-space:nowrap}.tog input{width:18px;height:18px;accent-color:var(--acc2)}
 .note{font-size:12.5px;color:var(--mut);margin:4px 4px 8px}
 .chev{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--line);color:var(--mut);font-size:12px}
-.nxm,.fxm{cursor:pointer}.anl{color:var(--acc);font-size:11.5px;white-space:nowrap}
+.nxm,.fxm{cursor:pointer}.anl{color:var(--acc);font-size:12.5px;white-space:nowrap}
 .lgg>div:first-child{min-width:0}.lgg .lg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lggin{background:var(--bg);padding:0 0 4px 10px;border-bottom:1px solid var(--line)}
 .frow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
 .fx-x{border:0;background:transparent;color:var(--mut);font-size:17px;padding:6px 8px;min-width:36px;min-height:36px}
@@ -37,42 +37,42 @@ main{max-width:760px;margin:0 auto;padding:8px 10px calc(90px + env(safe-area-in
 .list{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .row{display:grid;grid-template-columns:48px 1fr auto;gap:8px;align-items:center;padding:10px 10px;border-bottom:1px solid var(--line);cursor:pointer}
 .row:last-child{border:0}
-.cd{text-align:center}.cd b{display:block;font-size:16px}.cd small{font-size:12px;color:var(--mut)}.cd .x{font-size:10.5px;font-weight:700;color:var(--mut);line-height:1.1}
+.cd{text-align:center}.cd b{display:block;font-size:16px}.cd small{font-size:12px;color:var(--mut)}.cd .x{font-size:12.5px;font-weight:700;color:var(--mut);line-height:1.1}
 .tm{font-weight:700;font-size:15px;line-height:1.25}.tm .sc{color:var(--live);font-weight:800}
 .lg{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pk{text-align:right;min-width:74px}.pk b{display:block;font-size:15px}.pk span{font-size:12px;color:var(--mut)}
 .pk .pp{display:inline-block;border-radius:8px;padding:1px 6px;font-weight:800;font-size:12.5px;color:#fff;background:var(--acc)}
-.pk .pp.m{background:#3f8a63}.pk .pp.lo{background:#9bb0a4}
-.pk.low b{color:var(--mut)}.pk.low .pp{background:#9bb0a4}
+.pk .pp.m{background:#3a9cc0}.pk .pp.lo{background:#94a3b8}
+.pk.low b{color:var(--mut)}.pk.low .pp{background:#94a3b8}
 .live{color:var(--live);font-weight:800}.ft{color:var(--mut);font-weight:700}
 .won{color:var(--w);font-weight:800}.lost{color:var(--l);font-weight:800}
-.ag{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}.ag span{background:#fff4c2;color:#5a4800;border-radius:6px;padding:0 5px;font:600 11px system-ui}
+.ag{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}.ag span{background:#fff4c2;color:#5a4800;border-radius:6px;padding:0 5px;font:600 12px system-ui}
 .empty{color:var(--mut);padding:22px;text-align:center}
 h2{font-size:15px;margin:16px 4px 6px;color:var(--mut)}
 nav.tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:30}
-nav.tabs button{border:0;background:none;padding:8px 2px 9px;font-size:11.5px;font-weight:700;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:1px;position:relative}
+nav.tabs button{border:0;background:none;padding:8px 2px 9px;font-size:12.5px;font-weight:700;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:1px;position:relative}
 nav.tabs button span{font-size:20px;line-height:1.1}nav.tabs button[aria-pressed=true]{color:var(--acc)}
-nav.tabs .bdg{position:absolute;top:4px;left:55%;background:var(--live);color:#fff;border-radius:999px;font-size:10.5px;padding:0 5px;min-width:16px}
+nav.tabs .bdg{position:absolute;top:4px;left:55%;background:var(--live);color:#fff;border-radius:999px;font-size:12.5px;padding:0 5px;min-width:16px}
 /* φύλλο αγώνα */
 .sheet{position:fixed;inset:0;z-index:50;display:none}.sheet.on{display:block}
 .sheet .bg{position:absolute;inset:0;background:rgba(0,0,0,.35)}
 .sheet .pn{position:absolute;left:0;right:0;bottom:0;top:6vh;background:var(--bg);border-radius:18px 18px 0 0;overflow-y:auto;padding:0 0 calc(24px + env(safe-area-inset-bottom))}
 .sh{position:sticky;top:0;background:var(--bg);padding:12px 14px 8px;border-bottom:1px solid var(--line);z-index:2}
-.sh .top{display:flex;align-items:center;gap:8px}.sh .top .x{margin-left:auto;border:0;background:#e4ebe6;border-radius:999px;width:36px;height:36px;font-size:18px}
+.sh .top{display:flex;align-items:center;gap:8px}.sh .top .x{margin-left:auto;border:0;background:#e8edf3;border-radius:999px;width:36px;height:36px;font-size:18px}
 .sh .fav{border:0;background:none;font-size:22px;padding:0 4px}
 .sh h3{margin:6px 0 0;font-size:19px;line-height:1.25}
 .sec{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:10px 10px;padding:12px}
 .sec>h4{margin:0 0 8px;font-size:14px;color:var(--mut);text-transform:uppercase;letter-spacing:.03em}
 .big{display:flex;align-items:center;gap:12px}
 .big .c{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font:800 19px system-ui;color:#fff;background:var(--acc);flex:none}
-.big .c.m{background:#3f8a63}.big .c.lo{background:#9bb0a4}
+.big .c.m{background:#3a9cc0}.big .c.lo{background:#94a3b8}
 .big b{font-size:22px;display:block;line-height:1.15}.big span{font-size:13.5px;color:var(--mut)}
 .bars{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
-.bars div{background:#eef3f0;border-radius:9px;padding:6px 2px;text-align:center;font-size:12px;color:var(--mut)}
-.bars div b{display:block;font-size:15px;color:var(--ink)}.bars div.sel{background:#d3eedd;outline:2px solid var(--acc2)}
+.bars div{background:#eef2f7;border-radius:9px;padding:6px 2px;text-align:center;font-size:12px;color:var(--mut)}
+.bars div b{display:block;font-size:15px;color:var(--ink)}.bars div.sel{background:var(--sel);outline:2px solid var(--acc2)}
 .why{font-size:14px;margin-top:10px;line-height:1.5}
 .odds{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px}
-.odds button{border:1px solid var(--line);background:#f7faf8;border-radius:10px;padding:6px 2px;text-align:center;font-size:12px;color:var(--mut)}
+.odds button{border:1px solid var(--line);background:#f8fafc;border-radius:10px;padding:6px 2px;text-align:center;font-size:12px;color:var(--mut)}
 .odds button b{display:block;font-size:16px;color:var(--ink)}.odds button.in{background:var(--acc);border-color:var(--acc)}.odds button.in,.odds button.in b{color:#fff}
 .odds button.pick{outline:2px solid var(--hi)}
 .og{font-size:12px;color:var(--mut);margin:8px 0 4px;font-weight:700}
@@ -84,21 +84,18 @@ table.st{width:100%;border-collapse:collapse;font-size:13.5px}table.st th{color:
 table.st td:nth-child(2),table.st th:nth-child(2){text-align:left}table.st tr.me td{background:#fff4c2;font-weight:700}
 .fact{font-size:14px;padding:5px 0;border-bottom:1px dashed var(--line)}.fact:last-child{border:0}.fact b{color:var(--acc)}
 .btn{border:0;border-radius:12px;padding:11px 14px;font-weight:700;background:var(--acc);color:#fff;min-height:44px}
-.btn.g{background:#e4ebe6;color:var(--ink)}
+.btn.g{background:#e8edf3;color:var(--ink)}
 .sl{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}.sl:last-child{border:0}
 .sl .rm{border:0;background:#f3d9d9;color:var(--l);border-radius:8px;width:32px;height:32px;font-weight:800}
 .kv{display:flex;justify-content:space-between;padding:4px 0;font-size:14.5px}.kv b{font-size:16px}
 input.num{width:90px;border:1px solid var(--line);border-radius:10px;padding:8px;font-size:16px;text-align:right}
 .sys{font-size:13.5px;margin-top:8px}.sys td{padding:3px 6px}
 .stats iframe{width:100%;height:calc(100vh - 190px);border:0;border-radius:14px;background:var(--bg)}
-.toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#14211b;color:#fff;border-radius:12px;padding:10px 14px;font-size:14px;z-index:60;display:none}
+.toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0f172a;color:#fff;border-radius:12px;padding:10px 14px;font-size:14px;z-index:60;display:none}
 
-/* σκούρο θέμα (προεπιλογή): ξεκουράζει τα μάτια */
-html.dark{--bg:#0d1813;--card:#15231c;--ink:#e2ebe5;--mut:#98ab9f;--line:#26392f;--acc:#239a62;--acc2:#3cbf7c;--hi:#f2c94c;--l:#ef6b6b;--live:#ff5a5a;--sel:#1d3f2d;
-  --okb:#173d28;--okt:#7fe0a6;--nob:#4a1f22;--not:#ffaaaa;color-scheme:dark}
+/* σκούρο θέμα (προεπιλογή): ναυτικό μπλε */
 .bell{border:0;background:none;font-size:15px;padding:2px 0 0;opacity:.35;filter:grayscale(1);line-height:1;display:block;margin:2px auto 0}.bell.on{opacity:1;filter:none}
-.sh .top .bell{margin:0 0 0 auto;font-size:20px;width:36px;height:36px;border-radius:999px;background:#e4ebe6;padding:0}.sh .top .bell.on{background:var(--acc)}.sh .top .bell + .x{margin-left:0}
-html.dark .sh .top .bell{background:#22352b}html.dark .sh .top .bell.on{background:var(--acc)}
+.sh .top .bell{margin:0 0 0 auto;font-size:20px;width:36px;height:36px;border-radius:999px;background:#e8edf3;padding:0}.sh .top .bell.on{background:var(--acc)}.sh .top .bell + .x{margin-left:0}
 .bellm{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}.bellm[hidden]{display:none}
 .bellm .bx{background:var(--card);color:var(--ink);width:100%;max-width:480px;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
 .bellm h4{margin:0 0 2px;font-size:17px}.bellm .mt{color:var(--mut);font-size:14px;margin-bottom:10px}
@@ -111,113 +108,38 @@ html.dark .sh .top .bell{background:#22352b}html.dark .sh .top .bell.on{backgrou
 .gate .lnk{display:inline-block;margin-top:16px;color:var(--mut);font-size:14px;text-decoration:underline;background:none;border:0}.gate .ok{color:var(--acc2);font-weight:700;margin-top:12px}
 .garrow{position:fixed;font-size:44px;line-height:1;color:var(--acc2);animation:gbob 1s ease-in-out infinite;pointer-events:none}.garrow.dn{bottom:6px;left:50%;margin-left:-22px}.garrow.up{top:4px;right:14px}
 @keyframes gbob{0%,100%{transform:translateY(0)}50%{transform:translateY(10px)}}.garrow.up{animation-name:gbobu}@keyframes gbobu{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}.gate .er{color:var(--l);min-height:22px;margin-top:10px;font-size:14px}
-html.dark .chips button,html.dark .btn.g,html.dark .sh .top .x{background:#22352b;color:var(--ink)}
-html.dark .chips button[aria-pressed=true]{background:var(--acc);color:#fff}
-html.dark .tools input[type=search]{background:var(--card);color:var(--ink)}
-html.dark nav.tabs{background:#111f18}
-html.dark .bars div{background:#1c2d25}html.dark .bars div.sel{background:#1f4a33}
-html.dark .odds button{background:#1a2b23}
-html.dark .ag span,html.dark table.st tr.me td{background:#3b3212;color:#f3d878}
-html.dark .sl .rm{background:#4a2323}
-html.dark .pk .pp.lo,html.dark .pk.low .pp,html.dark .big .c.lo{background:#4f6458}
-html.dark .toast{background:#e2ebe5;color:#0d1813}
-html.dark header{background:#0a2a1f}
 .thm{border:0;background:rgba(255,255,255,.13);color:#fff;border-radius:999px;width:34px;height:34px;font-size:16px;flex:none}
-html.pal-5{--bg:#0b1322;--card:#131d31;--ink:#eaf1fb;--mut:#a9b8cd;--line:#24324e;--acc:#22c3e6;--acc2:#67dcf2;--hi:#ffcf5a;--w:#2fbf6a;--d:#c9a227;--l:#ff6b6b;--live:#ff4d4d;--sel:#123a4a;--okb:#16391f;--okt:#85e0a8;--nob:#4a1f24;--not:#ffb3b3;--onacc:#03121a;--lean:#f5a524;--leant:#ffc864;color-scheme:dark}
-html.pal-5 header{background:#0e1830}html.pal-5 nav.tabs{background:#0e1830}html.pal-5 .days button[aria-pressed=true]{color:#1a1400}
-html.pal-5 .chips button,html.pal-5 .btn.g,html.pal-5 .sh .top .x,html.pal-5 .sh .top .bell{background:#1c2944;color:var(--ink)}html.pal-5 .sh .top .bell.on{background:var(--acc)}
-html.pal-5 .chips button[aria-pressed=true],html.pal-5 .btn,html.pal-5 .odds button.in,html.pal-5 .odds button.in b{color:var(--onacc)}html.pal-5 .btn.g{color:var(--ink)}html.pal-5 .chips button[aria-pressed=true]{background:var(--acc)}
-html.pal-5 .bars div{background:#1a2640}html.pal-5 .bars div.sel{background:var(--sel)}html.pal-5 .odds button{background:#1a2640}html.pal-5 .tools input[type=search]{background:var(--card);color:var(--ink)}
-html.pal-5 .ag span,html.pal-5 table.st tr.me td{background:#3b3212;color:#f3d878}html.pal-5 .sl .rm{background:#4a2323}html.pal-5 .toast{background:#eaf1fb;color:#0b1322}
+html.dark{--bg:#0b1322;--card:#131d31;--ink:#eaf1fb;--mut:#a9b8cd;--line:#24324e;--acc:#22c3e6;--acc2:#67dcf2;--hi:#ffcf5a;--w:#2fbf6a;--d:#c9a227;--l:#ff6b6b;--live:#ff4d4d;--sel:#123a4a;--okb:#16391f;--okt:#85e0a8;--nob:#4a1f24;--not:#ffb3b3;--onacc:#03121a;--lean:#f5a524;--leant:#ffc864;color-scheme:dark}
+html.dark header{background:#0e1830}html.dark nav.tabs{background:#0e1830}html.dark .days button[aria-pressed=true]{color:#1a1400}
+html.dark .chips button,html.dark .btn.g,html.dark .sh .top .x,html.dark .sh .top .bell{background:#1c2944;color:var(--ink)}html.dark .sh .top .bell.on{background:var(--acc)}
+html.dark .chips button[aria-pressed=true],html.dark .btn,html.dark .odds button.in,html.dark .odds button.in b{color:var(--onacc)}html.dark .btn.g{color:var(--ink)}html.dark .chips button[aria-pressed=true]{background:var(--acc)}
+html.dark .bars div{background:#1a2640}html.dark .bars div.sel{background:var(--sel)}html.dark .odds button{background:#1a2640}html.dark .tools input[type=search]{background:var(--card);color:var(--ink)}
+html.dark .ag span,html.dark table.st tr.me td{background:#3b3212;color:#f3d878}html.dark .sl .rm{background:#4a2323}html.dark .toast{background:#eaf1fb;color:#0b1322}
 /* πραγματικές προτάσεις: φωτεινές, με λάμψη */
-html.pal-5 .pk .pp{background:#22d3ee;color:#03121a;box-shadow:0 0 10px rgba(34,211,238,.65)}
-html.pal-5 .pk .pp.m{background:#0fb5d6;color:#03121a;box-shadow:0 0 6px rgba(34,211,238,.45)}
-html.pal-5 .pk .pp.lo{background:transparent;color:#67dcf2;border:1.5px solid #22c3e6;box-shadow:none}
-html.pal-5 .big .c{background:#22d3ee;color:#03121a;box-shadow:0 0 18px rgba(34,211,238,.6),0 0 4px rgba(34,211,238,.9)}
-html.pal-5 .big .c.m{background:#0fb5d6;color:#03121a;box-shadow:0 0 12px rgba(34,211,238,.45)}
-html.pal-5 .big .c.lo{background:transparent;color:#67dcf2;border:2px solid #22c3e6;box-shadow:none}
-html.pal-5 .pk:not(.lean):not(.low) b,html.pal-5 .big:not(.lean) b{color:#ffffff}
+html.dark .pk .pp{background:#22d3ee;color:#03121a;box-shadow:0 0 10px rgba(34,211,238,.65)}
+html.dark .pk .pp.m{background:#0fb5d6;color:#03121a;box-shadow:0 0 6px rgba(34,211,238,.45)}
+html.dark .pk .pp.lo{background:transparent;color:#67dcf2;border:1.5px solid #22c3e6;box-shadow:none}
+html.dark .big .c{background:#22d3ee;color:#03121a;box-shadow:0 0 18px rgba(34,211,238,.6),0 0 4px rgba(34,211,238,.9)}
+html.dark .big .c.m{background:#0fb5d6;color:#03121a;box-shadow:0 0 12px rgba(34,211,238,.45)}
+html.dark .big .c.lo{background:transparent;color:#67dcf2;border:2px solid #22c3e6;box-shadow:none}
+html.dark .pk:not(.lean):not(.low) b,html.dark .big:not(.lean) b{color:#ffffff}
 /* κάτω από 1.30: πραγματική αλλά δεν προτείνεται */
-html.pal-5 .pk.low .pp{background:#3a4660;color:#cfd8e6;box-shadow:none}html.pal-5 .pk.low b{color:var(--mut)}
+html.dark .pk.low .pp{background:#3a4660;color:#cfd8e6;box-shadow:none}html.dark .pk.low b{color:var(--mut)}
 /* «αν έπαιζες κάτι»: πορτοκαλί περίγραμμα, χωρίς λάμψη */
-html.pal-5 .pk.lean,html.pal-5 .big.lean{opacity:1!important}
-html.pal-5 .pk.lean .pp{background:transparent;color:var(--leant);border:1.5px dashed var(--lean);box-shadow:none}
-html.pal-5 .pk.lean b{color:var(--leant);font-weight:600}html.pal-5 .pk.lean span:last-child{color:var(--lean)}
-html.pal-5 .big.lean .c{background:transparent;color:var(--leant);border:2px dashed var(--lean);box-shadow:none}
-html.pal-5 .big.lean b{color:var(--leant)}html.pal-5 .big.lean small{color:var(--lean)!important}
-html.pal-6{--bg:#15233d;--card:#1e2f50;--ink:#eaf1fb;--mut:#b8c6da;--line:#33476e;--acc:#22c3e6;--acc2:#67dcf2;--hi:#ffcf5a;--w:#2fbf6a;--d:#c9a227;--l:#ff6b6b;--live:#ff4d4d;--sel:#1b4a5e;--okb:#16391f;--okt:#85e0a8;--nob:#4a1f24;--not:#ffb3b3;--onacc:#03121a;--lean:#f5a524;--leant:#ffc864;color-scheme:dark}
-html.pal-6 header{background:#1a2a49}html.pal-6 nav.tabs{background:#1a2a49}html.pal-6 .days button[aria-pressed=true]{color:#1a1400}
-html.pal-6 .chips button,html.pal-6 .btn.g,html.pal-6 .sh .top .x,html.pal-6 .sh .top .bell{background:#2a3d63;color:var(--ink)}html.pal-6 .sh .top .bell.on{background:var(--acc)}
-html.pal-6 .chips button[aria-pressed=true],html.pal-6 .btn,html.pal-6 .odds button.in,html.pal-6 .odds button.in b{color:var(--onacc)}html.pal-6 .btn.g{color:var(--ink)}html.pal-6 .chips button[aria-pressed=true]{background:var(--acc)}
-html.pal-6 .bars div{background:#25375b}html.pal-6 .bars div.sel{background:var(--sel)}html.pal-6 .odds button{background:#25375b}html.pal-6 .tools input[type=search]{background:var(--card);color:var(--ink)}
-html.pal-6 .ag span,html.pal-6 table.st tr.me td{background:#3b3212;color:#f3d878}html.pal-6 .sl .rm{background:#4a2323}html.pal-6 .toast{background:#eaf1fb;color:#15233d}
-/* πραγματικές προτάσεις: φωτεινές, με λάμψη */
-html.pal-6 .pk .pp{background:#22d3ee;color:#03121a;box-shadow:0 0 10px rgba(34,211,238,.65)}
-html.pal-6 .pk .pp.m{background:#0fb5d6;color:#03121a;box-shadow:0 0 6px rgba(34,211,238,.45)}
-html.pal-6 .pk .pp.lo{background:transparent;color:#67dcf2;border:1.5px solid #22c3e6;box-shadow:none}
-html.pal-6 .big .c{background:#22d3ee;color:#03121a;box-shadow:0 0 18px rgba(34,211,238,.6),0 0 4px rgba(34,211,238,.9)}
-html.pal-6 .big .c.m{background:#0fb5d6;color:#03121a;box-shadow:0 0 12px rgba(34,211,238,.45)}
-html.pal-6 .big .c.lo{background:transparent;color:#67dcf2;border:2px solid #22c3e6;box-shadow:none}
-html.pal-6 .pk:not(.lean):not(.low) b,html.pal-6 .big:not(.lean) b{color:#ffffff}
-/* κάτω από 1.30: πραγματική αλλά δεν προτείνεται */
-html.pal-6 .pk.low .pp{background:#3a4660;color:#cfd8e6;box-shadow:none}html.pal-6 .pk.low b{color:var(--mut)}
-/* «αν έπαιζες κάτι»: πορτοκαλί περίγραμμα, χωρίς λάμψη */
-html.pal-6 .pk.lean,html.pal-6 .big.lean{opacity:1!important}
-html.pal-6 .pk.lean .pp{background:transparent;color:var(--leant);border:1.5px dashed var(--lean);box-shadow:none}
-html.pal-6 .pk.lean b{color:var(--leant);font-weight:600}html.pal-6 .pk.lean span:last-child{color:var(--lean)}
-html.pal-6 .big.lean .c{background:transparent;color:var(--leant);border:2px dashed var(--lean);box-shadow:none}
-html.pal-6 .big.lean b{color:var(--leant)}html.pal-6 .big.lean small{color:var(--lean)!important}
-html.pal-7{--bg:#1c2f52;--card:#263c64;--ink:#eaf1fb;--mut:#c2cfe2;--line:#3c5582;--acc:#22c3e6;--acc2:#67dcf2;--hi:#ffcf5a;--w:#2fbf6a;--d:#c9a227;--l:#ff6b6b;--live:#ff4d4d;--sel:#205a70;--okb:#16391f;--okt:#85e0a8;--nob:#4a1f24;--not:#ffb3b3;--onacc:#03121a;--lean:#f5a524;--leant:#ffc864;color-scheme:dark}
-html.pal-7 header{background:#21365d}html.pal-7 nav.tabs{background:#21365d}html.pal-7 .days button[aria-pressed=true]{color:#1a1400}
-html.pal-7 .chips button,html.pal-7 .btn.g,html.pal-7 .sh .top .x,html.pal-7 .sh .top .bell{background:#33497a;color:var(--ink)}html.pal-7 .sh .top .bell.on{background:var(--acc)}
-html.pal-7 .chips button[aria-pressed=true],html.pal-7 .btn,html.pal-7 .odds button.in,html.pal-7 .odds button.in b{color:var(--onacc)}html.pal-7 .btn.g{color:var(--ink)}html.pal-7 .chips button[aria-pressed=true]{background:var(--acc)}
-html.pal-7 .bars div{background:#2e4470}html.pal-7 .bars div.sel{background:var(--sel)}html.pal-7 .odds button{background:#2e4470}html.pal-7 .tools input[type=search]{background:var(--card);color:var(--ink)}
-html.pal-7 .ag span,html.pal-7 table.st tr.me td{background:#3b3212;color:#f3d878}html.pal-7 .sl .rm{background:#4a2323}html.pal-7 .toast{background:#eaf1fb;color:#1c2f52}
-/* πραγματικές προτάσεις: φωτεινές, με λάμψη */
-html.pal-7 .pk .pp{background:#22d3ee;color:#03121a;box-shadow:0 0 10px rgba(34,211,238,.65)}
-html.pal-7 .pk .pp.m{background:#0fb5d6;color:#03121a;box-shadow:0 0 6px rgba(34,211,238,.45)}
-html.pal-7 .pk .pp.lo{background:transparent;color:#67dcf2;border:1.5px solid #22c3e6;box-shadow:none}
-html.pal-7 .big .c{background:#22d3ee;color:#03121a;box-shadow:0 0 18px rgba(34,211,238,.6),0 0 4px rgba(34,211,238,.9)}
-html.pal-7 .big .c.m{background:#0fb5d6;color:#03121a;box-shadow:0 0 12px rgba(34,211,238,.45)}
-html.pal-7 .big .c.lo{background:transparent;color:#67dcf2;border:2px solid #22c3e6;box-shadow:none}
-html.pal-7 .pk:not(.lean):not(.low) b,html.pal-7 .big:not(.lean) b{color:#ffffff}
-/* κάτω από 1.30: πραγματική αλλά δεν προτείνεται */
-html.pal-7 .pk.low .pp{background:#3a4660;color:#cfd8e6;box-shadow:none}html.pal-7 .pk.low b{color:var(--mut)}
-/* «αν έπαιζες κάτι»: πορτοκαλί περίγραμμα, χωρίς λάμψη */
-html.pal-7 .pk.lean,html.pal-7 .big.lean{opacity:1!important}
-html.pal-7 .pk.lean .pp{background:transparent;color:var(--leant);border:1.5px dashed var(--lean);box-shadow:none}
-html.pal-7 .pk.lean b{color:var(--leant);font-weight:600}html.pal-7 .pk.lean span:last-child{color:var(--lean)}
-html.pal-7 .big.lean .c{background:transparent;color:var(--leant);border:2px dashed var(--lean);box-shadow:none}
-html.pal-7 .big.lean b{color:var(--leant)}html.pal-7 .big.lean small{color:var(--lean)!important}
-/* δοκιμαστικοί χρωματισμοί (μόνο με ?pal=1..4, για να διαλέξει ο χρήστης) */
-html.pal-1{--bg:#121417;--card:#1b1e23;--ink:#eef0f3;--mut:#a7afba;--line:#2c3139;--acc:#3b7cf5;--acc2:#6ea1ff;--hi:#ffc845;--w:#2fbf6a;--d:#c9a227;--l:#ff6b6b;--live:#ff4d4d;--sel:#1e335a;--okb:#16391f;--okt:#85e0a8;--nob:#4a1f24;--not:#ffb3b3;--onacc:#ffffff;color-scheme:dark}
-html.pal-1 header{background:#16191e}html.pal-1 nav.tabs{background:#16191e}html.pal-1 .days button[aria-pressed=true]{color:#1a1400}
-html.pal-1 .chips button,html.pal-1 .btn.g,html.pal-1 .sh .top .x,html.pal-1 .sh .top .bell{background:#262a31;color:var(--ink)}html.pal-1 .sh .top .bell.on{background:var(--acc)}
-html.pal-1 .chips button[aria-pressed=true],html.pal-1 .btn,html.pal-1 .pk .pp,html.pal-1 .big .c,html.pal-1 .odds button.in,html.pal-1 .odds button.in b{color:var(--onacc)}html.pal-1 .btn.g{color:var(--ink)}html.pal-1 .chips button[aria-pressed=true]{background:var(--acc)}
-html.pal-1 .bars div{background:#22262c}html.pal-1 .bars div.sel{background:var(--sel)}html.pal-1 .odds button{background:#22262c}html.pal-1 .tools input[type=search]{background:var(--card);color:var(--ink)}
-html.pal-1 .pk .pp.m,html.pal-1 .big .c.m{background:#5b7fc2;color:#fff}html.pal-1 .pk .pp.lo,html.pal-1 .pk.low .pp,html.pal-1 .big .c.lo{background:#4b5563;color:#fff}
-html.pal-1 .ag span,html.pal-1 table.st tr.me td{background:#3b3212;color:#f3d878}html.pal-1 .sl .rm{background:#4a2323}html.pal-1 .toast{background:#eef0f3;color:#121417}
-html.pal-2{--bg:#0f0f11;--card:#1a1a1d;--ink:#f3f3f3;--mut:#adadb3;--line:#2e2e33;--acc:#f0b429;--acc2:#ffd166;--hi:#f0b429;--w:#2fbf6a;--d:#c9a227;--l:#ff6b6b;--live:#ff4d4d;--sel:#3a2f10;--okb:#16391f;--okt:#85e0a8;--nob:#4a1f24;--not:#ffb3b3;--onacc:#141414;color-scheme:dark}
-html.pal-2 header{background:#141416}html.pal-2 nav.tabs{background:#141416}html.pal-2 .days button[aria-pressed=true]{color:#141414}
-html.pal-2 .chips button,html.pal-2 .btn.g,html.pal-2 .sh .top .x,html.pal-2 .sh .top .bell{background:#27272b;color:var(--ink)}html.pal-2 .sh .top .bell.on{background:var(--acc)}
-html.pal-2 .chips button[aria-pressed=true],html.pal-2 .btn,html.pal-2 .pk .pp,html.pal-2 .big .c,html.pal-2 .odds button.in,html.pal-2 .odds button.in b{color:var(--onacc)}html.pal-2 .btn.g{color:var(--ink)}html.pal-2 .chips button[aria-pressed=true]{background:var(--acc)}
-html.pal-2 .bars div{background:#222226}html.pal-2 .bars div.sel{background:var(--sel)}html.pal-2 .odds button{background:#222226}html.pal-2 .tools input[type=search]{background:var(--card);color:var(--ink)}
-html.pal-2 .pk .pp.m,html.pal-2 .big .c.m{background:#b8892a;color:#fff}html.pal-2 .pk .pp.lo,html.pal-2 .pk.low .pp,html.pal-2 .big .c.lo{background:#4a4a50;color:#fff}
-html.pal-2 .ag span,html.pal-2 table.st tr.me td{background:#3b3212;color:#f3d878}html.pal-2 .sl .rm{background:#4a2323}html.pal-2 .toast{background:#f3f3f3;color:#0f0f11}
-html.pal-3{--bg:#0b1322;--card:#131d31;--ink:#e7eef8;--mut:#a2b2c9;--line:#233150;--acc:#1fb6d6;--acc2:#5fd3ea;--hi:#ffcf5a;--w:#2fbf6a;--d:#c9a227;--l:#ff6b6b;--live:#ff4d4d;--sel:#123a4a;--okb:#16391f;--okt:#85e0a8;--nob:#4a1f24;--not:#ffb3b3;--onacc:#04121a;color-scheme:dark}
-html.pal-3 header{background:#0e1830}html.pal-3 nav.tabs{background:#0e1830}html.pal-3 .days button[aria-pressed=true]{color:#1a1400}
-html.pal-3 .chips button,html.pal-3 .btn.g,html.pal-3 .sh .top .x,html.pal-3 .sh .top .bell{background:#1c2944;color:var(--ink)}html.pal-3 .sh .top .bell.on{background:var(--acc)}
-html.pal-3 .chips button[aria-pressed=true],html.pal-3 .btn,html.pal-3 .pk .pp,html.pal-3 .big .c,html.pal-3 .odds button.in,html.pal-3 .odds button.in b{color:var(--onacc)}html.pal-3 .btn.g{color:var(--ink)}html.pal-3 .chips button[aria-pressed=true]{background:var(--acc)}
-html.pal-3 .bars div{background:#1a2640}html.pal-3 .bars div.sel{background:var(--sel)}html.pal-3 .odds button{background:#1a2640}html.pal-3 .tools input[type=search]{background:var(--card);color:var(--ink)}
-html.pal-3 .pk .pp.m,html.pal-3 .big .c.m{background:#1a8aa3;color:#fff}html.pal-3 .pk .pp.lo,html.pal-3 .pk.low .pp,html.pal-3 .big .c.lo{background:#46536b;color:#fff}
-html.pal-3 .ag span,html.pal-3 table.st tr.me td{background:#3b3212;color:#f3d878}html.pal-3 .sl .rm{background:#4a2323}html.pal-3 .toast{background:#e7eef8;color:#0b1322}
-html.pal-4{--bg:#f4f5f7;--card:#ffffff;--ink:#111827;--mut:#4b5563;--line:#e3e6eb;--acc:#2563eb;--acc2:#3b82f6;--hi:#f59e0b;--w:#16a34a;--d:#a16207;--l:#dc2626;--live:#dc2626;--sel:#dbeafe;--okb:#dcfce7;--okt:#166534;--nob:#fee2e2;--not:#991b1b;--onacc:#ffffff;color-scheme:light}
-html.pal-4 header{background:#1e293b}html.pal-4 nav.tabs{background:#ffffff}html.pal-4 .days button[aria-pressed=true]{color:#1a1400}
-html.pal-4 .chips button,html.pal-4 .btn.g,html.pal-4 .sh .top .x,html.pal-4 .sh .top .bell{background:#eef0f3;color:var(--ink)}html.pal-4 .sh .top .bell.on{background:var(--acc)}
-html.pal-4 .chips button[aria-pressed=true],html.pal-4 .btn,html.pal-4 .pk .pp,html.pal-4 .big .c,html.pal-4 .odds button.in,html.pal-4 .odds button.in b{color:var(--onacc)}html.pal-4 .btn.g{color:var(--ink)}html.pal-4 .chips button[aria-pressed=true]{background:var(--acc)}
-html.pal-4 .bars div{background:#f1f3f6}html.pal-4 .bars div.sel{background:var(--sel)}html.pal-4 .odds button{background:#f8f9fb}html.pal-4 .tools input[type=search]{background:var(--card);color:var(--ink)}
-html.pal-4 .pk .pp.m,html.pal-4 .big .c.m{background:#5b8def;color:#fff}html.pal-4 .pk .pp.lo,html.pal-4 .pk.low .pp,html.pal-4 .big .c.lo{background:#9ca3af;color:#fff}
-html.pal-4 .ag span,html.pal-4 table.st tr.me td{background:#fff4c2;color:#5a4800}html.pal-4 .sl .rm{background:#fde2e2}html.pal-4 .toast{background:#111827;color:#ffffff}
+html.dark .pk.lean,html.dark .big.lean{opacity:1!important}
+html.dark .pk.lean .pp{background:transparent;color:var(--leant);border:1.5px dashed var(--lean);box-shadow:none}
+html.dark .pk.lean b{color:var(--leant);font-weight:600}html.dark .pk.lean span:last-child{color:var(--lean)}
+html.dark .big.lean .c{background:transparent;color:var(--leant);border:2px dashed var(--lean);box-shadow:none}
+html.dark .big.lean b{color:var(--leant)}html.dark .big.lean small{color:var(--lean)!important}
+
+/* φωτεινό θέμα: πραγματικές προτάσεις έντονες, «αν έπαιζες κάτι» πορτοκαλί διακεκομμένο */
+html:not(.dark) .pk .pp,html:not(.dark) .big .c{box-shadow:0 0 8px rgba(14,165,201,.45)}
+html:not(.dark) .pk .pp.lo,html:not(.dark) .big .c.lo,html:not(.dark) .pk.low .pp{box-shadow:none}
+html:not(.dark) .pk.lean,html:not(.dark) .big.lean{opacity:1!important}
+html:not(.dark) .pk.lean .pp{background:transparent;color:var(--leant);border:1.5px dashed var(--lean);box-shadow:none}
+html:not(.dark) .pk.lean b{color:var(--leant);font-weight:600}html:not(.dark) .pk.lean span:last-child{color:var(--lean)}
+html:not(.dark) .big.lean .c{background:transparent;color:var(--leant);border:2px dashed var(--lean);box-shadow:none}
+html:not(.dark) .big.lean b{color:var(--leant)}html:not(.dark) .big.lean small{color:var(--lean)!important}
 </style>
 </head>
 <body>
@@ -361,8 +283,8 @@ function h2venue(a, m){const L = (a.h2hl || []).filter(x => x.h === m.h); if (!(
   return `<div class="why" style="margin:0 0 6px">Στην έδρα της ${esc(m.h)}: ${L.length} αγώνες: <b>${w}</b> νίκες ${esc(m.h)} · <b>${x}</b> ισοπαλίες · <b>${l}</b> νίκες ${esc(m.a)}</div>`}
 function rowHtml(r){const m = r.m, d = r.d;
   const right = r.two ? `<div class="pk">${r.two.map(x => `<div style="${x.ok?'':'opacity:.55'}"><b style="font-size:13.5px;display:inline">${PK[x.k]}</b> <span class="pp ${x.ok?pclass(x.p):'lo'}">${Math.round(x.p*100)}%</span> <span>${x.o ? f2(x.o) : '—'}</span></div>`).join('')}</div>`
-    : r.k ? `<div class="pk ${r.low?'low':''}"><b>${esc(r.lbl ? r.lbl + ' νίκη' : PK[r.k]||r.k)}</b><span class="pp ${pclass(r.p)}">${Math.round(r.p*100)}%</span> <span>${r.o ? f2(r.o) : '—'}</span>${r.low ? '<span style="display:block;font-size:11px">κάτω από 1.30</span>' : ''}</div>`
-    : (ln => ln ? `<div class="pk lean" style="opacity:.6"><b>${esc(PK[ln.k] || ln.k)}</b><span class="pp lo">${Math.round(ln.p*100)}%</span> <span>${ln.o ? f2(ln.o) : '—'}</span><span style="display:block;font-size:11px">αν έπαιζες κάτι</span></div>` : `<div class="pk"><span>${esc(noPick(r))}</span></div>`)(leanOf(d, m));
+    : r.k ? `<div class="pk ${r.low?'low':''}"><b>${esc(r.lbl ? r.lbl + ' νίκη' : PK[r.k]||r.k)}</b><span class="pp ${pclass(r.p)}">${Math.round(r.p*100)}%</span> <span>${r.o ? f2(r.o) : '—'}</span>${r.low ? '<span style="display:block;font-size:12px">κάτω από 1.30</span>' : ''}</div>`
+    : (ln => ln ? `<div class="pk lean" style="opacity:.6"><b>${esc(PK[ln.k] || ln.k)}</b><span class="pp lo">${Math.round(ln.p*100)}%</span> <span>${ln.o ? f2(ln.o) : '—'}</span><span style="display:block;font-size:12px">αν έπαιζες κάτι</span></div>` : `<div class="pk"><span>${esc(noPick(r))}</span></div>`)(leanOf(d, m));
   return `<div class="row" data-open="${d}|${m.c}"><div class="cd">${isX(m) ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${m.c}</b>`}<small>${esc(m.t)}</small>${bellBtn(d, m)}</div>
    <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}${(((D.cup || {})[d] || {})[m.c] || {}).confirmed && D.cup[d][m.c].phase ? ' · <b>' + esc(D.cup[d][m.c].phase) + '</b>' : ''}</div></div>${right}</div>`}
 function renderGames(){
@@ -803,7 +725,7 @@ async function favAiAsk(d){S.favAiBusy = d; S.favAiErr = null; renderGames();
   S.favAiBusy = null; if (S.tab === 'games') renderGames()}
 function favAiMap(){const o = {}; for (const [d, F] of Object.entries(D.aifav || {})) for (const e of F.play || []) (o[d] = o[d] || {})[e.c] = e; return o}
 const CRITN = {dyn:'Δυναμική', forma:'Φόρμα', edra:'Έδρα', h2h:'Προϊστορία', apous:'Απουσίες', plaisio:'Πλαίσιο', gkol:'Γκολ'};
-const critHtml = c => c ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">${Object.entries(CRITN).map(([k, n]) => {const v = c[k] || 0; return `<span style="font-size:11.5px;border-radius:8px;padding:2px 7px;background:${v > 0 ? 'var(--okb,#dcf3e4)' : v < 0 ? 'var(--nob,#fde2e2)' : 'var(--line)'};color:${v > 0 ? 'var(--okt,#166534)' : v < 0 ? 'var(--not,#991b1b)' : 'var(--mut)'}">${v > 0 ? '✓' : v < 0 ? '✗' : '–'} ${n}</span>`}).join('')}</div>` : '';
+const critHtml = c => c ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">${Object.entries(CRITN).map(([k, n]) => {const v = c[k] || 0; return `<span style="font-size:12.5px;border-radius:8px;padding:2px 7px;background:${v > 0 ? 'var(--okb,#dcf3e4)' : v < 0 ? 'var(--nob,#fde2e2)' : 'var(--line)'};color:${v > 0 ? 'var(--okt,#166534)' : v < 0 ? 'var(--not,#991b1b)' : 'var(--mut)'}">${v > 0 ? '✓' : v < 0 ? '✗' : '–'} ${n}</span>`}).join('')}</div>` : '';
 function aiLearnBox(){const L = D.ailes;
   if (!L || !L.lessons || !L.lessons.length) return `<div class="sec" style="margin:0 0 8px"><h4>📚 Τι μαθαίνει το AI</h4><div class="why" style="margin-top:0">Κάθε φορά που κρίνονται οι γνώμες του, το AI ξαναδιαβάζει τι βγήκε και τι όχι και γράφει «μαθήματα» που λαμβάνει υπόψη στις επόμενες. Τα πρώτα γράφονται όταν κριθούν 10 γνώμες.</div></div>`;
   const B = (L.stats && L.stats.buckets || []).filter(x => x.n >= 3);
