@@ -124,12 +124,6 @@ UNIT
 systemctl daemon-reload; systemctl enable smartbet-fs; systemctl restart smartbet-fs
 free -m | head -2
 echo "apply: δοκιμή flashscore.com OK"
-# ελληνικός βοηθητικός server (Pointer): δοκιμή Agones / ΟΠΑΠ μέσω αυτού
-GR=185.162.237.194
-for U in "https://agones.gr/" "https://dsob.allwyn.gr/sb/sport/soccer/coupon?onlyLive=false&marketIds=1&locale=el"; do
-  B=$(curl -s -m 25 -x http://$GR:8888 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" -w "\n%{http_code}" "$U" 2>&1)
-  echo "apply: GR ${U%%\?*} -> $(echo "$B" | tail -1) μέγεθος $(echo "$B" | wc -c) μπλοκ $(echo "$B" | grep -c -i -E 'challenge-platform|cf-chl|access denied') agones-γραμμές $(echo "$B" | grep -c ii__match_row) opap-αγώνες $(echo "$B" | grep -o '"hm"' | wc -l)"
-done
 
 # Δέκτης κουπονιού Agones (στέλνει ο Chrome του χρήστη)
 cat > /etc/systemd/system/smartbet-recv.service <<'UNIT'
