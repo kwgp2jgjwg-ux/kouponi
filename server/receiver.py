@@ -1224,6 +1224,8 @@ def daily_build():
     except Exception: AM = {}
     try: AI = (json.load(open(AI_OUT, encoding='utf-8')) or {}).get(d) or {}
     except Exception: AI = {}
+    try: OPS = {str(x.get('id')): str(x.get('st') or '').upper() for x in ((json.load(open(OPAP, encoding='utf-8')) or {}).get('days') or {}).get(d, {}).get('matches') or []}
+    except Exception: OPS = {}
     def odd(c, k):
         m = MS.get(c) or {}; x = MK.get(c) or {}; o = m.get('o') or []
         if k in ('1', 'Χ', '2') and len(o) == 3: return o[('1', 'Χ', '2').index(k)]
@@ -1235,6 +1237,7 @@ def daily_build():
     for c, a in R.items():
         m = MS.get(c)
         if not m or now.replace(tzinfo=None) >= datetime.strptime(f"{d} {m['t']}", '%Y-%m-%d %H:%M') - timedelta(minutes=15): continue
+        if OPS.get(str(m.get('oid')), 'ACTIVE') not in ('ACTIVE', ''): continue   # ο ΟΠΑΠ τον έχει παγώσει/ακυρώσει: όχι στο δελτίο ημέρας
         opts = []
         for key, k in (('o', 'Over 2.5'), ('gg', 'GG')):   # λίστες Over/GG με ✔ του AI
             if key in (a.get('ls') or {}) and (AM.get(c) or {}).get(key, [0])[0] == 1:

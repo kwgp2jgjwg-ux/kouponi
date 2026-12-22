@@ -327,8 +327,8 @@ function myRows(){const K = new Set([...Object.keys(pinsAll()), ...(GATE.chk ? [
 function finMark(r){const l = live(r.d, r.m); if (!l || l.st !== 'fin' || r.two) return '';
   const k = r.k || (leanOf(r.d, r.m) || {}).k, ok = k ? settle(k, l.hg, l.ag) : null;
   return ok === null ? '' : `<b class="${ok ? 'won' : 'lost'}" style="display:block;font-size:15px">${ok ? '✓ βγήκε' : '✗ δεν βγήκε'}</b>`}
-function rowHtml(r){const m = r.m, d = r.d;
-  const right = r.two ? `<div class="pk">${r.two.map(x => `<div style="${x.ok?'':'opacity:.55'}"><b style="font-size:13.5px;display:inline">${PK[x.k]}</b> <span class="pp ${x.ok?pclass(x.p):'lo'}">${Math.round(x.p*100)}%</span> <span>${x.o ? f2(x.o) : '—'}</span>${x.ok ? valB(x.p, x.o, aiNo(d, m.c, x.k)) : ''}</div>`).join('')}</div>`
+function rowHtml(r){const m = r.m, d = r.d, lv = live(d, m);
+  const right = lv && OFF[lv.st] ? '<div class="pk"><span>δεν παίζεται</span></div>' : r.two ? `<div class="pk">${r.two.map(x => `<div style="${x.ok?'':'opacity:.55'}"><b style="font-size:13.5px;display:inline">${PK[x.k]}</b> <span class="pp ${x.ok?pclass(x.p):'lo'}">${Math.round(x.p*100)}%</span> <span>${x.o ? f2(x.o) : '—'}</span>${x.ok ? valB(x.p, x.o, aiNo(d, m.c, x.k)) : ''}</div>`).join('')}</div>`
     : r.k ? `<div class="pk ${r.low?'low':''}"><b>${esc(r.lbl ? r.lbl + ' νίκη' : PK[r.k]||r.k)}</b><span class="pp ${pclass(r.mk === 'x' ? r.p + .35 : r.p)}">${Math.round(r.p*100)}%</span> <span>${r.o ? f2(r.o) : '—'}</span>${r.low ? '' : valB(r.p, r.o, aiNo(d, m.c, r.k))}${r.low ? '<span style="display:block;font-size:12px">κάτω από 1.30</span>' : ''}</div>`
     : (ln => ln ? `<div class="pk lean" style="opacity:.6"><b>${esc(PK[ln.k] || ln.k)}</b><span class="pp lo">${Math.round(ln.p*100)}%</span> <span>${ln.o ? f2(ln.o) : '—'}</span><span style="display:block;font-size:12px">αν έπαιζες κάτι</span></div>` : `<div class="pk"><span>${esc(noPick(r))}</span></div>`)(leanOf(d, m));
   const right2 = right.replace(/<\/div>$/, finMark(r) + '</div>'), dl = S.flt === 'my' && d !== S.day ? `<small>${esc(dayLbl(d))}</small>` : '';
