@@ -41,6 +41,8 @@ async function run(){
       if (fid && M[fid]) pairs.push(`${m.c} ${m.h}–${m.a}  ↔  ${M[fid].h}–${M[fid].a} (${M[fid].t})`); else miss.push(`${m.c} ${m.h}–${m.a}`) }
     add(pairs.length ? 'ok' : 'warn', `Futbol24: αντιστοιχίστηκαν ${pairs.length} από ${pairs.length + miss.length} αγώνες σήμερα (οι υπόλοιποι συνεχίζουν από την άλλη πηγή)`, pairs.join('\n') + (miss.length ? '\n— χωρίς Futbol24: ' + miss.join(' · ') : ''));
   }
+  const GL = await J('goal_log.json?' + Date.now()) || [];
+  add('ok', 'Γκολ που εντοπίστηκαν σήμερα: ' + GL.length + (GL.length ? ' · από Futbol24 πρώτα: ' + GL.filter(g => g.src === 'f24').length : ''), GL.slice(-15).map(g => `${g.at} ${g.sc} (${g.min || ''}) πηγή: ${g.src === 'f24' ? 'Futbol24' : 'Flashscore'}`).join('\n'));
   const cpm = mins(D.upd);
   add(cpm < 180 ? 'ok' : 'warn', 'Κουπόνι ΟΠΑΠ από τον υπολογιστή: ' + (D.upd ? 'τελευταία ενημέρωση πριν από ' + Math.round(cpm/60) + ' ώρες' : 'άγνωστο'), cpm < 180 ? '' : 'Η επέκταση στον υπολογιστή δεν έστειλε πρόσφατα. Χρειάζεται ανοιχτός υπολογιστής με Chrome και ξαναφόρτωμα της v1.4.');
 

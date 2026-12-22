@@ -104,6 +104,12 @@ def loop():
         if first or o is None: continue
         if r.get('st') in ('live', 'ht', 'fin') and o[2] == 'sched': ev.setdefault(mid, []).append('start')
         if s[0] is not None and o[0] is not None and (s[0], s[1]) != (o[0], o[1]) and (s[0] or 0) + (s[1] or 0) > (o[0] or 0) + (o[1] or 0): ev.setdefault(mid, []).append('goal')
+        if 'goal' in ev.get(mid, []):
+            try:   # καταγραφή: πότε το είδαμε και από ποια πηγή (για τη μέτρηση ταχύτητας)
+                GL = load(f'{WWW}/goal_log.json', []) or []
+                GL.append({'mid': mid, 'sc': f"{s[0]}-{s[1]}", 'min': r.get('min'), 'src': r.get('src') or 'fs', 'at': __import__('f24').ath(__import__('datetime').datetime.now(__import__('datetime').timezone.utc)).strftime('%H:%M:%S')})
+                save(f'{WWW}/goal_log.json', GL[-60:])
+            except Exception as e: print('goal_log', e)
         if s[0] is not None and o[0] is not None and (s[0] or 0) + (s[1] or 0) < (o[0] or 0) + (o[1] or 0): ev.setdefault(mid, []).append('void')   # ακυρωμένο γκολ (VAR)
         if r.get('st') == 'fin' and o[2] != 'fin': ev.setdefault(mid, []).append('fin')
     team = {}   # mid -> (Ελληνικά ονόματα από το κουπόνι)
