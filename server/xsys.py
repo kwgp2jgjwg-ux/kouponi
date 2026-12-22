@@ -134,6 +134,18 @@ def build(now=None):
 
 def cleanup():
     """Σβήνει ό,τι έμεινε από τον παλιό κανόνα Χ στα αρχεία (xs, λίστα 'x', κρίσεις AI 'x')."""
+    import glob
+    for p in glob.glob(f'{WWW}/data/sb_*.json'):   # αναλύσεις παλιών ημερών (δεν ξαναγράφονται από την ανάλυση)
+        D = load(p)
+        if not isinstance(D, dict) or not os.access(p, os.W_OK): continue
+        ch = False
+        for e in (D.get('m') or {}).values():
+            if not isinstance(e, dict): continue
+            if 'xs' in e: e.pop('xs'); ch = True
+            if isinstance(e.get('ls'), dict) and 'x' in e['ls']: e['ls'].pop('x'); ch = True
+        if ch:
+            try: save(p, D)
+            except Exception as ex: print('xsys cleanup', p, ex)
     for p, fix in ((f'{WWW}/data/arch.json', 'arch'), (f'{WWW}/data/aimark.json', 'mark')):
         D = load(p); ch = False
         if not isinstance(D, dict) or not os.access(p, os.W_OK): continue
