@@ -82,10 +82,28 @@ def login(b, ip):
         U = load(); r = U['codes'].get(c) if c else None
         if not r or not r.get('on'):
             FAILS.setdefault(ip, []).append(time.time())
+            try: note_fail(c, U, 'κομμένος' if r else None)
+            except Exception as e: print('note_fail', e)
             return 403, {'err': 'Ο κωδικός δεν είναι σωστός ή δεν ισχύει πια.'}, None
         r['seen'] = int(time.time()); r['logins'] = int(r.get('logins', 0)) + 1
         save(U)
         return 200, {'ok': True, **pub(c, r)}, c
+
+FAILLOG = '/var/lib/smartbet/login_fails.json'
+
+def note_fail(c, U, why):
+    """Για διάγνωση χωρίς μυστικά: κρατά μόνο τα γράμματα και πόσα ψηφία γράφτηκαν, ποτέ τα ψηφία."""
+    m = re.fullmatch(r'([A-Z]*)(\d*)(.*)', c or '')
+    let, dig, rest = (m.group(1), m.group(2), m.group(3)) if m else ('', '', c or '')
+    pref = {re.fullmatch(r'([A-Z]*)\d{6}', k).group(1) for k in U['codes'] if re.fullmatch(r'([A-Z]*)\d{6}', k)}
+    if not why:
+        why = ('σωστό όνομα, λάθος ψηφία' if len(dig) == 6 and not rest else 'σωστό όνομα, λάθος μορφή') if let in pref else 'άγνωστο όνομα'
+    try: L = json.load(open(FAILLOG, encoding='utf-8'))
+    except Exception: L = []
+    L = (L + [{'t': int(time.time()), 'letters': let[:20], 'digits': len(dig), 'extra': len(rest), 'why': why, 'codes': len(U['codes'])}])[-15:]
+    tmp = FAILLOG + '.tmp'; fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, 'w', encoding='utf-8') as f: json.dump(L, f, ensure_ascii=False)
+    os.replace(tmp, FAILLOG)
 
 def ai_allowed(c):
     """Μπορεί να κάνει ακόμη μία ερώτηση AI σήμερα;"""

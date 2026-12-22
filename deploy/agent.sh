@@ -30,6 +30,14 @@ for s in ('smartbet-agent.timer', 'caddy', 'smartbet-live', 'smartbet-fs', 'smar
 out = {'at': time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'commit': commit[:10], 'apply': result, 'uptime_h': round(up / 3600, 1),
        'disk_free_gb': round(du.free / 1e9, 1), 'mem': open('/proc/meminfo').read().split('\n')[2].split()[1] + ' kB avail',
        'services': svc, 'log_tail': tail}
+try:   # κωδικοί πρόσβασης: μόνο ονόματα και κατάσταση, ποτέ οι κωδικοί
+    import re as _re
+    U = json.load(open('/var/lib/smartbet/users.json', encoding='utf-8')).get('codes', {})
+    acc = {'codes': [{'letters': (_re.match(r'[A-Z]*', k).group(0)), 'on': bool(r.get('on')), 'admin': bool(r.get('admin')), 'seen': r.get('seen'), 'logins': r.get('logins', 0)} for k, r in U.items()]}
+except Exception as e: acc = {'codes': None, 'err': str(e)[:80]}
+try: acc['fails'] = json.load(open('/var/lib/smartbet/login_fails.json', encoding='utf-8'))
+except Exception: acc['fails'] = []
+out['access'] = acc
 p = '/var/www/smartbet/status.json'
 os.makedirs('/var/www/smartbet', exist_ok=True)
 json.dump(out, open(p + '.tmp', 'w'), ensure_ascii=False, indent=1); os.replace(p + '.tmp', p)
