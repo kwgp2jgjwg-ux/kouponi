@@ -34,6 +34,8 @@ def mapping(coupons, live_days, old):
         for m in c.get('matches') or []:
             key = f"{d}|{m['c']}"
             if key in out: continue
+            if m.get('xc') and f"{d}|{m['xc']}" in out:   # ήταν «εκτός κουπονιού» και πήρε κωδικό: ίδιος αγώνας Flashscore
+                out[key] = out[f"{d}|{m['xc']}"]; continue
             best, second = None, 0
             for r in rows:
                 sh, sa = E.sim_mb(r['h'], m['h']), E.sim_mb(r['a'], m['a'])

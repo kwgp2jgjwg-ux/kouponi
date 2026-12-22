@@ -23,8 +23,13 @@ def _n(x):
     x = re.sub(r'\(.*?\)|\bu\s?\d\d\b|\bρεζ\w*|\bαθλετικ\w*|\bfc\b', ' ', x)
     return ' '.join(re.sub(r'[^0-9a-zα-ω]+', ' ', x).split())
 
+GENERIC = re.compile(r'\b(ταουν|town|σιτι|city|καουντι|county|γιουναιτεντ|united|sc|ac|cf|cd|fk|sk)\b')
+def _n2(x):
+    """Όνομα χωρίς γενικές λέξεις (Τάουν, Σίτι, Κάουντι, Γιουνάιτεντ…): «Κέρναρφον Τάουν» = «Καέρναρφρον»."""
+    a = _n(x); b = ' '.join(GENERIC.sub(' ', a).split()); return b or a
+
 def _sim(a, b):
-    a, b = _n(a), _n(b)
+    a, b = _n2(a), _n2(b)
     return 1.0 if a and a == b else SequenceMatcher(None, a, b).ratio()
 
 def same_match(x, y):
@@ -45,6 +50,7 @@ def dedupe(ms, mk):
             continue
         for k in ('he', 'ae', 'oid'):
             if x.get(k) and not twin.get(k): twin[k] = x[k]
+        twin['xc'] = x['c']   # ο ψευδο-κωδικός που είχε ως «εκτός κουπονιού»: η αντιστοίχιση Flashscore περνάει στον κωδικό
         if len(x.get('o') or []) == 3 and len(twin.get('o') or []) != 3: twin['o'] = x['o']
         xm = mk.pop(str(x['c']), None)
         if xm and str(twin['c']) not in mk: mk[str(twin['c'])] = xm
