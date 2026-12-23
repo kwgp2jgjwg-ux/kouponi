@@ -486,6 +486,7 @@ def mix(m, mk, res, mt, lead1):
 # αλλιώς 🟡. 🛡️ (6ο πεδίο) στη διπλή: 80%+ με απόδοση 1.10-1.29. Από εδώ βγαίνουν ΟΛΑ: φύλλο, λίστες, προτάσεις, δελτίο, ειδοποίηση.
 # L[x] = [επιλογή, πιθανότητα, απόδοση ΟΠΑΠ ή None, ok, απόδοση για τον έλεγχο του 1.30 (εκτίμηση αν λείπει η διπλή), 🛡️]
 LN = {'w': 0.60, 'd': 0.80, 'o': 0.62, 'g': 0.66}
+LN_ODD = {'w': 1.20, 'd': 1.30, 'o': 1.30, 'g': 1.30}   # ελάχιστη απόδοση για ✅ (νίκη 1.20 από 23/12, τα άλλα 1.30)
 LN_ORDER = {'w': 0, 'o': 1, 'g': 1, 'd': 2}   # σειρά για την «κύρια» πρόταση (δελτίο/ειδοποίηση): νίκη, γκολ, διπλή
 def lines_of(m, mk, res):
     P = res.get('p') or {}
@@ -499,7 +500,7 @@ def lines_of(m, mk, res):
     def put(key, k, p, oc=None):
         o = C.sb_odd_of(m, mk, k); oc = o if oc is None else oc
         pc = round(p * 100)   # όπως φαίνεται στην εφαρμογή (π.χ. 79,9% = 80%)
-        ok = pc >= round(LN[key] * 100) and bool(oc) and oc >= 1.30 and not res.get('nopick') and (goals_ok or key in ('w', 'd'))
+        ok = pc >= round(LN[key] * 100) and bool(oc) and oc >= LN_ODD[key] and not res.get('nopick') and (goals_ok or key in ('w', 'd'))
         L[key] = [k, round(p, 3), o, 1 if ok else 0, oc, 1 if key == 'd' and pc >= 80 and oc and 1.10 <= oc < 1.30 else 0]
     k = '1' if P['1'] >= P['2'] else '2'; put('w', k, P[k])
     p1x, px2 = P['1'] + P['Χ'], P['Χ'] + P['2']

@@ -357,6 +357,7 @@ AI4_TOOL = {'name': 'prognosi4', 'description': 'Οι 4 γραμμές του α
                 'fmtok': {'type': 'boolean', 'description': 'ΜΟΝΟ σε αγώνα κυπέλλου: true αν η δική σου αναζήτηση επιβεβαιώνει τη φάση/μορφή που σου δόθηκε, false αν βρήκες κάτι διαφορετικό'},
                 'fmt': {'type': 'string', 'description': 'ΜΟΝΟ σε αγώνα κυπέλλου: η φάση και η μορφή όπως τις βρήκες εσύ (μία πρόταση)'}}}}
 AI4_NEED = {'w': 60, 'd': 80, 'o': 62, 'g': 66}   # ίδια όρια με το SmartBet
+AI4_ODD = {'w': 1.20, 'd': 1.30, 'o': 1.30, 'g': 1.30}   # ελάχιστη απόδοση για ✅, ίδια με το SmartBet
 AI4_ORDER = {'w': 0, 'o': 1, 'g': 1, 'd': 2}
 def opap_odd(d, c, k):
     """Απόδοση ΟΠΑΠ μιας επιλογής από το κουπόνι (για τον κανόνα του 1.30)."""
@@ -380,7 +381,7 @@ def ai_lines(d, c, j):
         try: pc = max(0, min(100, int(round(float(v.get('pc') or 0)))))
         except Exception: continue
         o = opap_odd(d, c, v['k'])
-        L[x] = [v['k'], pc, 1 if pc >= AI4_NEED[x] and o and o >= 1.30 else 0]   # ✅ μόνο με γνωστή απόδοση 1.30+
+        L[x] = [v['k'], pc, 1 if pc >= AI4_NEED[x] and o and o >= AI4_ODD[x] else 0]   # ✅ μόνο με γνωστή απόδοση (νίκη 1.20+, τα άλλα 1.30+)
     return L
 
 def ai_dossier(d, c):
@@ -1247,10 +1248,10 @@ def daily_build():
         opts = []   # ✅ γραμμές του SmartBet με την ίδια επιλογή και από το AI
         EL = (AI.get(c) or {}).get('L') or {}
         for x, v in (a.get('L') or {}).items():
-            if v[3] and (EL.get(x) or [None])[0] == v[0]: opts.append((v[0], v[1], ''))
-        for k, p, why in opts:
-            o = odd(c, k)
-            if o and o >= 1.30 and p: cands.setdefault(c, []).append({'c': int(c), 'k': k, 'p': round(p, 3), 'o': o, 't': m['t'], 'h': m['h'], 'a': m['a'], 'why': why})
+            if v[3] and (EL.get(x) or [None])[0] == v[0]: opts.append((v[0], v[1], '', x))
+        for k, p, why, x in opts:
+            o = odd(c, k) or opap_odd(d, c, k)   # διπλή χωρίς απόδοση: εκτίμηση από το 1Χ2
+            if o and o >= AI4_ODD.get(x, 1.30) and p: cands.setdefault(c, []).append({'c': int(c), 'k': k, 'p': round(p, 3), 'o': o, 't': m['t'], 'h': m['h'], 'a': m['a'], 'why': why})
     pool = [max(v, key=lambda x: x['p']) for v in cands.values()]   # μία επιλογή ανά αγώνα (η πιο σίγουρη)
     def slip(pool):
         best = None
@@ -1292,7 +1293,7 @@ def ai_reok():
                 if not isinstance(e, dict) or e.get('v') != AIV or not isinstance(e.get('L'), dict) or (d, str(c)) not in have: continue   # αγώνας που δεν είναι πια στο κουπόνι: μένει όπως κρίθηκε
                 for x, v in e['L'].items():
                     if not (isinstance(v, list) and len(v) >= 3) or x not in AI4_NEED: continue
-                    o = opap_odd(d, c, v[0]); ok = 1 if v[1] >= AI4_NEED[x] and o and o >= 1.30 else 0
+                    o = opap_odd(d, c, v[0]); ok = 1 if v[1] >= AI4_NEED[x] and o and o >= AI4_ODD[x] else 0
                     if v[2] != ok: v[2] = ok; ch += 1
                 top = sorted((AI4_ORDER[x], -v[1], x) for x, v in e['L'].items() if isinstance(v, list) and len(v) >= 3 and v[2])
                 k, pc = (e['L'][top[0][2]][0], e['L'][top[0][2]][1]) if top else (None, None)
