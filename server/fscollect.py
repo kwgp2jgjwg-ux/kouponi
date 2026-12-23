@@ -12,6 +12,12 @@ import fsguard as G
 DAYS = 7   # πόσες μέρες μπροστά (σήμερα + 6): ίδιο με την επέκταση του υπολογιστή
 WWW = '/var/www/smartbet'; OUT = f'{WWW}/fsd'; os.makedirs(OUT, exist_ok=True)
 PER_LOOP = int(os.environ.get('SB_FS_PER_LOOP', '40'))
+ST_PER_LOOP = 12   # βαθμολογίες ανά κύκλο
+
+def prog(phase, i, n):
+    """Πρόοδος του κύκλου (fsd/progress.json), για έλεγχο από έξω."""
+    try: save(f'{OUT}/progress.json', {'at': ath_now().strftime('%Y-%m-%dT%H:%M:%S'), 'phase': phase, 'i': i, 'n': n})
+    except Exception: pass
 
 def ath_now():
     u = datetime.now(timezone.utc)
@@ -258,9 +264,9 @@ JS_ST = r"""() => {
 }"""
 
 def _st_rows(pg, url):
-    pg.goto(url, wait_until='domcontentloaded', timeout=45000)
+    pg.goto(url, wait_until='domcontentloaded', timeout=25000)
     res = {'rows': [], 'lg': ''}
-    for _ in range(15):
+    for _ in range(12):
         pg.wait_for_timeout(800)
         try: res = pg.evaluate(JS_ST) or res
         except Exception: pass
@@ -286,6 +292,11 @@ def _fresh(p, hours):
 
 def standings(pg, mid, v):
     """Γράφει τους πίνακες στο fsd/st/ και επιστρέφει τι ισχύει για τον αγώνα: {'k': κλειδί πίνακα} ή {'own': [κλειδί ανά ομάδα]}."""
+    if not v.get('teams'):   # αρχείο από πριν: ομάδες και καρτέλες από τη σελίδα του αγώνα
+        pg.goto(f'https://www.flashscore.com/match/{mid}/', wait_until='domcontentloaded', timeout=25000)
+        pg.wait_for_timeout(2500)
+        info = pg.evaluate(JS_ABSENT) or {}
+        v['teams'] = info.get('teams') or []; v['has_st'] = 'Standings' in (info.get('tabs') or [])
     ids = [t[1] for t in v.get('teams') or []]
     if len(ids) != 2: return {}
     if v.get('has_st'):
@@ -324,7 +335,6 @@ def due(d, m, mid, now):
     left = (ko - now).total_seconds() / 3600
     if left < -0.2: return None  # ξεκίνησε: δεν ξανανοίγουμε
     if left < 3 and age > 1: return 1  # απουσίες κοντά στην έναρξη
-    if 'st' not in fd0: return 2       # χωρίς βαθμολογία ακόμη (νέα στοιχεία, 23/12)
     if age > 12: return 2
     return None
 
@@ -372,7 +382,8 @@ def loop():
                     pr = due(d, m, v['mid'], now) if m else None
                     if pr is not None: todo.append((pr, d, 1, m['t'], m['c'], v['mid']))
             done, errs = 0, []
-            if todo or need:
+            if todo or need or coupons:
+                prog('άνοιγμα browser', 0, len(todo))
                 with sync_playwright() as p:
                     b = p.chromium.launch(args=['--disable-dev-shm-usage'])
                     ctx = b.new_context(locale='en-GB', timezone_id='Europe/Athens', viewport={'width': 1280, 'height': 1600})
@@ -382,6 +393,7 @@ def loop():
                         try: pg.goto('https://www.flashscore.com/', wait_until='domcontentloaded', timeout=45000)
                         except Exception: pass
                     for k, d, m, fn in need[:6]:
+                        prog(f'αναζήτηση {k}', 0, len(need))
                         try:
                             v, note = find_proxy(pg, m, fn)
                         except Exception as e:
@@ -405,12 +417,32 @@ def loop():
                                 if (PX.get(k) or {}).get('mid') == mid: PX.pop(k); save(PROXY, PX)
                                 errs.append(f'{k}|{mid}: απορρίφθηκε, {why}')
                             else:
-                                try: v['st'] = standings(pg, mid, v)
-                                except Exception as e: v['st'] = {}; errs.append(f'{d}|{c}|{mid}: βαθμολογία {str(e)[:80]}')
+                                old = load(f'{OUT}/{mid}.json', {}) or {}
+                                if 'st' in old: v['st'] = old['st']; v['st_at'] = old.get('st_at')
                                 save(f'{OUT}/{mid}.json', v); done += 1
+                            prog(f'στοιχεία {d}|{c}', done, len(todo[:PER_LOOP]))
                         except Exception as e:
                             errs.append(f'{d}|{c}|{mid}: {str(e)[:120]}')
                         time.sleep(3)
+                    # βαθμολογίες: χωριστό πέρασμα, λίγοι αγώνες ανά κύκλο, ώστε ο κύκλος να μένει γρήγορος
+                    stq = []
+                    for d, cc in coupons.items():
+                        for m in cc.get('matches') or []:
+                            mid = M.get(f"{d}|{m['c']}")
+                            if not mid or datetime.fromisoformat(f"{d}T{m['t']}:00") <= now: continue
+                            fd = load(f'{OUT}/{mid}.json', {}) or {}
+                            if not fd.get('hh'): continue
+                            at = fd.get('st_at') or ''
+                            if 'st' not in fd or not at or (now - datetime.fromisoformat(at)).total_seconds() > 12 * 3600:
+                                stq.append((0 if 'st' not in fd else 1, d, m['t'], mid))
+                    stq.sort(); nst = 0
+                    for _, d, t, mid in stq[:ST_PER_LOOP]:
+                        try:
+                            fd = load(f'{OUT}/{mid}.json', {}) or {}
+                            fd['st'] = standings(pg, mid, fd); fd['st_at'] = ath_now().strftime('%Y-%m-%dT%H:%M'); save(f'{OUT}/{mid}.json', fd); nst += 1
+                        except Exception as e:
+                            errs.append(f'{d}|{mid}: βαθμολογία {str(e)[:100]}')
+                        prog('βαθμολογίες', nst, min(len(stq), ST_PER_LOOP))
                     b.close()
             have = sum(1 for k, v in M.items() if os.path.exists(f'{OUT}/{v}.json'))
             pairs = []  # για έλεγχο: ελληνικά ονόματα του κουπονιού ↔ τίτλος της σελίδας του Flashscore
@@ -429,14 +461,17 @@ def loop():
                 save(f'{OUT}/fx_status.json', {'error': str(e)[:300]})
             total = sum(len(c.get('matches') or []) for c in coupons.values())
             save(f'{OUT}/status.json', {'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'coupon': total, 'mapped': len(M), 'with_data': have,
-                                         'this_loop': done, 'waiting': max(0, len(todo) - done), 'errors': errs[-10:]})
+                                         'this_loop': done, 'waiting': max(0, len(todo) - done), 'errors': errs[-10:], 'standings_this_loop': locals().get('nst', 0)})
             # αναμονή, αλλά ξεκινάει αμέσως νέος κύκλος όταν φτάσει νέο κουπόνι (νέοι αγώνες αναλύονται σε λίγα λεπτά)
             cpl = f'{WWW}/data/cpl.json'; m0 = os.path.getmtime(cpl) if os.path.exists(cpl) else 0
             for _ in range(4 if len(todo) > PER_LOOP else 40):
                 time.sleep(15)
                 if os.path.exists(cpl) and os.path.getmtime(cpl) > m0 + 1: break
         except Exception:
-            traceback.print_exc(); time.sleep(300)
+            traceback.print_exc()
+            try: save(f'{OUT}/loop_error.json', {'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'tb': traceback.format_exc()[-2000:]})
+            except Exception: pass
+            time.sleep(300)
 
 if __name__ == '__main__':
     if len(sys.argv) > 2 and sys.argv[1] == 'one':
