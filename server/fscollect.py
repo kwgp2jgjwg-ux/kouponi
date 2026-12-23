@@ -13,7 +13,7 @@ DAYS = 7   # πόσες μέρες μπροστά (σήμερα + 6): ίδιο �
 WWW = '/var/www/smartbet'; OUT = f'{WWW}/fsd'; os.makedirs(OUT, exist_ok=True)
 PER_LOOP = int(os.environ.get('SB_FS_PER_LOOP', '40'))
 ST_PER_LOOP = 20   # βαθμολογίες ανά κύκλο
-STV = 3            # έκδοση βαθμολογιών (2: εντός/εκτός από τις καρτέλες της σελίδας)
+STV = 4            # έκδοση βαθμολογιών (2: εντός/εκτός από τις καρτέλες της σελίδας)
 
 def prog(phase, i, n):
     """Πρόοδος του κύκλου (fsd/progress.json), για έλεγχο από έξω."""
@@ -308,17 +308,17 @@ def standings(pg, mid, v):
         tot = _st_rows(pg, base + 'overall'); T = _pick(tot['rows'], ids)
         if not T or not all(any(r[2] == i for r in T) for i in ids): return {}
         out = {'total': T, 'lg': tot.get('lg', ''), 'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'v': STV}
-        for tab, nm in (('home', 'Home'), ('away', 'Away')):
+        u = pg.url
+        for tab in ('home', 'away'):
             out[tab] = []
-            try:   # καρτέλα «Home»/«Away» μέσα στη σελίδα (το Flashscore δεν την ανοίγει από τη διεύθυνση)
-                # κλικ από τη σελίδα: τα αναδυόμενα (cookies, «USA site») δεν το εμποδίζουν
-                if not pg.evaluate("n => { const t = [...document.querySelectorAll('[role=tab]')].find(e => e.textContent.trim() === n); if (t) t.click(); return !!t }", nm): continue
+            if '/standings/standings/overall/' not in u: continue
+            try:   # η σελίδα δείχνει πρώτα τη συνολική και μετά αλλάζει: περιμένουμε να αλλάξουν οι αγώνες
+                pg.goto(u.replace('/standings/standings/overall/', f'/standings/standings/{tab}/'), wait_until='domcontentloaded', timeout=25000)
                 X = []
-                for _ in range(12):
+                for _ in range(16):
                     pg.wait_for_timeout(700)
                     X = _pick((pg.evaluate(JS_ST) or {}).get('rows') or [], ids) or []
-                    if X and [r[3] for r in X] != [r[3] for r in T]: break
-                # εντός/εκτός: λιγότεροι αγώνες από τη συνολική, αλλιώς δεν άλλαξε ο πίνακας
+                    if X and sum(r[3] for r in X) < sum(r[3] for r in T): break
                 if X and sum(r[3] for r in X) < sum(r[3] for r in T): out[tab] = X
             except Exception: pass
         save(p, out); return {'k': k}
