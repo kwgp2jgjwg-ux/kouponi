@@ -984,9 +984,19 @@ DRAW_T = {'et_pens': 'Αν είναι ισόπαλο στο 90΄, ακολουθ
           'agg_et_pens': 'Μετράει το σύνολο των δύο αγώνων· αν είναι ισόπαλο, παράταση και πέναλτι.', 'agg_pens': 'Μετράει το σύνολο των δύο αγώνων· αν είναι ισόπαλο, κατευθείαν πέναλτι.',
           'points': 'Η ισοπαλία δίνει απλώς βαθμό.', 'replay': 'Αν είναι ισόπαλο, ξαναπαίζεται.'}
 FMT_T = {'single': 'Ένας αγώνας, νοκ άουτ.', 'final': 'Τελικός, ένας αγώνας.', 'group': 'Αγώνας ομίλου.', 'league_phase': 'Φάση πρωταθλήματος (κοινή βαθμολογία).'}
+def short_phase(p):
+    """Φάση κυπέλλου σύντομη (π.χ. «5ος γύρος»): χωρίς περιγραφή μετά την παύλα και χωρίς κομμένες λέξεις."""
+    p = str(p or '').strip()
+    if len(p) > 50: p = re.split(r'\s[–—-]\s', p)[0]   # μακριά περιγραφή μετά την παύλα: έξω
+    p = re.sub(r'\s*\([^)]*$', '', p).strip()
+    if len(p) > 50:
+        p = p[:50]; sp = p.rfind(' ')
+        if sp > 20: p = p[:sp]
+    return p.rstrip(' ,;:·')
 def cup_text(e):
     if not e or not e.get('confirmed'): return ''
-    t = [e['phase'].strip().rstrip('.') + '.'] if e.get('phase') else []
+    ph = short_phase(e.get('phase'))
+    t = [ph.rstrip('.') + '.'] if ph else []
     if e.get('fmt') == 'two_legs':
         t.append(f"Διπλοί αγώνες, {e.get('leg') or '?'}ος αγώνας." + (f" 1ος αγώνας: {e['leg1']}." if e.get('leg') == 2 and e.get('leg1') else ''))
     elif e.get('fmt') == 'final' and 'τελικ' in (e.get('phase') or '').lower(): t.append('Ένας αγώνας, ο νικητής παίρνει το τρόπαιο.')
@@ -1020,6 +1030,14 @@ def cup_scan():
     try: cnt = json.load(open(st, encoding='utf-8'))
     except Exception: cnt = {}
     if cnt.get('d') != now.date().isoformat(): cnt = {'d': now.date().isoformat(), 'n': 0}
+    ch = False
+    for dd, M in CI.items():   # κείμενα παλιών καταχωρίσεων με τον ίδιο (σύντομο) τρόπο
+        for e in (M or {}).values():
+            if isinstance(e, dict) and e.get('phase') is not None:
+                sp = short_phase(e['phase']); tx = cup_text({**e, 'phase': sp})
+                if sp != e['phase'] or ('txt' in e and tx != e.get('txt')): e['phase'] = sp; e['txt'] = tx; ch = True
+    if ch:
+        json.dump(CI, open(CUPINFO + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(CUPINFO + '.tmp', CUPINFO)
     for d in [(now.date() + timedelta(days=i)).isoformat() for i in (0, 1)]:
         try: DOS = json.load(open(f'/var/lib/smartbet/dos_{d}.json', encoding='utf-8')) or {}
         except Exception: continue
@@ -1057,7 +1075,7 @@ def cup_scan():
             for c, D in ms:
                 vs = [r.get(c) for r in runs if r.get(c) and r[c].get('confirmed')]
                 x = next((a for a in vs if sum(agree(a, b) for b in vs) >= 2), None) or {}   # κρατάμε μόνο ό,τι βρήκαν τουλάχιστον δύο αναζητήσεις
-                day[c] = {'phase': str(x.get('phase') or '')[:80], 'fmt': x.get('fmt') if x.get('fmt') in FMT_T or x.get('fmt') == 'two_legs' else 'unknown',
+                day[c] = {'phase': short_phase(x.get('phase')), 'fmt': x.get('fmt') if x.get('fmt') in FMT_T or x.get('fmt') == 'two_legs' else 'unknown',
                           'leg': x.get('leg') if x.get('leg') in (1, 2) else None, 'leg1': str(x.get('leg1') or '')[:60],
                           'draw': x.get('draw') if x.get('draw') in DRAW_T else 'unknown', 'groups': str(x.get('groups') or '')[:240],
                           'confirmed': bool(x.get('confirmed')) and bool(x), 'at': now.strftime('%Y-%m-%dT%H:%M')}

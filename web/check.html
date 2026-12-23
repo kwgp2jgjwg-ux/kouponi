@@ -135,6 +135,13 @@ async function run(){
       add('ok', `Αναβολές / ακυρώσεις / διακοπές: ${offs.length}` + (offs.length ? ' — φαίνονται με κόκκινη ετικέτα, στα δελτία μετράνε 1.00' : ''), offs.join('\n')) }
     chk(!le.length, `🔴 Live: δείχνει ακριβώς τους αγώνες του κουπονιού που παίζονται τώρα (${ln})`, le.join('\n'));
     add(lost.length ? 'warn' : 'ok', 'Ζωντανό σκορ: κάθε αγώνας του κουπονιού που άρχισε φαίνεται στο Live' + (lost.length ? ' (λείπουν ' + lost.length + ')' : ''), lost.join('\n')) }
+  { // «Αν έπαιζες κάτι»: ποτέ κάτω από 1.30 και ίδιο με την καρτέλα «🔥 Νίκες»
+    const le = []; let nl = 0; S.flt = 'win';
+    for (const d of days){ S.day = d; const W = {}; for (const r of f('rowsFor')(d).R) (W[r.m.c] = W[r.m.c] || []).push(r);
+      for (const m of D.cp[d].matches || []){ const a = (D.sb[d] || {})[m.c]; if (!a || a.pick || f('started')(d, m)) continue; const ln = f('leanOf')(d, m); if (!ln) continue; nl++;
+        if (ln.o && ln.o < 1.30) le.push(`${d} ${m.c} ${m.h}–${m.a}: «αν έπαιζες» ${ln.k} με ${ln.o}`);
+        const w = (W[m.c] || []).sort((x, y) => y.p - x.p)[0]; if (w && w.k !== ln.k) le.push(`${d} ${m.c} ${m.h}–${m.a}: Νίκες ${w.k}, μέσα ${ln.k}`) } }
+    S.flt = save.flt; chk(!le.length, `«Αν έπαιζες κάτι»: ποτέ κάτω από 1.30 και ίδιο με τις Νίκες (${nl})`, le.slice(0, 20).join('\n')) }
   { // «Μόνο κουπόνι»: κανένας αγώνας εκτός κουπονιού σε καμία καρτέλα, στο Χ, στο δελτίο ημέρας, στο AI ομάδων, στον απολογισμό
     const ce = [], isX = f('isX'), xOf = f('xOf'); let nv = 0; S.onlyCp = true;
     for (const d of days){ S.day = d;
