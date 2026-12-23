@@ -69,6 +69,13 @@ nav.tabs .bdg{position:absolute;top:4px;left:55%;background:var(--live);color:#f
 .sec{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:10px 10px;padding:12px}
 .sec>h4{margin:0 0 8px;font-size:14px;color:var(--mut);text-transform:uppercase;letter-spacing:.03em}
 .big{display:flex;align-items:center;gap:12px}
+.leg{font-size:12.5px;color:var(--mut);background:var(--bg);border-radius:9px;padding:7px 9px;margin-bottom:6px;line-height:1.5}
+.ln{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14.5px}.ln:first-of-type{border-top:0}
+.ln .t{font-size:12.5px;color:var(--mut)}.ln small{display:block;color:var(--mut);font-size:12px}.tg{border-radius:999px;padding:2px 8px;font-size:13px}.tg.y{background:var(--okb)}.tg.n{background:var(--bg)}
+table.rt{width:100%;border-collapse:collapse;font-size:13.5px}table.rt th{color:var(--mut);font-weight:600;font-size:12.5px;padding:4px}table.rt td{padding:6px 4px;border-top:1px solid var(--line);text-align:center}table.rt td:first-child,table.rt th:first-child{text-align:left}
+.agr{margin-top:8px;font-size:13px;font-weight:600;color:var(--mut)}
+.lch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-top:5px}.lch span{border-radius:8px;padding:2px 7px;font-size:12px;background:var(--bg);color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lch span.y{background:var(--okb);color:var(--okt);font-weight:700}.lai{font-size:12px;color:var(--mut);margin-top:4px}
 .big .c{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font:800 19px system-ui;color:#fff;background:var(--acc);flex:none}
 .big .c.m{background:#3a9cc0}.big .c.lo{background:#94a3b8}
 .big b{font-size:22px;display:block;line-height:1.15}.big span{font-size:13.5px;color:var(--mut)}
@@ -133,24 +140,12 @@ html.dark .pk .pp.lo{background:transparent;color:#67dcf2;border:1.5px solid #22
 html.dark .big .c{background:#22d3ee;color:#03121a;box-shadow:0 0 18px rgba(34,211,238,.6),0 0 4px rgba(34,211,238,.9)}
 html.dark .big .c.m{background:#0fb5d6;color:#03121a;box-shadow:0 0 12px rgba(34,211,238,.45)}
 html.dark .big .c.lo{background:transparent;color:#67dcf2;border:2px solid #22c3e6;box-shadow:none}
-html.dark .pk:not(.lean):not(.low) b,html.dark .big:not(.lean) b{color:#ffffff}
-/* κάτω από 1.30: πραγματική αλλά δεν προτείνεται */
+html.dark .pk:not(.low) b,html.dark .big b{color:#ffffff}
+/* 🟡 γραμμή (όχι πρόταση): αχνή */
 html.dark .pk.low .pp{background:#3a4660;color:#cfd8e6;box-shadow:none}html.dark .pk.low b{color:var(--mut)}
-/* «αν έπαιζες κάτι»: πορτοκαλί περίγραμμα, χωρίς λάμψη */
-html.dark .pk.lean,html.dark .big.lean{opacity:1!important}
-html.dark .pk.lean .pp{background:transparent;color:var(--leant);border:1.5px dashed var(--lean);box-shadow:none}
-html.dark .pk.lean b{color:var(--leant);font-weight:600}html.dark .pk.lean span:last-child{color:var(--lean)}
-html.dark .big.lean .c{background:transparent;color:var(--leant);border:2px dashed var(--lean);box-shadow:none}
-html.dark .big.lean b{color:var(--leant)}html.dark .big.lean small{color:var(--lean)!important}
-
-/* φωτεινό θέμα: πραγματικές προτάσεις έντονες, «αν έπαιζες κάτι» πορτοκαλί διακεκομμένο */
+/* φωτεινό θέμα: οι ✅ έντονες */
 html:not(.dark) .pk .pp,html:not(.dark) .big .c{box-shadow:0 0 8px rgba(14,165,201,.45)}
 html:not(.dark) .pk .pp.lo,html:not(.dark) .big .c.lo,html:not(.dark) .pk.low .pp{box-shadow:none}
-html:not(.dark) .pk.lean,html:not(.dark) .big.lean{opacity:1!important}
-html:not(.dark) .pk.lean .pp{background:transparent;color:var(--leant);border:1.5px dashed var(--lean);box-shadow:none}
-html:not(.dark) .pk.lean b{color:var(--leant);font-weight:600}html:not(.dark) .pk.lean span:last-child{color:var(--lean)}
-html:not(.dark) .big.lean .c{background:transparent;color:var(--leant);border:2px dashed var(--lean);box-shadow:none}
-html:not(.dark) .big.lean b{color:var(--leant)}html:not(.dark) .big.lean small{color:var(--lean)!important}
 </style>
 </head>
 <body>
@@ -187,14 +182,14 @@ const tipk = k => TIPK[k] || String(k).replace('Goals','γκολ').replace(/X/g,
 const ls = {get(k, d){try{const v = JSON.parse(localStorage.getItem('sb3-'+k)); return v ?? d}catch(e){return d}}, set(k, v){try{localStorage.setItem('sb3-'+k, JSON.stringify(v))}catch(e){}}};
 const D = {cp:{}, mk:{}, sb:{}, live:{}, map:{}, ag:null, st:null, ex:null, arch:{}, fx:null, of:null, fxAt:0};
 const S = {lgg: ls.get('lgg', []), lad: ls.get('lad', null), push: ls.get('push', false), pushP: {comeback:true, ...ls.get('pushP', {goals:true, slips:true, favs:true})}, tab: ls.get('tab', 'games'), day: null, flt: 'all', q: '', onlyCp: ls.get('onlyCp', false), favs: ls.get('favs', []), slip: ls.get('slip', []), slips: ls.get('slips', []), stake: ls.get('stake', 2)};
-const PK = {'1':'Άσσος','Χ':'Ισοπαλία','2':'Διπλό','1Χ':'1Χ','Χ2':'Χ2','12':'12','Over 1.5':'Over 1.5','Over 2.5':'Over 2.5','Under 2.5':'Under 2.5','GG':'Γκολ-Γκολ','NG':'Όχι γκολ'};
+const PK = {'1':'Άσσος','Χ':'Ισοπαλία','2':'Διπλό','1Χ':'1Χ','Χ2':'Χ2','12':'12','Over 1.5':'Over 1.5','Over 2.5':'Over 2.5','Under 2.5':'Under 2.5','GG':'Γκολ-Γκολ','NG':'Όχι Γκολ-Γκολ'};
 const MIN_ODD = 1.30;
 
 async function getJ(u){try{const r = await fetch(u, {cache:'no-cache'}); return r.ok ? await r.json() : null}catch(e){return null}}
 async function load(first){
-  const [cpl, live, map, ag, ex, arch, ai, air, aifav, ailes, cupi, amk, dly] = await Promise.all([getJ('data/cpl.json'), getJ('live.json'), getJ('fsd/map.json'), getJ('data/agstats.json'), getJ('data/agextra.json'), getJ('data/arch.json'), getJ('data/ai.json'), getJ('data/ai_res.json'), getJ('data/aifav.json'), getJ('data/ai_lessons.json'), getJ('data/cupinfo.json'), getJ('data/aimark.json'), getJ('data/daily.json')]);
+  const [cpl, live, map, ag, ex, arch, ai, air, aifav, ailes, cupi, dly] = await Promise.all([getJ('data/cpl.json'), getJ('live.json'), getJ('fsd/map.json'), getJ('data/agstats.json'), getJ('data/agextra.json'), getJ('data/arch.json'), getJ('data/ai.json'), getJ('data/ai_res.json'), getJ('data/aifav.json'), getJ('data/ai_lessons.json'), getJ('data/cupinfo.json'), getJ('data/daily.json')]);
   if (cpl){ D.cp = cpl.coupons || {}; D.mk = cpl.markets || {}; D.upd = cpl.updated }
-  if (live) D.live = live; if (map) D.map = map; if (ag){ D.ag = ag; D.agIx = null }; if (ex) D.ex = ex; if (arch) D.arch = arch; if (ai) D.ai = {...ai, ...Object.fromEntries(Object.entries(D.ai || {}).map(([d, v]) => [d, {...(ai[d] || {}), ...v}]))}; if (air) D.air = air; if (ailes) D.ailes = ailes; if (cupi) D.cup = cupi; if (amk) D.am = amk; if (dly) D.daily = dly; if (aifav) D.aifav = {...aifav, ...(D.aifavMine || {})};
+  if (live) D.live = live; if (map) D.map = map; if (ag){ D.ag = ag; D.agIx = null }; if (ex) D.ex = ex; if (arch) D.arch = arch; if (ai) D.ai = {...ai, ...Object.fromEntries(Object.entries(D.ai || {}).map(([d, v]) => [d, {...(ai[d] || {}), ...v}]))}; if (air) D.air = air; if (ailes) D.ailes = ailes; if (cupi) D.cup = cupi; if (dly) D.daily = dly; if (aifav) D.aifav = {...aifav, ...(D.aifavMine || {})};
   await Promise.all(Object.keys(D.cp).filter(d => d >= ymd(-1)).map(async d => { const j = await getJ('data/sb_'+d+'.json'); if (j) D.sb[d] = j.m || {} }));
   { const xs = await getJ('data/xsys.json'); if (xs) D.xs = xs }
   { const fst = await getJ('data/fst.json'); if (fst) D.fst = fst }
@@ -240,10 +235,20 @@ function frz(d, m){const e = ((D.arch || {})[d] || {})[m.c], cur = (D.sb[d] || {
   if (!e.k) return {d, m, a, P, FO, k: null, fz: 1};
   const o = FO[e.k] || e.o || null;
   return {d, m, a, P, FO, fz: 1, k: e.k, p: P[e.k] != null ? P[e.k] : e.p, o, low: (o && o < MIN_ODD) || e.v === 'low', play: e.v === 'play' && !(o && o < MIN_ODD)}}
-// ✓/✗ μιας πρότασης λίστας (null αν δεν τελείωσε ή δεν παίχτηκε)
+// ===== Οι 4 γραμμές κάθε αγώνα (server: L) — ίδιες παντού: φύλλο, λίστες, προτάσεις, τελικά, δελτίο =====
+// L[x] = [επιλογή, πιθανότητα, απόδοση ΟΠΑΠ, ✅, 🛡️]· x = w νίκη, d διπλή, o Over/Under 2.5, g Γκολ-Γκολ. Μετά τη σέντρα: όπως ήταν (αρχείο).
+const LX = ['w', 'd', 'o', 'g'], LNM = {w: 'Νίκη', d: 'Διπλή', o: 'Over/Under', g: 'Γκολ-Γκολ'};
+const LEG = '✅ Πρόταση: αρκετά σίγουρο και με απόδοση 1.30 και πάνω.<br>🟡 Πιθανό, αλλά όχι αρκετά σίγουρο για πρόταση. Το παίζεις αν θέλεις.';
+const LEG1 = '✅ Πρόταση: αρκετά σίγουρο και με απόδοση 1.30 και πάνω · 🟡 Πιθανό, αλλά όχι αρκετά σίγουρο για πρόταση, το παίζεις αν θέλεις · 🛡️ Πολύ σίγουρο, με μικρή απόδοση.';
+function linesOf(r){const e = (r.fz && (((D.arch || {})[r.d] || {})[r.m.c] || {}).L) || (r.a || {}).L; if (!e) return null; const O = r.FO || odds(r.d, r.m), o = {};
+  for (const x of LX){const v = e[x]; if (v) o[x] = {x, k: v[0], p: v[1], o: O[v[0]] || v[2] || null, ok: !!v[3], sg: !!v[4]}} return o}
+const lnName = (k, m) => k === '1' ? m.h : k === '2' ? m.a : PK[k] || k;
+const lnTag = v => v.ok ? '✅' : '🟡';
+function aiLines(d, m){const e = ((D.ai || {})[d] || {})[m.c]; return e && e.L ? e.L : null}
+function aiDis(d, m, x, k){const A = aiLines(d, m); return !!(A && A[x] && A[x][0] !== k)}
+// ✓/✗ μιας ✅ γραμμής λίστας (null αν δεν τελείωσε ή αν είναι 🟡)
 function hitOf(r){const l = live(r.d, r.m); if (!l || l.st !== 'fin' || l.hg == null) return null;
-  if (r.two){const x = r.two.find(y => y.ok); return x ? settle(x.k, l.hg, l.ag) : null}
-  return r.k ? settle(r.k, l.hg, l.ag) : null}
+  return r.x && r.ln.ok ? settle(r.ln.k, l.hg, l.ag) : null}
 // λίστες προτάσεων: Επόμενοι → Παίζονται τώρα → Τελικά (με ✓/✗)· οι αναβολές στο τέλος, χωρίς να μετράνε
 const SEC_T = ['Επόμενοι', 'Παίζονται τώρα', 'Τελικά'];
 function secs(d, L){const st = r => {const l = live(d, r.m); if (l && OFF[l.st]) return 3; if (l && l.st === 'fin') return 2; if (!started(d, r.m)) return 0;
@@ -252,7 +257,7 @@ function secs(d, L){const st = r => {const l = live(d, r.m); if (l && OFF[l.st])
   G[1].sort((x, y) => x.m.t.localeCompare(y.m.t) || x.m.c - y.m.c); G[2].sort((x, y) => y.m.t.localeCompare(x.m.t) || x.m.c - y.m.c);
   const H = G[2].map(hitOf).filter(v => v !== null), w = H.filter(Boolean).length;
   const R = [...G[0].map(r => ({...r, sec: 0})), ...G[1].map(r => ({...r, sec: 1})), ...G[2].map(r => ({...r, sec: 2})), ...G[3].map(r => ({...r, sec: 2}))];
-  return {R, sum: H.length ? `${esc(dayLbl(d))}: <b>${w} από ${H.length}</b> βγήκαν` : ''}}
+  return {R, sum: H.length ? `${esc(dayLbl(d))}: ✅ <b>${w} από ${H.length}</b> βγήκαν` : ''}}
 const isX = m => m.xo || m.c >= 100000;
 // φάση κυπέλλου σύντομη: χωρίς περιγραφή μετά την παύλα και χωρίς κομμένες λέξεις
 const shortPhase = p => {p = String(p || '').trim(); if (p.length > 50) p = p.split(/\s[–—-]\s/)[0]; p = p.replace(/\s*\([^)]*$/, '').trim();
@@ -286,31 +291,27 @@ function agFacts(d, m){if (!D.ag) return []; const u = String(m.u||'').replace('
   for (const t of ['1','2','3','4']) for (const f of D.ag.facts[d+'_'+t]||[]) if (u && f[3] === u) o.push({t:f[4], p:f[6]}); return o}
 
 /* ===== Λίστα αγώνων ===== */
-const FLT = [['all','Όλοι'],['play','✅ Προτάσεις'],['win','🔥 Νίκες'],['goals','⚽ Γκολ'],['safe','🛡️ Σίγουρα'],['x','Χ'],['fav','⭐ Ομάδες μου'],['live','🔴 Live'],['my','📌 My Live'],['fin','🏁 Τελικά']];
+const FLT = [['all','Όλοι'],['play','✅ Προτάσεις'],['win','🔥 Νίκες'],['goals','⚽ Γκολ'],['dc','🛡️ Διπλές'],['x','Χ'],['fav','⭐ Ομάδες μου'],['live','🔴 Live'],['my','📌 My Live'],['fin','🏁 Τελικά']];
 function rowsFor(d){
   let R = (D.cp[d]?.matches || []).map(m => frz(d, m));
   if (S.onlyCp) R = R.filter(r => !isX(r.m));
   if (S.q){const q = S.q.toLowerCase(); R = R.filter(r => (r.m.h+' '+r.m.a+' '+r.m.l+' '+r.m.c).toLowerCase().includes(q))}
   const oo = r => r.FO || odds(d, r.m);
   switch (S.flt){
-    case 'play': return {...secs(d, R.filter(r => r.play).sort((x,y) => y.p - x.p)), note:'Οι προτάσεις, από την πιο σίγουρη. Η πιθανότητα βγαίνει 65% από τις αποδόσεις του ΟΠΑΠ και 35% από την ανάλυση (φόρμα, γκολ, εντός/εκτός, προϊστορία). Όρια: νίκη 60%, διπλή ευκαιρία 80%, Over 2.5 62%, Γκολ-Γκολ 66%. Δεν περιλαμβάνουν απόδοση κάτω από 1.30.' + VAL_NOTE + LOCK_NOTE};
-    case 'win': {const o = []; for (const r of R) if (r.P) for (const k of ['1','2']) {const od = oo(r)[k]; if (r.P[k] >= .55 && !(od && od < MIN_ODD)) o.push({...r, k, p:r.P[k], o:od, low:false, lbl:(k==='1'?r.m.h:r.m.a)})}
-      return {...secs(d, o.sort((x,y) => y.p - x.p)), note:'Ομάδες με εκτίμηση νίκης 55%+ (πολύ δυνατές: 70%+). Η πιθανότητα βγαίνει 65% από τις αποδόσεις του ΟΠΑΠ και 35% από την ανάλυση (φόρμα, γκολ, εντός/εκτός, προϊστορία). Απόδοση κάτω από 1.30 δεν φαίνεται.' + LOCK_NOTE}}
-    case 'goals': {const gg = S.gView === 'gg', keys = gg ? ['GG'] : ['Over 2.5'], o = [];
-      for (const r of R) if (r.P){   // κάθε αγώνας μία φορά
-        const two = keys.map(k => {const od = oo(r)[k]; return {k, p:r.P[k], o:od, ok: !!((r.a || {}).ls || {})[k === 'GG' ? 'gg' : 'o'] && !(od && od < MIN_ODD)}});   // μέλος της λίστας: μόνο όπως το αποφάσισε ο server (ls)
-        if (two.some(x => x.ok)) o.push({...r, two, mk: gg ? 'gg' : 'o', h2o: !gg && !!(r.a || {}).h2o, p:Math.max(...two.filter(x => x.ok).map(x => x.p)), b: gg ? 0 : agChips(r.m).filter(e => e.g==='O').length - agChips(r.m).filter(e => e.g==='U').length})}
-      return {...secs(d, o.sort((x,y) => (y.h2o - x.h2o) || ((y.p + .03*y.b) - (x.p + .03*x.b)))), note: (gg ? 'Γκολ-Γκολ: σκοράρουν και οι δύο ομάδες. Μπαίνει με 66%+, από το πιο σίγουρο. Η πιθανότητα βγαίνει 65% από τις αποδόσεις του ΟΠΑΠ και 35% από την ανάλυση (φόρμα, γκολ, εντός/εκτός, προϊστορία). Απόδοση κάτω από 1.30 δεν φαίνεται.' + MK_NOTE + LOCK_NOTE : 'Over 2.5: 3 γκολ και πάνω. Μπαίνει με 62%+. Πρώτα όσα έχουν 🤝: και οι προηγούμενες αναμετρήσεις τους βγήκαν Over (60%+). Η πιθανότητα βγαίνει 65% από τις αποδόσεις του ΟΠΑΠ και 35% από την ανάλυση (φόρμα, γκολ, εντός/εκτός, προϊστορία). Απόδοση κάτω από 1.30 δεν φαίνεται.' + MK_NOTE + LOCK_NOTE)}}
-    case 'safe': {const o = []; for (const r of R){const g = (r.a || {}).sg; if (!g) continue; const od = (r.fz ? null : oo(r)[g[0]]) || g[2], p = (r.P || {})[g[0]] || g[1]; if (p >= .80 && od >= 1.10 && od < MIN_ODD) o.push({...r, k: g[0], p, o: od, low: false, sg: 1})}
-      return {...secs(d, o.sort((x,y) => y.p - x.p)), note: 'Διπλή ευκαιρία (1Χ ή Χ2) με πιθανότητα 80%+ και απόδοση 1.10 έως 1.29. Πιάνει περίπου 8 στις 10, αλλά <b>χάνεται περίπου 1 στις 6</b>, οπότε δεν είναι «σίγουρο κέρδος». Δεν είναι κανονική πρόταση (εκεί η απόδοση πρέπει να είναι 1.30+).'}}
+    case 'play': {const o = []; for (const r of R){const L = linesOf(r); if (L) for (const x of LX) if (L[x] && L[x].ok) o.push({...r, x, ln: L[x]})}
+      return {...secs(d, o.sort((p, q) => q.ln.p - p.ln.p)), note: 'Μόνο οι ✅, από όλα τα είδη (νίκη, διπλή, Over/Under, Γκολ-Γκολ), από την πιο σίγουρη. ✅ Πρόταση: αρκετά σίγουρο και με απόδοση 1.30 και πάνω. Η πιθανότητα βγαίνει 65% από τις αποδόσεις του ΟΠΑΠ και 35% από την ανάλυση.' + VAL_NOTE + LOCK_NOTE}}
+    case 'win': case 'dc': case 'goals': {const x = S.flt === 'win' ? 'w' : S.flt === 'dc' ? 'd' : S.gView === 'gg' ? 'g' : 'o', o = [];
+      for (const r of R){const L = linesOf(r); if (L && L[x]) o.push({...r, x, ln: L[x], h2o: x === 'o' && L.o.k === 'Over 2.5' && !!(r.a || {}).h2o})}
+      return {...secs(d, o.sort((p, q) => (q.ln.ok - p.ln.ok) || (q.h2o - p.h2o) || (q.ln.p - p.ln.p))), note: LEG1 + (x === 'o' ? ' 🤝 = και οι προηγούμενες αναμετρήσεις τους βγήκαν Over.' : '') + LOCK_NOTE}}
     case 'x': return {R: [], note: ''};   // η καρτέλα Χ έχει δική της σελίδα (xTabHtml)
     case 'fav': return {R: R.filter(r => fav(r.m.h) || fav(r.m.a)), note: (S.favs.length ? 'Οι αγώνες των ομάδων που ακολουθείς. Προσθέτεις ομάδα με το ☆ μέσα στον αγώνα.' : 'Δεν ακολουθείς ακόμη ομάδες. Άνοιξε έναν αγώνα και πάτα ☆ δίπλα στην ομάδα.') + (ls.get('favImp', false) ? '' : '<br><button class="btn" data-favimp="1" style="margin-top:8px">⭐ Φέρε τις ομάδες της παλιάς εφαρμογής</button>')};
     case 'live': {const L = R.filter(r => {const l = live(d, r.m); return l && (l.st === 'live' || l.st === 'ht')});
       if (L.length) return {R: L, note:'Αγώνες του κουπονιού σε εξέλιξη (ενημέρωση κάθε 30 δευτερόλεπτα το πολύ).'};
       const nx = R.filter(r => {const l = live(d, r.m); return !(l && l.st !== 'sched') && Date.now() < new Date(d+'T'+r.m.t+':00+02:00').getTime()}).sort((x,y) => x.m.t.localeCompare(y.m.t))[0];
       return {R: [], note: (d === ymd(0) ? 'Αυτή τη στιγμή δεν παίζεται κανένας αγώνας του κουπονιού.' : 'Δεν παίζεται κανένας αγώνας αυτής της μέρας τώρα.') + (nx ? ` Επόμενος: <b>${nx.m.c}</b> ${esc(nx.m.h)} – ${esc(nx.m.a)} στις <b>${esc(nx.m.t)}</b>.` : ' Δεν έχει άλλους αγώνες σήμερα.')}}
-    case 'fin': {const F = R.filter(r => isFin(d, r.m)).sort((x,y) => y.m.t.localeCompare(x.m.t) || x.m.c - y.m.c), P = F.filter(r => r.play), w = P.filter(r => {const l = live(d, r.m); return settle(r.k, l.hg, l.ag)}).length;
-      return {R: F, note: F.length ? `${esc(dayLbl(d))}: <b>${F.length}</b> τελικά${P.length ? ` · προτάσεις <b>${w}/${P.length}</b> σωστές` : ''}. Δίπλα σε κάθε αγώνα: ✓ βγήκε / ✗ δεν βγήκε η πρόταση (ή, αχνά, το «αν έπαιζες κάτι»).` : 'Δεν έχει τελειώσει ακόμη κανένας αγώνας αυτής της ημέρας.'}}
+    case 'fin': {const F = R.filter(r => isFin(d, r.m)).sort((x,y) => y.m.t.localeCompare(x.m.t) || x.m.c - y.m.c); let n = 0, w = 0;
+      for (const r of F){const L = linesOf(r), l = live(d, r.m); if (L) for (const x of LX) if (L[x] && L[x].ok){n++; if (settle(L[x].k, l.hg, l.ag)) w++}}
+      return {R: F, note: F.length ? `${esc(dayLbl(d))}: <b>${F.length}</b> τελικά${n ? ` · ✅ προτάσεις <b>${w}/${n}</b> σωστές` : ''}. Σε κάθε γραμμή: ✓ βγήκε / ✗ δεν βγήκε.` : 'Δεν έχει τελειώσει ακόμη κανένας αγώνας αυτής της ημέρας.'}}
     case 'my': return {R: myRows(), note:'Οι αγώνες που διάλεξες με 📌 και όσοι έχουν 🔔. Πρώτα όσοι παίζονται τώρα, μετά οι επόμενοι, στο τέλος όσοι τελείωσαν. Φεύγουν μόνοι τους την επόμενη μέρα.'};
     default: if (d >= ymd(0)) R = R.filter(r => !isFin(d, r.m));   // σήμερα και μετά: οι αγώνες που τελείωσαν είναι στο «🏁 Τελικά»
       return {R: R.sort((x,y) => x.m.t.localeCompare(y.m.t) || (isX(x.m) - isX(y.m)) || x.m.c - y.m.c), note:''};
@@ -319,16 +320,6 @@ function rowsFor(d){
 function scoreHtml(d, m){const l = live(d, m); if (!l || l.st === 'sched') return ''; if (OFF[l.st]) return ` <span class="off">${OFF[l.st]}</span>`; const s = `${l.hg}-${l.ag}`;
   return l.st === 'fin' ? ` <span class="ft">${s} τελ.</span>` : ` <span class="live">${s} ${l.st==='ht'?'ημ.':esc(mn(l.min))}</span>`}
 function whyTxt(w){return String(w||'').replace(/ στο Flashscore/g,'').replace('δεν υπάρχει','δεν υπάρχουν στοιχεία για τον αγώνα').replace('το Flashscore δεν έχει','δεν υπάρχει')}
-// «Αν έπρεπε να παίξεις κάτι»: το σημείο της ανάλυσης που πλησιάζει περισσότερο το όριό του (δεν είναι πρόταση)
-const LEAN_K = ['1', 'Χ', '2', '1Χ', 'Χ2', 'Over 2.5', 'Under 2.5', 'GG', 'NG'], LEAN_N = {'1': .60, 'Χ': .60, '2': .60, '1Χ': .80, 'Χ2': .80};
-const leanNeed = k => LEAN_N[k] || (k === 'GG' ? .66 : .62);
-function leanOf(d, m){const P = probs((D.sb[d] || {})[m.c]); if (!P) return null; let b = null;
-  const O = odds(d, m);
-  // ίδιο με την καρτέλα «🔥 Νίκες» (νίκη 55%+, απόδοση 1.30+): αν ο αγώνας είναι εκεί, αυτό δείχνει και ο αγώνας
-  const W = ['1', '2'].filter(k => P[k] >= .55 && !(O[k] && O[k] < MIN_ODD)).sort((x, y) => P[y] - P[x])[0];
-  if (W) return {k: W, p: P[W], o: O[W] || null};
-  for (const k of LEAN_K){const p = P[k]; if (p == null || isNaN(p) || (O[k] && O[k] < MIN_ODD)) continue; const sc = p / leanNeed(k); if (!b || sc > b.sc) b = {k, p, sc}}
-  return b && {k: b.k, p: b.p, o: O[b.k] || null}}
 function noPick(r){const a = r.a, w = (a && a.why) || '';
   if (a && a.verdict === 'avoid') return 'χωρίς πρόταση';
   if (/δεν υπάρχει στο Flashscore/.test(w)) return 'δεν υπάρχουν στοιχεία';
@@ -338,18 +329,15 @@ function noPick(r){const a = r.a, w = (a && a.why) || '';
   const l = live(r.d, r.m); if (l && OFF[l.st]) return OFF[l.st].toLowerCase(); if (l && l.st !== 'sched') return 'άρχισε χωρίς ανάλυση';
   return a ? 'λίγα στοιχεία για ανάλυση' : 'δεν υπάρχουν στοιχεία'}
 // προϊστορία μόνο στην έδρα αυτού του αγώνα (γήπεδο του γηπεδούχου)
+const nk = n => n === 1 ? 'νίκη' : 'νίκες', ni = n => n === 1 ? 'ισοπαλία' : 'ισοπαλίες';
 function h2venue(a, m){const L = (a.h2hl || []).filter(x => x.h === m.h); if (!(a.h2hl || []).length) return '';
-  if (!L.length) return `<div class="why" style="margin:0 0 6px">Στην έδρα της ${esc(m.h)}: δεν έχουν παίξει εκεί.</div>`;
+  if (!L.length) return `<div class="why" style="margin:0 0 6px">Στο γήπεδο του αγώνα: δεν έχουν παίξει.</div>`;
   let w = 0, x = 0, l = 0; for (const r of L){const [p, q] = String(r.s).split('-').map(Number); if (p > q) w++; else if (p === q) x++; else l++}
-  return `<div class="why" style="margin:0 0 6px">Στην έδρα της ${esc(m.h)}: ${L.length} αγώνες: <b>${w}</b> νίκες ${esc(m.h)} · <b>${x}</b> ισοπαλίες · <b>${l}</b> νίκες ${esc(m.a)}</div>`}
+  return `<div class="why" style="margin:0 0 6px">Στο γήπεδο του αγώνα, ${L.length} ${L.length === 1 ? 'αγώνας' : 'αγώνες'}: ${esc(m.h)} <b>${w}</b> ${nk(w)} · <b>${x}</b> ${ni(x)} · ${esc(m.a)} <b>${l}</b> ${nk(l)}</div>`}
 const VAL = 1.05;
 // 💎 μόνο όταν: η απόδοση πληρώνει 5%+ πάνω από την πιθανότητα, η ανάλυση δεν απέχει πάνω από 15 μονάδες από την απόδοση
 // (τόσο μεγάλη απόσταση συνήθως είναι λάθος της ανάλυσης, όχι αξία) και το AI δεν διαφωνεί
 const valB = (p, o, dis) => p && o && !dis && p * o >= VAL && p - 1 / o <= .15 ? ' <span class="val" title="Η απόδοση πληρώνει πάνω από την πιθανότητα">💎</span>' : '';
-const MKEY = {'Over 2.5': 'o', 'GG': 'gg', 'Χ': 'x'};
-function aiNo(d, c, k){const mk = MKEY[k], am = (((D.am || {})[d] || {})[c] || {});
-  if (mk && am[mk] && am[mk][0] === 0) return true;
-  const ai = ((D.ai || {})[d] || {})[c]; return !!(ai && ai.k && ai.k !== k && !mk)}
 /* ===== 🎯 Δελτίο ημέρας (server: data/daily.json): 2-3 επιλογές που συμφωνούν ανάλυση και AI, απόδοση γύρω στο 2.00 ===== */
 // «Μόνο κουπόνι»: το δελτίο ημέρας μόνο από αγώνες του κουπονιού (server: daily.json[d].cp)
 function dailyOf(d){const L0 = (D.daily || {})[d]; return S.onlyCp && L0 ? (L0.cp || ((L0.legs || []).every(l => !xOf(d, l.c)) ? L0 : null)) : L0}
@@ -371,22 +359,26 @@ function myRows(){const K = new Set([...Object.keys(pinsAll()), ...(GATE.chk ? [
   for (const k of K){const [d, c] = k.split('|'); if (d < ymd(0)) continue; const m = (D.cp[d]?.matches || []).find(x => String(x.c) === c); if (m && !(S.onlyCp && isX(m))) out.push({d, m, ...pick(d, m), P: probs((D.sb[d]||{})[m.c])})}
   const rank = r => {const l = live(r.d, r.m); return l && (l.st === 'live' || l.st === 'ht') ? 0 : l && l.st === 'fin' ? 2 : 1};
   return out.sort((x, y) => rank(x) - rank(y) || (rank(x) === 2 ? (y.d + y.m.t).localeCompare(x.d + x.m.t) : (x.d + x.m.t).localeCompare(y.d + y.m.t)) || x.m.c - y.m.c)}
-function finMark(r){const l = live(r.d, r.m); if (!l || l.st !== 'fin' || l.hg == null) return '';
-  const k = r.two ? null : r.k || (leanOf(r.d, r.m) || {}).k, ok = r.two ? hitOf(r) : k ? settle(k, l.hg, l.ag) : null;
-  return ok === null ? '' : `<b class="${ok ? 'won' : 'lost'}" style="display:block;font-size:15px">${ok ? '✓ βγήκε' : '✗ δεν βγήκε'}</b>`}
-function rowHtml(r){const m = r.m, d = r.d, lv = live(d, m);
-  const right = lv && OFF[lv.st] ? '<div class="pk"><span>δεν παίζεται</span></div>' : r.two ? `<div class="pk">${r.two.map(x => `<div style="${x.ok?'':'opacity:.55'}"><b style="font-size:13.5px;display:inline">${PK[x.k]}${x.k === 'Over 2.5' && r.h2o ? ' 🤝' : ''}</b> <span class="pp ${x.ok?pclass(x.p):'lo'}">${Math.round(x.p*100)}%</span> <span>${x.o ? f2(x.o) : '—'}</span>${x.ok ? valB(x.p, x.o, aiNo(d, m.c, x.k)) : ''}</div>`).join('')}</div>`
-    : r.k && !(r.low && !r.lbl && !r.sg && !r.fz && leanOf(d, m)) ? `<div class="pk ${r.low?'low':''}"><b>${esc(r.lbl ? r.lbl + ' νίκη' : PK[r.k]||r.k)}</b><span class="pp ${pclass(r.p)}">${Math.round(r.p*100)}%</span> <span>${r.o ? f2(r.o) : '—'}</span>${r.low ? '' : valB(r.p, r.o, aiNo(d, m.c, r.k))}${r.low ? '<span style="display:block;font-size:12px">κάτω από 1.30</span>' : ''}</div>`
-    : (ln => ln ? `<div class="pk lean" style="opacity:.6"><b>${esc(PK[ln.k] || ln.k)}</b><span class="pp lo">${Math.round(ln.p*100)}%</span> <span>${ln.o ? f2(ln.o) : '—'}</span><span style="display:block;font-size:12px">αν έπαιζες κάτι</span></div>` : `<div class="pk"><span>${esc(noPick(r))}</span></div>`)(leanOf(d, m));
+function finMark(r){const l = live(r.d, r.m); if (!r.x || !l || l.st !== 'fin' || l.hg == null) return '';
+  const ok = settle(r.ln.k, l.hg, l.ag); return ok === null ? '' : `<b class="${ok ? 'won' : 'lost'}" style="display:block;font-size:15px">${ok ? '✓ βγήκε' : '✗ δεν βγήκε'}</b>`}
+// οι 4 γραμμές σε μικρά κουτάκια (✅ πράσινο, 🟡 γκρι) και η γραμμή του AI· στα τελικά ✓/✗
+function lnChips(r){const L = linesOf(r); if (!L) return ''; const l = live(r.d, r.m), fin = l && l.st === 'fin' && l.hg != null, A = aiLines(r.d, r.m);
+  const mk = k => fin ? (settle(k, l.hg, l.ag) ? '✓' : '✗') : '';
+  return `<div class="lch">${LX.filter(x => L[x]).map(x => {const v = L[x]; return `<span class="${v.ok ? 'y' : ''}">${fin ? mk(v.k) : lnTag(v)} ${esc(lnName(v.k, r.m))} ${Math.round(v.p * 100)}%${v.o ? ' · ' + f2(v.o) : ''}</span>`}).join('')}</div>`
+    + (A ? `<div class="lai">🤖 AI: ${LX.filter(x => A[x]).map(x => `${fin ? mk(A[x][0]) + ' ' : ''}${esc(lnName(A[x][0], r.m))} ${A[x][1]}%`).join(' · ')}</div>` : '')}
+function rowHtml(r){const m = r.m, d = r.d, lv = live(d, m), v = r.ln;
+  const right = lv && OFF[lv.st] ? '<div class="pk"><span>δεν παίζεται</span></div>'
+    : v ? `<div class="pk${v.ok ? '' : ' low'}"><b>${esc(lnName(v.k, m))}${r.h2o ? ' 🤝' : ''}</b><span class="pp ${v.ok ? pclass(v.p) : 'lo'}">${Math.round(v.p*100)}%</span> <span>${v.o ? f2(v.o) : ''}</span> ${lnTag(v)}${v.sg ? '🛡️' : ''}${v.ok ? valB(v.p, v.o, aiDis(d, m, r.x, v.k)) : ''}</div>`
+    : linesOf(r) ? '<div></div>' : `<div class="pk"><span>${esc(noPick(r))}</span></div>`;
   const right2 = right.replace(/<\/div>$/, finMark(r) + '</div>'), dl = S.flt === 'my' && d !== S.day ? `<small>${esc(dayLbl(d))}</small>` : '';
   return `<div class="row" data-open="${d}|${m.c}"><div class="cd">${isX(m) ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${m.c}</b>`}${dl}<small>${esc(m.t)}</small><div class="ic">${bellBtn(d, m)}${pinBtn(d, m)}</div></div>
-   <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}${(((D.cup || {})[d] || {})[m.c] || {}).confirmed && D.cup[d][m.c].phase ? ' · <b>' + esc(shortPhase(D.cup[d][m.c].phase)) + '</b>' : ''}${(r.a || {}).nt ? ' · ουδέτερο γήπεδο' : ''}</div>${r.mk ? aiMark(d, m.c, r.mk) : ''}</div>${right2}</div>`}
+   <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}${(((D.cup || {})[d] || {})[m.c] || {}).confirmed && D.cup[d][m.c].phase ? ' · <b>' + esc(shortPhase(D.cup[d][m.c].phase)) + '</b>' : ''}${(r.a || {}).nt ? ' · ουδέτερο γήπεδο' : ''}</div>${v ? '' : lnChips(r)}</div>${right2}</div>`}
 function renderGames(){
   const {R, note, sum} = rowsFor(S.day);
   $('main').innerHTML = `<div class="chips flt">${FLT.map(([k,l]) => `<button data-flt="${k}" aria-pressed="${S.flt===k}">${l}</button>`).join('')}</div>
    <div class="tools"><input type="search" id="q" placeholder="Ομάδα, πρωτάθλημα ή κωδικός" value="${esc(S.q)}"><label class="tog"><input type="checkbox" id="onlyCp" ${S.onlyCp?'checked':''}>Μόνο κουπόνι</label></div>
    ${note && !(S.flt === 'live' && !R.length) ? `<div class="note">${note}</div>` : ''}
-   ${S.flt === 'goals' ? `<div class="chips"><button data-gv="over" aria-pressed="${S.gView!=='gg'}">Over 2.5</button><button data-gv="gg" aria-pressed="${S.gView==='gg'}">Γκολ-Γκολ</button></div>` : ''}
+   ${S.flt === 'goals' ? `<div class="chips"><button data-gv="over" aria-pressed="${S.gView!=='gg'}">Over/Under 2.5</button><button data-gv="gg" aria-pressed="${S.gView==='gg'}">Γκολ-Γκολ</button></div>` : ''}
    ${S.flt === 'fav' && S.favs.length ? `<div class="chips"><button data-favv="day" aria-pressed="${S.favView!=='all'}">Αγώνες ημέρας</button><button data-favv="all" aria-pressed="${S.favView==='all'}">Όλες οι ομάδες (${favMain().length})</button></div>` : ''}
    ${S.flt === 'play' ? dailyBox(S.day) : ''}
    ${S.flt === 'x' ? xTabHtml() : S.flt === 'fav' && S.favView === 'all' ? favAllHtml() : (S.flt === 'fav' && S.favs.length ? favAiBox(S.day) : '') + (sum ? `<div class="sumb">${sum}</div>` : '') + (R.length ? `<div class="list">${R.map((r, i) => (r.sec != null && (i ? R[i-1].sec !== r.sec : r.sec !== 0 || R.some(x => x.sec !== r.sec)) ? `<div class="lsec">${SEC_T[r.sec]}</div>` : '') + rowHtml(r)).join('')}</div>` : `<div class="empty">${S.flt === 'live' ? '🔴 ' + note : 'Κανένας αγώνας εδώ.'}</div>`)}`;
@@ -394,15 +386,6 @@ function renderGames(){
 
 const VAL_NOTE = '<br>💎 = αξία: η απόδοση πληρώνει περισσότερο απ\' όσο δείχνει η πιθανότητα (π.χ. 60% με απόδοση 1.80+), χωρίς διαφωνία του AI.';
 const LOCK_NOTE = '<br>🔒 Μόλις αρχίσει ένας αγώνας, η πρόταση μένει όπως ήταν στη σέντρα και φαίνεται εδώ μέχρι το τέλος, με ✓ ή ✗.';
-const MK_NOTE = '<br>🤖 = η κρίση του AI για κάθε αγώνα (δεν κόβει την πρόταση).' + VAL_NOTE;
-function aiMark(d, c, k){const e = (((D.am || {})[d] || {})[c] || {})[k];
-  if (!e) return started(d, (D.cp[d]?.matches || []).find(x => String(x.c) === String(c)) || {t:'00:00'}) ? '' : '<div class="aim wait">🤖 το AI θα το κρίνει πριν την έναρξη</div>';
-  return `<div class="aim ${e[0] ? 'ok' : 'no'}">🤖 ${e[0] ? '✓ Συμφωνεί' : '✗ Διαφωνεί'}${e[1] ? ' · <i>' + esc(e[1]) + '</i>' : ''}</div>`}
-const eur = x => x.toLocaleString('el-GR', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' €';
-/* ===== Χ (ο μόνος τρόπος, server: xsys.py): βήμα 1 Χ ΟΠΑΠ 3.00 και κάτω σε όλο το κουπόνι, βήμα 2 βαθμός
-   (ισορροπία, απόδοση Χ, ισοπαλίες ομάδων, προϊστορία), βήμα 3 το AI αφαιρεί όσους έχουν σοβαρό λόγο εναντίον.
-   «Χ της ημέρας» και δύο «Συστήματα Χ 3-4-5-6» (όλοι οι αγώνες / μόνο κουπόνι πρακτορείου) με τους 6 καλύτερους·
-   μετά τη σέντρα μένουν για να φαίνεται τι έπιασαν. ===== */
 const XS_K = [3, 4, 5, 6];
 function xLeg(l){const m = (D.cp[l.d]?.matches || []).find(x => x.c === l.c), lv = m && live(l.d, m);
   if (lv && (lv.st === 'post' || lv.st === 'canc')) return {st: 'void', sc: OFF[lv.st]};
@@ -568,10 +551,11 @@ function openMatch(d, c, keep){
   // 2. πρόταση SmartBet
   if (a && a.lh != null){
     const keys = ['1','Χ','2','1Χ','Χ2','Over 1.5','Over 2.5','GG'];
-    H.push(`<div class="sec"><h4>Πρόταση SmartBet</h4>${r.k && !(r.low && leanOf(d, m)) ? `<div class="big"><div class="c ${pclass(r.p)}">${Math.round(r.p*100)}%</div><div><b>${esc(PK[r.k]||r.k)}</b><span>${r.o ? 'απόδοση ΟΠΑΠ ' + f2(r.o) : 'χωρίς απόδοση ΟΠΑΠ'}${r.low ? ' · κάτω από 1.30, δεν προτείνεται' : ''}</span></div></div>` : (ln => ln ? `<div class="big lean" style="opacity:.75"><div class="c lo">${Math.round(ln.p*100)}%</div><div><small style="color:var(--mut)">Αν έπρεπε να παίξεις κάτι:</small><b>${esc(PK[ln.k] || ln.k)}</b><span>${ln.o ? 'απόδοση ΟΠΑΠ ' + f2(ln.o) : 'χωρίς απόδοση ΟΠΑΠ'}</span></div></div>${a.nopick ? `<div class="why">${esc(a.nopick)}</div>` : ''}` : `<div class="why">${esc(a.nopick || 'Χωρίς πρόταση: κανένα σημείο δεν είναι αρκετά σίγουρο.')}</div>`)(leanOf(d, m))}
-     <div class="why" style="margin:10px 0 4px;font-size:12.5px">Πιθανότητα να βγει κάθε σημείο${(r.a || {}).mix ? ' (αποδόσεις ΟΠΑΠ + ανάλυση)' : ', κατά την ανάλυση'}:</div><div class="bars">${keys.map(k => `<div class="${k===r.k?'sel':''}">${k.replace(' 1.5',' 1.5').replace('Over','O')}<b>${Math.round((P[k]||0)*100)}%</b></div>`).join('')}</div>
+    const LL = linesOf(frz(d, m)), sel = k => LL && LX.some(x => LL[x] && LL[x].k === k);
+    H.push(`<div class="sec"><h4>📊 SmartBet</h4><div class="leg">${LEG}</div>${LL ? LX.filter(x => LL[x]).map(x => {const v = LL[x]; return `<div class="ln"><span class="t">${LNM[x]}</span><span><b>${esc(lnName(v.k, m))} ${Math.round(v.p*100)}%</b>${v.o ? ' · ' + f2(v.o) : ''}${v.sg ? '<small>🛡️ πολύ σίγουρο</small>' : ''}</span><span class="tg ${v.ok ? 'y' : 'n'}">${lnTag(v)}</span></div>`}).join('') : ''}${a.nopick ? `<div class="why">${esc(a.nopick)}</div>` : ''}
+     <div class="why" style="margin:10px 0 4px;font-size:12.5px">Πιθανότητα να βγει κάθε σημείο (αποδόσεις ΟΠΑΠ + ανάλυση):</div><div class="bars">${keys.map(k => `<div class="${sel(k)?'sel':''}">${k.replace('Over','O')}<b>${Math.round((P[k]||0)*100)}%</b></div>`).join('')}</div>
      <div class="why">${why(m, a, d)}</div></div>`);
-  } else H.push(`<div class="sec"><h4>Πρόταση SmartBet</h4><div class="why">${esc(whyTxt(a && a.why) || 'Δεν βρέθηκαν ακόμη στοιχεία για αυτόν τον αγώνα.')}</div></div>`);
+  } else H.push(`<div class="sec"><h4>📊 SmartBet</h4><div class="why">${esc(whyTxt(a && a.why) || 'Δεν βρέθηκαν ακόμη στοιχεία για αυτόν τον αγώνα.')}</div></div>`);
   H.push(aiMatchBox(d, m, a, l, O));
   // live στατιστικά (όταν το μεγάλο φαβορί δεν κερδίζει)
   const LS = l && l.st !== 'fin' && ((D.live || {}).lst || {})[D.map[d + '|' + m.c]];
@@ -588,7 +572,7 @@ function openMatch(d, c, keep){
       ${[[m.h + ' · 8 τελευταίοι', a.hf, 0], [m.h + ' · εντός', a.hhf, 1], [m.a + ' · 8 τελευταίοι', a.af, 2], [m.a + ' · εκτός', a.aaf, 3]].map(([t, f, i]) =>
         `<div class="fr"><div><div class="frl">${esc(t)}</div>${form(f)}</div>${a.fg && a.fg[i] && (f || '').length ? `<span class="fgl">γκολ ${a.fg[i][0]}–${a.fg[i][1]}</span>` : ''}</div>`).join('')}</div>`);
     const h2 = a.h2h || [];
-    H.push(`<div class="sec"><h4>Προϊστορία</h4>${h2.length ? `<div class="why" style="margin:0 0 6px">${h2.length} αγώνες: <b>${a.h2hr[0]}</b> νίκες ${esc(m.h)} · <b>${a.h2hr[1]}</b> ισοπαλίες · <b>${a.h2hr[2]}</b> νίκες ${esc(m.a)}</div>${h2venue(a, m)}${(a.h2hl && a.h2hl.length ? a.h2hl.map(x => `<div class="hl"><small style="color:var(--mut)">${esc(x.d)}</small> ${esc(x.h)} <b>${esc(x.s)}</b> ${esc(x.a)}</div>`) : h2.map(x => `<div class="hl">${esc(typeof x === 'string' ? x : x.join(' '))}</div>`)).join('')}` : '<div class="why">Δεν υπάρχουν αγώνες πρωταθλήματος μεταξύ τους τα τελευταία 6 χρόνια.</div>'}</div>`);
+    H.push(`<div class="sec"><h4>Προϊστορία</h4>${h2.length ? `<div class="why" style="margin:0 0 6px">${h2.length} αγώνες: ${esc(m.h)} <b>${a.h2hr[0]}</b> ${nk(a.h2hr[0])} · <b>${a.h2hr[1]}</b> ${ni(a.h2hr[1])} · ${esc(m.a)} <b>${a.h2hr[2]}</b> ${nk(a.h2hr[2])}</div>${h2venue(a, m)}${(a.h2hl && a.h2hl.length ? a.h2hl.map(x => `<div class="hl"><small style="color:var(--mut)">${esc(x.d)}</small> ${esc(x.h)} <b>${esc(x.s)}</b> ${esc(x.a)}</div>`) : h2.map(x => `<div class="hl">${esc(typeof x === 'string' ? x : x.join(' '))}</div>`)).join('')}` : '<div class="why">Δεν υπάρχουν αγώνες πρωταθλήματος μεταξύ τους τα τελευταία 6 χρόνια.</div>'}</div>`);
     const oh = (a.out||{}).home||[], oa = (a.out||{}).away||[], dh = (a.doubt||{}).home||[], da = (a.doubt||{}).away||[];
     if (a.out) H.push(`<div class="sec"><h4>Απουσίες</h4><div class="fr"><span>${esc(m.h)}</span><span>${oh.length ? esc(oh.join(', ')) : 'καμία'}${dh.length ? ' · αμφίβολοι: '+esc(dh.join(', ')) : ''}</span></div><div class="fr"><span>${esc(m.a)}</span><span>${oa.length ? esc(oa.join(', ')) : 'καμία'}${da.length ? ' · αμφίβολοι: '+esc(da.join(', ')) : ''}</span></div></div>`);
   }
@@ -631,46 +615,25 @@ function ownStHtml(d, m, a){
   return `<div class="sec"><h4>Βαθμολογία</h4><div class="why" style="margin:0 0 6px">Η θέση κάθε ομάδας στο πρωτάθλημά της:</div>${(a.own || []).map(row).join('')}<div class="note" style="margin:6px 0 0">Πάτα μια ομάδα για τον πίνακα του πρωταθλήματός της.</div></div>`}
 // Ανάλυση αγώνα (23/12): τι ισχύει, φόρμα, μεταξύ τους, γκολ, συμπέρασμα — χωρίς «πώς υπολογίζεται» και χωρίς επαναλήψεις
 const DRAW_S = {et_pens: 'στην ισοπαλία παράταση και πέναλτι', pens: 'στην ισοπαλία κατευθείαν πέναλτι', agg_et_pens: 'μετράει το σύνολο των δύο αγώνων, μετά παράταση και πέναλτι', agg_pens: 'μετράει το σύνολο των δύο αγώνων, μετά πέναλτι', replay: 'στην ισοπαλία ξαναπαίζεται'};
-function why(m, a, d){const L = [], ci = ((D.cup || {})[d] || {})[m.c], r = frz(d, m), P = r.P || probs(a) || {}, O = r.FO || odds(d, m), pc = x => Math.round((x || 0) * 100) + '%';
-  const w = s => (String(s || '').match(/Ν/g) || []).length, n = s => String(s || '').length, fg = a.fg || [];
-  // 1. Τι αγώνας είναι (μία φορά)
+function why(m, a, d){const L = [], ci = ((D.cup || {})[d] || {})[m.c], r = frz(d, m), pc = x => Math.round((x || 0) * 100) + '%';
   const cupish = a.cup || ['cup', 'final', 'leg1', 'leg2'].includes(a.mt);
   if (cupish){
     const ph = ci && ci.confirmed && ci.phase ? shortPhase(ci.phase) : '';
     const fm = a.mt === 'final' ? 'τελικός' : a.mt === 'leg1' ? '1ος αγώνας (διπλοί αγώνες)' : a.mt === 'leg2' ? 'ρεβάνς' : 'νοκ άουτ';
     const ex = [fm, a.mt === 'leg2' && a.leg1 ? `1ος αγώνας ${esc(a.leg1.h)} ${esc(a.leg1.s)} ${esc(a.leg1.a)}` : '', ci && ci.confirmed && DRAW_S[ci.draw] ? DRAW_S[ci.draw] : '', a.nt ? 'ουδέτερο γήπεδο' : '', 'ο ΟΠΑΠ μετράει μόνο το 90΄'].filter(Boolean);
     L.push(`🏆 <b>${esc(m.l)}${ph ? ' · ' + esc(ph) : ''}</b> · ${ex.join(' · ')}`);
-    if (a.mt === 'leg2' && a.lead1 && Math.abs(a.lead1[0] - a.lead1[1]) >= 2) L.push('Η μία ομάδα προηγείται με 2+ γκολ από τον 1ο αγώνα, οπότε δεν προτείνονται Over, Γκολ-Γκολ και Χ.');
-  } else {
-    const T = a.stk && (D.fst || {})[a.stk], pos = i => {const x = T && (T.total || []).find(y => y[2] === (a.tids || [])[i]); return x ? `${x[0]}ος (${x[9]} β.)` : ''};
-    const p0 = pos(0), p1 = pos(1);
-    if (p0 && p1) L.push(`📊 <b>${esc(m.h)}</b> ${p0} – <b>${esc(m.a)}</b> ${p1}${a.nt ? ' · ουδέτερο γήπεδο' : ''}`);
+    if (a.mt === 'leg2' && a.lead1 && Math.abs(a.lead1[0] - a.lead1[1]) >= 2) L.push('Η μία ομάδα προηγείται με 2+ γκολ από τον 1ο αγώνα, οπότε δεν προτείνονται Over/Under και Γκολ-Γκολ.');
   }
-  // 2. Φόρμα και των δύο
-  const diff = a.basis && a.basis[0] !== a.basis[1];
-  const team = (i) => {const nm = i ? m.a : m.h, f8 = i ? a.af : a.hf, fv = i ? a.aaf : a.hhf, g8 = fg[2 * i] || [], gv = fg[2 * i + 1] || [];   // fg: [8 γηπεδούχου, εντός, 8 φιλοξενούμενου, εκτός]
-    const lg = diff ? ` (${esc(a.basis[i])}${a.tier && a.tier !== nm ? ', μικρότερη κατηγορία' : ''})` : '';
-    if (!n(f8)) return '';
-    return `• <b>${esc(nm)}</b>${lg}: ${w(f8)} νίκες στους ${n(f8)}${g8.length ? `, γκολ ${g8[0]}-${g8[1]}` : ''}. ${i ? 'Εκτός έδρας' : 'Στην έδρα'}: ${w(fv)} νίκες στους ${n(fv)}${gv.length ? `, γκολ ${gv[0]}-${gv[1]}` : ''}.`};
-  const f0 = team(0), f1 = team(1); if (f0 || f1) L.push('<b>Φόρμα</b><br>' + [f0, f1].filter(Boolean).join('<br>'));
-  // 3. Μεταξύ τους
-  const h2 = a.h2h || [], hr = a.h2hr || [];
-  if (h2.length >= 2){ const gl = h2.map(x => x.split('-').reduce((s, v) => s + (+v || 0), 0)), lo = gl.filter(g => g <= 1).length, ov = gl.filter(g => g >= 3).length;
-    L.push(`<b>Μεταξύ τους:</b> ${h2.length} αγώνες · ${hr[0] || 0} νίκες ${esc(m.h)}, ${hr[1] || 0} ισοπαλίες, ${hr[2] || 0} ${esc(m.a)} · ${ov > h2.length / 2 ? `πολλά γκολ (Over σε ${ov} από ${h2.length})` : lo > h2.length / 2 ? `λίγα γκολ (${lo} από ${h2.length} με 0 ή 1 γκολ)` : `μέσος όρος ${(gl.reduce((x, y) => x + y, 0) / h2.length).toFixed(1).replace('.', ',')} γκολ`}`) }
-  // 4. Γκολ
-  if (P['Over 2.5'] != null && a.lh != null){ const t = a.lh + a.la, lo = Math.floor(t), hi = Math.ceil(t);
-    L.push(`<b>Γκολ:</b> αναμένονται περίπου ${lo === hi || t - lo < .2 ? lo : t - lo > .8 ? hi : lo + '-' + hi} (Over 2.5: ${pc(P['Over 2.5'])}, Γκολ-Γκολ: ${pc(P.GG)})`) }
-  // 5. Συμπέρασμα
-  let c;
-  if (r.k && !r.low) c = `Παίζεται <b>${esc(PK[r.k] || r.k)}</b> (${pc(r.p)}${r.o ? ', απόδοση ' + f2(r.o) : ''}).`;
-  else if (r.k && r.low){ const ln = leanOf(d, m); c = `Το πιο πιθανό είναι ${esc(PK[r.k] || r.k)} (${pc(r.p)}), αλλά με απόδοση ${f2(r.o)} κάτω από 1,30. <b>Δεν προτείνεται κάτι.</b>${ln ? ` Αν θες να παίξεις κάτι: ${esc(PK[ln.k] || ln.k)} ${pc(ln.p)}${ln.o ? ' με ' + f2(ln.o) : ''}.` : ''}` }
-  else { const fk = (P['1'] || 0) >= (P['2'] || 0) ? '1' : '2', fp = P[fk] || 0, fn = fk === '1' ? m.h : m.a, dk = fk === '1' ? '1Χ' : 'Χ2';
-    c = fp >= .45 ? `Φαβορί: ${esc(fn)} (νίκη ${pc(fp)}), αλλά όχι αρκετά καθαρά για πρόταση (χρειάζεται 60%).` : 'Ανοιχτός αγώνας, χωρίς καθαρό φαβορί.';
-    if ((P[dk] || 0) >= .75 && O[dk] && O[dk] < MIN_ODD) c += ` Το ${dk} είναι πιο σίγουρο (${pc(P[dk])}), αλλά η απόδοση ${f2(O[dk])} είναι πολύ χαμηλή.`;
-    c += ' <b>Δεν προτείνεται κάτι.</b>' }
-  if (a.sg) c += ` 🛡️ Στα «Σίγουρα»: ${esc(PK[a.sg[0]] || a.sg[0])} ${pc(a.sg[1])} με ${f2(a.sg[2])}.`;
-  if (a.h2o && P['Over 2.5'] >= .62) c += ' 🤝 Το Over στηρίζεται και από τις προηγούμενες αναμετρήσεις.';
-  L.push('<b>Συμπέρασμα:</b> ' + c);
+  const X = linesOf(r); if (!X) return L.join('<br><br>');
+  const c = [];
+  if (X.w) c.push(X.w.p >= .45 ? `Φαβορί: <b>${esc(lnName(X.w.k, m))}</b> (νίκη ${pc(X.w.p)}).` : `Χωρίς καθαρό φαβορί (${esc(lnName(X.w.k, m))} ${pc(X.w.p)}).`);
+  if (X.d) c.push(`Πιο πιθανό το ${esc(X.d.k)} με ${pc(X.d.p)}.`);
+  if (X.o) c.push(X.o.p >= .58 ? `Στα γκολ γέρνει στο ${esc(X.o.k)} (${pc(X.o.p)}).` : `Στα γκολ τα στοιχεία μοιράζονται (${esc(X.o.k)} ${pc(X.o.p)}).`);
+  if (X.g) c.push(`${esc(lnName(X.g.k, m))} ${pc(X.g.p)}.`);
+  const Y = LX.filter(x => X[x] && X[x].ok).map(x => esc(lnName(X[x].k, m)));
+  if (Y.length) c.push(`✅ Προτείνεται: <b>${Y.join(', ')}</b>.`);
+  if (X.o && X.o.k === 'Over 2.5' && a.h2o) c.push('🤝 Το Over στηρίζεται και από τις προηγούμενες αναμετρήσεις.');
+  L.push('<b>Συμπέρασμα:</b> ' + c.join(' '));
   return L.join('<br><br>')}
 function closeSheet(){$('sheet').classList.remove('on'); document.body.style.overflow = ''; S.open = null}
 
@@ -814,14 +777,16 @@ function ladAct(id){const L = S.lad;
 /* ===== Γνώμη AI (με κουμπί, ανά αγώνα· η απάντηση μένει για όλους) ===== */
 function aiMatchBox(d, m, a, l, O){
   let e = ((D.ai || {})[d] || {})[m.c]; const busy = S.aiBusy === d + '|' + m.c;
-  // γνώμη που δόθηκε πριν μετρηθεί η διαφορά κατηγορίας (κύπελλο): ξαναρωτιέται μία φορά με τα πλήρη στοιχεία
-  const redo = e && ((e.v || 0) < 2 || a && a.cup && !('fmt' in e)) && a && !started(d, m);
-  if (redo) e = null;
-  if (e){const o = e.k ? O[e.k] : null, sc = aiScore(d, m), ok = sc && e.k ? settle(e.k, sc[0], sc[1]) : null;
-    return `<div class="sec"><h4>🤖 Γνώμη AI</h4>${e.k ? `<div class="big"><div class="c ${pclass((e.pc || 0) / 100)}">${e.pc}%</div><div><b>${esc(PK[e.k] || e.k)}</b><span>${o ? 'απόδοση ΟΠΑΠ ' + f2(o) : 'χωρίς απόδοση ΟΠΑΠ'}${o && o < 1.30 ? ' · κάτω από 1.30, δεν προτείνεται' : ''}${ok === null ? '' : ok ? ' · ✓ βγήκε' : ' · ✗ δεν βγήκε'}</span></div></div>` : e.lean ? (lo => `<div class="big lean" style="opacity:.75"><div class="c lo">${e.lean.pc}%</div><div><small style="color:var(--mut)">Αν έπρεπε να παίξεις κάτι:</small><b>${esc(PK[e.lean.k] || e.lean.k)}</b><span>${lo ? 'απόδοση ΟΠΑΠ ' + f2(lo) : 'χωρίς απόδοση ΟΠΑΠ'} · ${e.lean.why === 'rules' ? 'τα κριτήρια δεν είναι αρκετά καθαρά για πρόταση' : 'κάτω από το όριο ' + e.lean.need + '% για πρόταση'}</span></div></div>`)(odds(d, m)[e.lean.k]) : `<div class="why" style="margin-top:0"><b>Δεν παίζεται</b></div>`}<div class="why">${esc(e.why)}</div>${critHtml(e.crit)}${e.news ? `<div class="why">📰 <b>Νέα:</b> ${esc(e.news)}</div>` : ''}${e.fmt ? `<div class="why">🏆 <b>Φάση και μορφή (έλεγχος AI):</b> ${esc(e.fmt)}</div>` : ''}${e.fmtwarn ? '<div class="why">⚠️ Το AI βρήκε διαφορετική φάση ή μορφή από αυτή που έγραφε η ανάλυση. Η ανάλυση ξαναελέγχεται αυτόματα με διπλή αναζήτηση.</div>' : ''}</div>`}
+  const redo = e && !e.L && a && !started(d, m);   // γνώμη παλιάς έκδοσης: ξαναγίνεται αυτόματα με τον νέο τρόπο
+  if (e && !e.L) e = null;
+  if (e){const sc = aiScore(d, m), X = linesOf(frz(d, m)) || {}, ag = [], dg = [];
+    for (const x of LX) if (e.L[x] && X[x]) (e.L[x][0] === X[x].k ? ag : dg).push(x);
+    return `<div class="sec"><h4>🤖 Γνώμη AI</h4>${LX.filter(x => e.L[x]).map(x => {const v = e.L[x], o = O[v[0]], ok = sc ? settle(v[0], sc[0], sc[1]) : null;
+      return `<div class="ln"><span class="t">${LNM[x]}</span><span><b>${esc(lnName(v[0], m))} ${v[1]}%</b>${o ? ' · ' + f2(o) : ''}${ok === null ? '' : ok ? ' <b class="won">✓</b>' : ' <b class="lost">✗</b>'}</span><span class="tg ${v[2] ? 'y' : 'n'}">${v[2] ? '✅' : '🟡'}</span></div>`}).join('')}
+      ${ag.length || dg.length ? `<div class="agr">${ag.length ? 'Συμφωνεί με SmartBet: ' + ag.map(x => LNM[x]).join(', ') : ''}${ag.length && dg.length ? ' · ' : ''}${dg.length ? 'Διαφωνεί: ' + dg.map(x => `${LNM[x]} (${esc(lnName(e.L[x][0], m))})`).join(', ') : ''}</div>` : ''}</div>`}
   if (!a || a.lh == null) return '';
   if (l && l.st !== 'sched' || started(d, m)) return '';
-  return `<div class="sec"><h4>🤖 Γνώμη AI</h4>${S.aiErr && S.aiErr.id === d + '|' + m.c ? `<div class="why" style="margin-top:0">⚠️ ${esc(S.aiErr.t)}</div>` : ''}${busy ? '<div class="why" style="margin-top:0">⏳ Το AI ψάχνει τα νέα και αναλύει τον αγώνα… (20–40 δευτερόλεπτα)</div>' : `${redo ? '<div class="why" style="margin-top:0">Η γνώμη ενημερώνεται αυτόματα με τα νέα κριτήρια μέσα σε λίγα λεπτά. Αν βιάζεσαι, πάτα «Ρώτα το AI».</div>' : ''}<div class="why" style="margin-top:0">Μια δεύτερη, ανεξάρτητη γνώμη από το AI με 7 σταθερά κριτήρια (δυναμική, φόρμα, έδρα, προϊστορία, απουσίες, πλαίσιο, γκολ) και τα επιβεβαιωμένα νέα των ομάδων, χωρίς αποδόσεις.</div><button class="btn" data-aiask="${d}|${m.c}" style="margin-top:8px">Ρώτα το AI</button>`}</div>`}
+  return `<div class="sec"><h4>🤖 Γνώμη AI</h4>${S.aiErr && S.aiErr.id === d + '|' + m.c ? `<div class="why" style="margin-top:0">⚠️ ${esc(S.aiErr.t)}</div>` : ''}${busy ? '<div class="why" style="margin-top:0">⏳ Το AI ψάχνει ενδεκάδες, απουσίες και νέα και αναλύει τον αγώνα… (30–60 δευτερόλεπτα)</div>' : `${redo ? '<div class="why" style="margin-top:0">Η γνώμη ξαναγίνεται αυτόματα με τον νέο τρόπο μέσα σε λίγα λεπτά. Αν βιάζεσαι, πάτα «Ρώτα το AI».</div>' : ''}<div class="why" style="margin-top:0">Δεύτερη, ανεξάρτητη γνώμη: το AI ψάχνει ποιοι παίζουν και ποιοι λείπουν (και από πότε) και δίνει τις δικές του 4 γραμμές.</div><button class="btn" data-aiask="${d}|${m.c}" style="margin-top:8px">Ρώτα το AI</button>`}</div>`}
 function aiScore(d, m){const r = ((D.air || {})[d] || {})[m.c]; if (r) return r; const l = live(d, m); return l && l.st === 'fin' ? [l.hg, l.ag] : null}
 async function aiAsk(id){const [d, c] = id.split('|'); S.aiBusy = id; S.aiErr = null; if (S.open) openMatch(S.open.d, S.open.c, true);
   try{const r = await fetch('in/ai', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({d, c})}); const j = await r.json();
@@ -877,8 +842,6 @@ async function favAiAsk(d){S.favAiBusy = d; S.favAiErr = null; renderGames();
   catch(e){S.favAiErr = {d, t: 'Δεν υπάρχει σύνδεση. Δοκίμασε ξανά.'}}
   S.favAiBusy = null; if (S.tab === 'games') renderGames()}
 function favAiMap(){const o = {}; for (const [d, F] of Object.entries(D.aifav || {})) for (const e of F.play || []) (o[d] = o[d] || {})[e.c] = e; return o}
-const CRITN = {dyn:'Δυναμική', forma:'Φόρμα', edra:'Έδρα', h2h:'Προϊστορία', apous:'Απουσίες', plaisio:'Πλαίσιο', gkol:'Γκολ'};
-const critHtml = c => c ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">${Object.entries(CRITN).map(([k, n]) => {const v = c[k] || 0; return `<span style="font-size:12.5px;border-radius:8px;padding:2px 7px;background:${v > 0 ? 'var(--okb,#dcf3e4)' : v < 0 ? 'var(--nob,#fde2e2)' : 'var(--line)'};color:${v > 0 ? 'var(--okt,#166534)' : v < 0 ? 'var(--not,#991b1b)' : 'var(--mut)'}">${v > 0 ? '✓' : v < 0 ? '✗' : '–'} ${n}</span>`}).join('')}</div>` : '';
 function aiLearnBox(){const L = D.ailes;
   if (!L || !L.lessons || !L.lessons.length) return `<div class="sec" style="margin:0 0 8px"><h4>📚 Τι μαθαίνει το AI</h4><div class="why" style="margin-top:0">Κάθε φορά που κρίνονται οι γνώμες του, το AI ξαναδιαβάζει τι βγήκε και τι όχι και γράφει «μαθήματα» που λαμβάνει υπόψη στις επόμενες. Τα πρώτα γράφονται όταν κριθούν 10 γνώμες.</div></div>`;
   const B = (L.stats && L.stats.buckets || []).filter(x => x.n >= 3);
@@ -899,39 +862,37 @@ function renderResAI(SRC){
   }
   return splitBox(ALL, 'όλες οι γνώμες του AI που κρίθηκαν' + (P ? ` · ${P} «δεν παίζεται»` : '')) + (H.join('') || '<div class="empty">Δεν έχεις ρωτήσει ακόμη το AI. Άνοιξε έναν αγώνα και πάτα «Ρώτα το AI».</div>')}
 
-/* ===== Απολογισμός: η πρόταση όπως ήταν στην έναρξη κάθε αγώνα και το τελικό σκορ (αρχείο server, 60 μέρες) ===== */
-const RES_L = {o: ['Over 2.5', 'Over 2.5'], gg: ['GG', 'Γκολ-Γκολ']};
-function resList(v){   // Over 2.5 / Γκολ-Γκολ: η λίστα όπως ήταν στην έναρξη και η κρίση του AI
-  const [K, nm] = RES_L[v], ds = Object.keys(D.arch || {}).sort().reverse(), H = [], ALL = []; let W = 0, N = 0, AW = 0, AN = 0;
-  for (const d of ds){
-    const R0 = Object.entries(D.arch[d]).filter(([c, e]) => e.ls && e.ls[v]).map(([c, e]) => ({c: +c, e, x: !!(e.x || +c >= 100000), l: e.ls[v], ai: e.ai ? e.ai[v] : undefined, ok: e.s ? settle(K, e.s[0], e.s[1]) : null}));
-    for (const x of R0) if (x.ok !== null) ALL.push(x);   // στατιστικά: πάντα κουπόνι + εκτός
-    const R = R0.filter(x => !(S.onlyCp && x.x));
-    if (!R.length) continue;
-    const fin = R.filter(x => x.ok !== null), nOff = R.filter(x => x.e.off && !x.e.s).length, w = fin.filter(x => x.ok).length, af = fin.filter(x => x.ai === 1), aw = af.filter(x => x.ok).length;
-    W += w; N += fin.length; AW += aw; AN += af.length;
-    H.push(`<h2>${esc(dayLbl(d))}: ${w}/${fin.length} σωστά${af.length ? ` · με ✓ AI: ${aw}/${af.length}` : ''}${R.length - fin.length - nOff ? ' · ' + (R.length - fin.length - nOff) + ' σε αναμονή' : ''}${nOff ? ' · ' + nOff + ' αναβολή' : ''}</h2><div class="list">${R.sort((x,y) => x.e.t.localeCompare(y.e.t)).map(x => `<div class="row" ${D.cp[d] ? `data-open="${d}|${x.c}"` : ''}><div class="cd">${x.c >= 100000 ? '<div class="x">εκτός</div>' : `<b>${x.c}</b>`}<small>${esc(x.e.t)}</small></div><div><div class="tm">${esc(x.e.h)} – ${esc(x.e.a)}</div><div class="lg">${esc(PK[K] || K)} ${Math.round((x.l[0] || 0) * 100)}% · ${x.l[1] ? f2(x.l[1]) : '—'} · 🤖 ${x.ai === 1 ? '✓' : x.ai === 0 ? '✗' : '—'}</div></div><div class="pk">${x.ok === null ? (x.e.off ? `<span class="off">${OFF[x.e.off]}</span>` : '<span>αναμονή</span>') : `<b class="${x.ok?'won':'lost'}">${x.e.s[0]}-${x.e.s[1]} ${x.ok?'✓':'✗'}</b>`}</div></div>`).join('')}</div>`);
-  }
-  const big = (w, n, t) => n ? `<div class="big"${t ? ' style="margin-top:10px"' : ''}><div class="c ${pclass(w/n)}">${Math.round(100*w/n)}%</div><div><b>${w} από ${n} σωστά</b><span>${t || 'όλα τα ' + nm + ' της λίστας'}</span></div></div>` : '';
-  return splitBox(ALL, 'όλα τα ' + nm + ' της λίστας') + (N ? `<div class="sec" style="margin:0 0 8px">${big(AW, AN, 'μόνο όσα ' + nm + ' συμφώνησε το 🤖 AI') || '<div class="why">Δεν έχει κριθεί ακόμη αγώνας που συμφώνησε το AI.</div>'}</div>` : '') + (H.join('') || `<div class="empty">Δεν υπάρχουν ακόμη αποτελέσματα για ${nm}. Το αρχείο γεμίζει μόνο του από εδώ και πέρα.</div>`)}
+/* ===== Απολογισμός: οι 4 γραμμές όπως ήταν στην έναρξη κάθε αγώνα και το τελικό σκορ (αρχείο server, 60 μέρες) =====
+   Για κάθε είδος (νίκη, διπλή, Over/Under, Γκολ-Γκολ) χωριστά: ✅ SmartBet, 🟡 SmartBet και οι ✅ του AI· Κουπόνι / Εκτός / Όλα. */
+function resTable(){const sc = S.resSc || (S.onlyCp ? 'cp' : 'all'), T = {}; for (const x of [...LX, 't']) T[x] = {y: [0, 0], n: [0, 0], a: [0, 0]};
+  const add = (x, col, ok) => {if (ok === null) return; for (const k of [x, 't']){T[k][col][1]++; if (ok) T[k][col][0]++}};
+  const inSc = isx => sc === 'all' || (sc === 'x') === isx;
+  for (const E of Object.values(D.arch || {})) for (const [c, e] of Object.entries(E)){if (!e.L || !e.s || !inSc(!!(e.x || +c >= 100000))) continue;
+    for (const x of LX){const v = e.L[x]; if (v) add(x, v[3] ? 'y' : 'n', settle(v[0], e.s[0], e.s[1]))}}
+  for (const [d, E] of Object.entries(D.ai || {})) for (const [c, e] of Object.entries(E)){if (!e || !e.L) continue;
+    const m = (D.cp[d]?.matches || []).find(x => String(x.c) === c), s2 = ((D.air || {})[d] || {})[c] || (m ? aiScore(d, m) : null);
+    if (!s2 || !inSc(+c >= 100000 || !!(m && isX(m)))) continue;
+    for (const x of LX){const v = e.L[x]; if (v && v[2]) add(x, 'a', settle(v[0], s2[0], s2[1]))}}
+  const cell = v => v[1] ? `${v[0]} από ${v[1]}<br><b>${Math.round(100 * v[0] / v[1])}%</b>` : '—';
+  return `<div class="chips" style="padding-top:0">${[['cp', '🎫 Κουπόνι'], ['x', '🌍 Εκτός'], ['all', 'Όλα']].map(([k, l]) => `<button data-ressc="${k}" aria-pressed="${sc === k}">${l}</button>`).join('')}</div>
+    <div class="sec" style="margin:0 0 10px"><table class="rt"><tr><th>Είδος</th><th>✅ SmartBet</th><th>🟡 SmartBet</th><th>🤖 AI ✅</th></tr>${[...LX, 't'].map(x => `<tr><td>${x === 't' ? '<b>Σύνολο</b>' : LNM[x]}</td><td>${cell(T[x].y)}</td><td>${cell(T[x].n)}</td><td>${cell(T[x].a)}</td></tr>`).join('')}</table>
+    <div class="note" style="margin:8px 0 0">Μετράει από τις 23/12, όταν μπήκαν οι 4 γραμμές. ✓/✗ με το σκορ του 90λέπτου.</div></div>`}
 function renderRes(){
-  const V = S.resV || 'sb';
-  const tabs = `<div class="chips flt" style="margin-bottom:8px">${[['sb','SmartBet'],['o','Over 2.5'],['gg','Γκολ-Γκολ'],['x','Χ'],['ai','🤖 AI'],['aifav','⭐ AI ομάδες']].map(([k, l]) => `<button data-resv="${k}" aria-pressed="${V === k}">${l}</button>`).join('')}</div>`;
+  const V = S.resV === 'o' || S.resV === 'gg' ? 'sb' : S.resV || 'sb';
+  const tabs = `<div class="chips flt" style="margin-bottom:8px">${[['sb','SmartBet'],['x','Χ'],['ai','🤖 AI'],['aifav','⭐ AI ομάδες']].map(([k, l]) => `<button data-resv="${k}" aria-pressed="${V === k}">${l}</button>`).join('')}</div>`;
   const cpT = `<div class="tools"><label class="tog"><input type="checkbox" id="onlyCp" ${S.onlyCp?'checked':''}>Μόνο κουπόνι</label></div>`;
-  if (V === 'ai') return $('main').innerHTML = tabs + cpT + aiLearnBox() + renderResAI();
+  if (V === 'ai') return $('main').innerHTML = tabs + cpT + resTable() + aiLearnBox() + renderResAI();
   if (V === 'x') return $('main').innerHTML = tabs + cpT + xResHtml();
   if (V === 'aifav') return $('main').innerHTML = tabs + cpT + `<div class="note">Οι «Παίξ' το» του AI από τις ομάδες σου.</div>` + aiLearnBox() + renderResAI(favAiMap());
-  if (RES_L[V]) return $('main').innerHTML = tabs + cpT + `<div class="note">Οι αγώνες της λίστας ${RES_L[V][1]} όπως ήταν στην έναρξη, με την κρίση του AI (✓ συμφώνησε, ✗ διαφώνησε).</div>` + resList(V);
-  const ds = Object.keys(D.arch||{}).sort().reverse(), H = [], ALL = []; let W = 0, N = 0;
+  const ds = Object.keys(D.arch||{}).sort().reverse(), H = [];
   for (const d of ds){
-    const R0 = Object.entries(D.arch[d]).map(([c,e]) => ({c:+c, e, x: !!(e.x || +c >= 100000), ok: e.s && e.v === 'play' ? settle(e.k, e.s[0], e.s[1]) : null})).filter(x => x.e.v === 'play' && x.e.k);
-    for (const x of R0) if (x.ok !== null) ALL.push(x);   // στατιστικά: πάντα κουπόνι + εκτός
-    const R = R0.filter(x => !(S.onlyCp && x.x));
-    const fin = R.filter(x => x.ok !== null), w = fin.filter(x => x.ok).length, nOff = R.filter(x => x.e.off && !x.e.s).length; W += w; N += fin.length;
+    const R = []; for (const [c, e] of Object.entries(D.arch[d])){if (!e.L || (S.onlyCp && (e.x || +c >= 100000))) continue;
+      for (const x of LX){const v = e.L[x]; if (v && v[3]) R.push({c: +c, e, x, v, ok: e.s ? settle(v[0], e.s[0], e.s[1]) : null})}}
     if (!R.length) continue;
-    H.push(`<h2>${esc(dayLbl(d))}: ${w}/${fin.length} σωστές${fin.length ? ' (' + Math.round(100*w/fin.length) + '%)' : ''}${R.length - fin.length - nOff ? ' · ' + (R.length - fin.length - nOff) + ' σε αναμονή' : ''}${nOff ? ' · ' + nOff + ' αναβολή' : ''}</h2><div class="list">${R.sort((x,y) => x.e.t.localeCompare(y.e.t)).map(x => `<div class="row" ${D.cp[d] ? `data-open="${d}|${x.c}"` : ''}><div class="cd">${x.c >= 100000 ? '<div class="x">εκτός</div>' : `<b>${x.c}</b>`}<small>${esc(x.e.t)}</small></div><div><div class="tm">${esc(x.e.h)} – ${esc(x.e.a)}</div><div class="lg">${esc(PK[x.e.k]||x.e.k)} ${Math.round((x.e.p||0)*100)}% · ${x.e.o ? f2(x.e.o) : '—'}</div></div><div class="pk">${x.ok === null ? (x.e.off ? `<span class="off">${OFF[x.e.off]}</span>` : '<span>αναμονή</span>') : `<b class="${x.ok?'won':'lost'}">${x.e.s[0]}-${x.e.s[1]} ${x.ok?'✓':'✗'}</b>`}</div></div>`).join('')}</div>`);
+    const fin = R.filter(x => x.ok !== null), w = fin.filter(x => x.ok).length, nOff = R.filter(x => x.e.off && !x.e.s).length;
+    H.push(`<h2>${esc(dayLbl(d))}: ✅ ${w}/${fin.length} σωστές${fin.length ? ' (' + Math.round(100*w/fin.length) + '%)' : ''}${R.length - fin.length - nOff ? ' · ' + (R.length - fin.length - nOff) + ' σε αναμονή' : ''}${nOff ? ' · ' + nOff + ' αναβολή' : ''}</h2><div class="list">${R.sort((x,y) => x.e.t.localeCompare(y.e.t) || x.c - y.c).map(x => `<div class="row" ${D.cp[d] ? `data-open="${d}|${x.c}"` : ''}><div class="cd">${x.c >= 100000 ? '<div class="x">εκτός</div>' : `<b>${x.c}</b>`}<small>${esc(x.e.t)}</small></div><div><div class="tm">${esc(x.e.h)} – ${esc(x.e.a)}</div><div class="lg">${LNM[x.x]}: ${esc(lnName(x.v[0], {h: x.e.h, a: x.e.a}))} ${Math.round(x.v[1] * 100)}%${x.e.s ? ' · ' + x.e.s[0] + '-' + x.e.s[1] : ''}</div></div><div class="pk">${x.ok === null ? (x.e.off ? '<span>αναβολή</span>' : '<span>σε αναμονή</span>') : `<b class="${x.ok ? 'won' : 'lost'}">${x.ok ? '✓' : '✗'}</b>`}</div></div>`).join('')}</div>`);
   }
-  $('main').innerHTML = tabs + cpT + splitBox(ALL, 'όλες οι προτάσεις που παίχτηκαν (χωρίς τις κάτω από 1.30)') + (H.join('') || '<div class="empty">Δεν υπάρχουν ακόμη αποτελέσματα. Το αρχείο γεμίζει μόνο του από εδώ και πέρα.</div>');
+  $('main').innerHTML = tabs + cpT + resTable() + (H.join('') || '<div class="empty">Δεν υπάρχουν ακόμη αποτελέσματα με τις 4 γραμμές. Το αρχείο γεμίζει μόνο του από εδώ και πέρα.</div>');
 }
 
 /* ===== Ειδοποιήσεις push ===== */
@@ -1084,6 +1045,7 @@ document.addEventListener('click', e => {
     ls.set('slip', S.slip); badge(); return toast(`Μπήκαν ${L.length} επιλογές στο δελτίο`)}
   if (/^lad(Go|Play|Stop|X|Auto|Fav|All|AI)$/.test(b.id)) return ladAct(b.id);
   if (b.dataset.resv){S.resV = b.dataset.resv; return renderRes()}
+  if (b.dataset.ressc){S.resSc = b.dataset.ressc; return renderRes()}
   if (b.dataset.xalt){S.xAlt = {...(S.xAlt || {}), [b.dataset.xalt]: !(S.xAlt || {})[b.dataset.xalt]}; return renderGames()}
   if (b.dataset.xsys){const X = D.xs || {}, now = Date.now() / 1000, [w, key] = b.dataset.xsys.split(':'), Sy = X[key]; if (!Sy) return;
     if (w === 'cur') return xSlip(Sy.legs, XSYS_NM[key]);

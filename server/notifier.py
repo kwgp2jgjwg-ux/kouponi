@@ -263,7 +263,7 @@ def loop():
             R = (load(f'{WWW}/data/sb_{today}.json', {}) or {}).get('m') or {}
             MS = {str(m['c']): m for m in (CP.get(today) or {}).get('matches') or []}
             up = lambda c: c in MS and MS[c]['t'] > ath.strftime('%H:%M')
-            PK = {'1': 'Άσσος', 'Χ': 'Χ', '2': 'Διπλό', 'Over 2.5': 'Over 2.5', 'GG': 'Γκολ-Γκολ'}
+            PK = {'1': 'Άσσος', 'Χ': 'Χ', '2': 'Διπλό', '1Χ': '1Χ', 'Χ2': 'Χ2', 'Over 2.5': 'Over 2.5', 'Under 2.5': 'Under 2.5', 'GG': 'Γκολ-Γκολ', 'NG': 'Όχι Γκολ-Γκολ'}
             P = sorted([(a.get('pp') or 0, c, a) for c, a in R.items() if a.get('verdict') == 'play' and a.get('pick') and up(c)], key=lambda x: -x[0])
             DL = (load(f'{WWW}/data/daily.json', {}) or {}).get(today) or {}
             if P or DL.get('legs'):

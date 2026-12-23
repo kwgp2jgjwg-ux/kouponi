@@ -203,8 +203,8 @@ def repick(res, lh, la):
     return res
 
 # αντίθετα σημεία: αν τα στατιστικά του αγώνα δείχνουν το αντίθετο από την πρόταση
-_AGAINST = {'1': {'2', 'Χ2'}, '2': {'1', '1Χ'}, '1Χ': {'2'}, 'Χ2': {'1'}, 'Over 2.5': {'Under'}, 'GG': {'NoGoal', 'NG', 'Under'}}
-_FOR = {'1': {'1', '1Χ'}, '2': {'2', 'Χ2'}, '1Χ': {'1', '1Χ', 'Χ'}, 'Χ2': {'2', 'Χ2', 'Χ'}, 'Over 2.5': {'Over', 'Goal'}, 'GG': {'Goal', 'Over'}}
+_AGAINST = {'1': {'2', 'Χ2'}, '2': {'1', '1Χ'}, '1Χ': {'2'}, 'Χ2': {'1'}, 'Over 2.5': {'Under'}, 'Under 2.5': {'Over', 'Goal'}, 'GG': {'NoGoal', 'NG', 'Under'}, 'NG': {'Goal', 'Over'}}
+_FOR = {'1': {'1', '1Χ'}, '2': {'2', 'Χ2'}, '1Χ': {'1', '1Χ', 'Χ'}, 'Χ2': {'2', 'Χ2', 'Χ'}, 'Over 2.5': {'Over', 'Goal'}, 'Under 2.5': {'Under', 'NoGoal'}, 'GG': {'Goal', 'Over'}, 'NG': {'NoGoal', 'NG', 'Under'}}
 def facts_check(d, m, res):
     tags = [t.replace('X', 'Χ').replace(' ', '') for t in AG['facts'].get((d, int(m.get('c') or 0)), [])]
     k = res.get('pick')
@@ -432,12 +432,9 @@ def analyse(m, fd, now_ts, mk=None, g=None):
         if xd: res['xd'] = xd
     except Exception as e:
         print('xinfo', m.get('c'), e)
-    facts_check(CUR['d'], m, res)
-    # απόδοση της πρότασης· κάτω από 1.30 δεν προτείνεται
-    if res.get('pick'):
-        res['odd'] = C.sb_odd_of(m, mk, res['pick'])
-        res['verdict'] = 'low' if (res['odd'] and res['odd'] < 1.30) else 'play'
-    res['ls'] = lists_of(m, mk, res)
+    lines_of(m, mk, res)
+    facts_check(CUR['d'], m, res)   # αν τα στατιστικά δείχνουν το αντίθετο: καμία ✅ (nopick)
+    lines_of(m, mk, res)
     return res
 
 # ---------- Τελική πιθανότητα: 65% αποδόσεις ΟΠΑΠ + 35% η ανάλυση (23/12) ----------
@@ -482,38 +479,48 @@ def mix(m, mk, res, mt, lead1):
     res['pa'] = {k: res['p'][k] for k in ('1', 'Χ', '2', 'Over 2.5', 'GG') if k in res['p']}   # η ανάλυση μόνη (για τον έλεγχο)
     res['p'] = {k: round(P[k], 3) for k in ('1', 'Χ', '2', 'Over 2.5', 'GG', 'Over 1.5') if k in P}
     res['mix'] = 1
-    no_goals = mt == 'leg2' and lead1 and abs(lead1[0] - lead1[1]) >= 2
-    cands = sorted([(0, -P[k], k) for k in ('1', '2') if P[k] >= C.sb_need(k)] +
-                   [(1, -P[k], k) for k in ('Over 2.5', 'GG') if P[k] >= C.sb_need(k) and not no_goals] +
-                   [(2, -P[k], k) for k in ('1Χ', 'Χ2') if P[k] >= C.sb_need(k)])
-    k = next((c[2] for c in cands if (odd_est(m, mk, c[2]) or 9) >= 1.30), cands[0][2] if cands else None)
-    res.update(pick=k, pp=round(P[k], 3) if k else None, odd=None, verdict='avoid' if not k else 'play', fav=None)
-    if k and 'lh' in res:
-        M = C.sb_matrix(res['lh'], res['la']); n = len(M)
-        res['tops'] = [f'{i}-{j}' for _, i, j in sorted(((M[i][j], i, j) for i in range(n) for j in range(n) if C.sb_grade(k, i, j)), reverse=True)[:3]]
-    elif not k: res['tops'] = None
-    # 🛡️ Σίγουρα: διπλή ευκαιρία 80%+ με απόδοση 1.10-1.29 (πιάνει ~81-85%, αλλά χάνεται ~1 στις 6· όχι κανονική πρόταση)
-    for dk in ('1Χ', 'Χ2'):
-        o = C.sb_odd_of(m, mk, dk)
-        if P[dk] >= 0.80 and o and 1.10 <= o < 1.30 and (res.get('sg') is None or P[dk] > res['sg'][1]):
-            res['sg'] = [dk, round(P[dk], 3), o]
 
-LIST_NEED = {'Over 2.5': 62, 'GG': 66}   # ίδια όρια με τις προτάσεις
-def lists_of(m, mk, res):
-    """Σε ποιες λίστες της εφαρμογής μπαίνει ο αγώνας: 'o' Over 2.5, 'gg' Γκολ-Γκολ → [πιθανότητα, απόδοση].
-    Ίδιοι κανόνες με τις καρτέλες: 60%+ και όχι απόδοση κάτω από 1.30. Το Χ βγαίνει χωριστά (xsys.py)."""
-    P = res.get('p') or {}; out = {}
-    se = res.get('season') or [0, 0]
+# ---------- Οι 4 γραμμές κάθε αγώνα (23/12) ----------
+# Νίκη, Διπλή, Over/Under 2.5, Γκολ-Γκολ: για κάθε είδος η πιο πιθανή επιλογή, με την πιθανότητα και την απόδοση ΟΠΑΠ.
+# ✅ (ok=1) όταν περνά το όριο (νίκη 60%, διπλή 80%, Over/Under 62%, Γκολ-Γκολ 66%) και η απόδοση δεν είναι κάτω από 1.30·
+# αλλιώς 🟡. 🛡️ (6ο πεδίο) στη διπλή: 80%+ με απόδοση 1.10-1.29. Από εδώ βγαίνουν ΟΛΑ: φύλλο, λίστες, προτάσεις, δελτίο, ειδοποίηση.
+# L[x] = [επιλογή, πιθανότητα, απόδοση ΟΠΑΠ ή None, ok, απόδοση για τον έλεγχο του 1.30 (εκτίμηση αν λείπει η διπλή), 🛡️]
+LN = {'w': 0.60, 'd': 0.80, 'o': 0.62, 'g': 0.66}
+LN_ORDER = {'w': 0, 'o': 1, 'g': 1, 'd': 2}   # σειρά για την «κύρια» πρόταση (δελτίο/ειδοποίηση): νίκη, γκολ, διπλή
+def lines_of(m, mk, res):
+    P = res.get('p') or {}
+    for x in ('L', 'sg', 'ls'): res.pop(x, None)
+    if res.get('verdict') == 'pending' or not all(k in P for k in ('1', 'Χ', '2')):
+        res.update(pick=None, pp=None, odd=None, tops=None, fav=None, verdict=res.get('verdict') if res.get('verdict') == 'pending' else 'avoid'); return
     lead = res.get('lead1')
-    goals_ok = min(se) >= LIST_MIN and not (res.get('mt') == 'leg2' and lead and abs(lead[0] - lead[1]) >= 2)
-    for key, k in (('o', 'Over 2.5'), ('gg', 'GG')):
-        if not goals_ok: break
-        p = P.get(k)
-        if p is None or round(p * 100) < LIST_NEED[k]: continue
-        o = C.sb_odd_of(m, mk, k)
-        if o and o < 1.30: continue
-        out[key] = [round(p, 3), o]
-    return out
+    # γκολ: ✅ μόνο με 6+ αγώνες σεζόν κάθε ομάδας, όχι σε ρεβάνς με 2+ γκολ διαφορά
+    goals_ok = min(res.get('season') or [0, 0]) >= LIST_MIN and not (res.get('mt') == 'leg2' and lead and abs(lead[0] - lead[1]) >= 2)
+    L = {}
+    def put(key, k, p, oc=None):
+        o = C.sb_odd_of(m, mk, k); oc = o if oc is None else oc
+        pc = round(p * 100)   # όπως φαίνεται στην εφαρμογή (π.χ. 79,9% = 80%)
+        ok = pc >= round(LN[key] * 100) and not (oc and oc < 1.30) and not res.get('nopick') and (goals_ok or key in ('w', 'd'))
+        L[key] = [k, round(p, 3), o, 1 if ok else 0, oc, 1 if key == 'd' and pc >= 80 and oc and 1.10 <= oc < 1.30 else 0]
+    k = '1' if P['1'] >= P['2'] else '2'; put('w', k, P[k])
+    p1x, px2 = P['1'] + P['Χ'], P['Χ'] + P['2']
+    k = '1Χ' if p1x >= px2 else 'Χ2'; put('d', k, max(p1x, px2), C.sb_odd_of(m, mk, k) or odd_est(m, mk, k))
+    if P.get('Over 2.5') is not None:
+        po = P['Over 2.5']; put('o', 'Over 2.5' if po >= 0.5 else 'Under 2.5', max(po, 1 - po))
+    if P.get('GG') is not None:
+        pg = P['GG']; put('g', 'GG' if pg >= 0.5 else 'NG', max(pg, 1 - pg))
+    res['L'] = {x: v[:4] + ([1] if v[5] else []) for x, v in L.items()}
+    c = sorted((LN_ORDER[x], -v[1], x) for x, v in L.items() if v[3])
+    if c:
+        v = L[c[0][2]]
+        res.update(pick=v[0], pp=v[1], odd=v[2], verdict='play', fav=None)
+        if 'lh' in res:
+            M = C.sb_matrix(res['lh'], res['la']); n = len(M)
+            res['tops'] = [f'{i}-{j}' for _, i, j in sorted(((M[i][j], i, j) for i in range(n) for j in range(n) if C.sb_grade(v[0], i, j)), reverse=True)[:3]]
+    else: res.update(pick=None, pp=None, odd=None, tops=None, fav=None, verdict='avoid')
+    d = L['d']
+    if d[5]: res['sg'] = [d[0], d[1], d[4]]   # 🛡️ (για τα Χ/παλιό αρχείο)
+    ls = {kk: [L[x][1], L[x][2]] for x, kk, k in (('o', 'o', 'Over 2.5'), ('g', 'gg', 'GG')) if x in L and L[x][3] and L[x][0] == k}
+    if ls: res['ls'] = ls
 
 def coupons_merged(B):
     """Κουπόνι ανά μέρα από το ενιαίο cpl.json (ΟΠΑΠ + Agones + bundle)."""
@@ -537,7 +544,6 @@ def archive(d, c, R, M, now, MK=None):
     LJ = load(f'{WWW}/live.json', {}) or {}
     live = {r['id']: r for r in (LJ.get('days') or {}).get(d, [])}
     agl = (LJ.get('ag') or {}).get(d) or {}
-    AM = (load(f'{WWW}/data/aimark.json', {}) or {}).get(d) or {}
     for m in c.get('matches') or []:
         k = str(m['c']); a = R.get(k) or {}; e = day.get(k) or {}
         ko = datetime.fromisoformat(f"{d}T{m['t']}:00+02:00")
@@ -545,12 +551,10 @@ def archive(d, c, R, M, now, MK=None):
             e.clear()
             e.update(h=m['h'], a=m['a'], t=m['t'], l=m.get('l', ''), x=1 if m.get('xo') else 0)
             if a.get('pick'): e.update(k=a['pick'], p=a.get('pp'), o=a.get('odd'), v=a.get('verdict'))
-            if a.get('sg'): e['sg'] = a['sg']   # 🛡️ Σίγουρα (διπλή ευκαιρία 80%+, απόδοση 1.10-1.29)
+            if a.get('sg'): e['sg'] = a['sg']   # 🛡️ (διπλή ευκαιρία 80%+, απόδοση 1.10-1.29)
+            if a.get('L'): e['L'] = a['L']   # οι 4 γραμμές, κλειδωμένες στη σέντρα
             if a.get('h2o'): e['h2o'] = 1
-            if a.get('ls'):   # λίστες Over 2.5 / Γκολ-Γκολ / Χ και η κρίση του AI (1 συμφωνεί, 0 διαφωνεί)
-                e['ls'] = a['ls']
-                mk = {kk: v[0] for kk, v in (AM.get(k) or {}).items() if kk in a['ls'] and isinstance(v, list)}
-                if mk: e['ai'] = mk
+            if a.get('ls'): e['ls'] = a['ls']   # λίστες Over 2.5 / Γκολ-Γκολ (από τις ✅ γραμμές)
             if a.get('p'): e['P'] = a['p']
             if a.get('nt'): e['nt'] = 1
             if m.get('o'): e['mo'] = m['o']

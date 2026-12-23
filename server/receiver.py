@@ -332,26 +332,53 @@ CRIT_PROP = {'type': 'object', 'description': 'βαθμός κάθε κριτη�
 def crit_clean(x):
     try: return {k: max(-1, min(1, int((x or {}).get(k, 0) or 0))) for k in CRIT_KEYS}
     except Exception: return None
-AI_PROMPT = """Είσαι αναλυτής ποδοσφαίρου. Σου δίνω τα στοιχεία ενός αγώνα: φόρμα των ομάδων με σκορ, ρεκόρ σεζόν (Ν=νίκες, Ι=ισοπαλίες, Η=ήττες), εντός/εκτός, προϊστορία μεταξύ τους και απουσίες.
+# ===== Γνώμη AI, έκδοση 5 (23/12): δικές του 4 γραμμές, όπως το SmartBet =====
+AI4_PROMPT = """Είσαι Έλληνας αναλυτής ποδοσφαίρου. Σου δίνω τα στοιχεία ενός αγώνα: βαθμολογία, φόρμα με σκορ, εντός/εκτός, προϊστορία μεταξύ τους και τη λίστα απουσιών.
 Δεν σου δίνω αποδόσεις: κρίνε μόνο από το ποδόσφαιρο.
-Βγάλε τη δική σου πρόβλεψη για ΕΝΑ σημείο από αυτά: 1, Χ, 2, 1Χ, Χ2, Over 1.5, Under 1.5, Over 2.5, Under 2.5, Over 3.5, Under 3.5, GG, NG.
-Κανόνες:
-- Αν μια ομάδα είναι καθαρό φαβορί, διάλεξε τη νίκη της (1 ή 2), όχι διπλή ευκαιρία «για σιγουριά».
-- Μη διαλέγεις κάτι σχεδόν σίγουρο και άχρηστο (π.χ. Over 1.5 σε αγώνα με πολλά γκολ) όταν ένα πιο συγκεκριμένο σημείο είναι πιθανό.
-- Αν τα στοιχεία δεν δείχνουν τίποτα καθαρό, βάλε σημείο «καμία» (δεν παίζεται).
-- Η "pc" είναι η πιθανότητα (0-100) που δίνεις εσύ στο σημείο σου να βγει.
-- Το "why" είναι 3-4 σύντομες προτάσεις στα ελληνικά με τα πιο σημαντικά στοιχεία. Μην αναφέρεις πηγές, αποδόσεις ή ότι είσαι AI.
-Δώσε την απάντηση ΠΑΝΤΑ καλώντας το εργαλείο «prognosi» (χωρίς άλλο κείμενο).""" + CRITERIA + """
-ΣΕ ΑΥΤΗ ΤΗΝ ΕΡΩΤΗΣΗ: μη βάζεις «καμία». Δώσε ΠΑΝΤΑ το σημείο που θα έπαιζες αν έπρεπε να παίξεις κάτι (το πιο λογικό από τα στοιχεία), με τη δική σου «pc».
-Στο «firm» βάλε true μόνο αν ισχύουν οι κανόνες επιλογής (4+ κριτήρια +1, κανένα -1 σε «apous»/«plaisio»)· αλλιώς false (τότε δεν είναι πρόταση, μόνο κλίση)."""
-AI_TOOL = {'name': 'prognosi', 'description': 'Η πρόβλεψη για τον αγώνα.',
-           'input_schema': {'type': 'object', 'required': ['k', 'pc', 'why'], 'properties': {
-               'k': {'type': 'string', 'enum': AI_KEYS + ['καμία'], 'description': 'το σημείο, ή «καμία» αν δεν παίζεται'},
-               'pc': {'type': 'integer', 'minimum': 0, 'maximum': 100, 'description': 'πιθανότητα 0-100 να βγει το σημείο'},
-               'why': {'type': 'string', 'description': '3-4 σύντομες προτάσεις στα ελληνικά, πάντα και μία για την προϊστορία (συνολικά και στην έδρα του αγώνα)'}, 'news': NEWS_PROP, 'crit': CRIT_PROP,
-               'firm': {'type': 'boolean', 'description': 'true αν το σημείο πληροί τους κανόνες επιλογής (σίγουρη πρόταση), false αν είναι μόνο κλίση'},
-               'fmtok': {'type': 'boolean', 'description': 'ΜΟΝΟ σε αγώνα κυπέλλου: true αν η δική σου αναζήτηση επιβεβαιώνει τη φάση/μορφή που σου δόθηκε, false αν βρήκες κάτι διαφορετικό'},
-               'fmt': {'type': 'string', 'description': 'ΜΟΝΟ σε αγώνα κυπέλλου: η φάση και η μορφή όπως τις βρήκες εσύ (μία πρόταση)'}}}}
+Πώς δουλεύεις:
+1. Ψάξε πρώτα στο internet τα νέα ΑΥΤΟΥ του αγώνα: πιθανές ενδεκάδες, ποιοι λείπουν (τραυματίες, τιμωρημένοι) και ΑΠΟ ΠΟΤΕ λείπουν, ποιοι επιστρέφουν, δηλώσεις προπονητή, αλλαγή προπονητή.
+2. Κρίνε πώς είναι οι ομάδες ΤΩΡΑ: ποιοι παίζουν βασικοί αυτή την περίοδο και ποιος σκοράρει, φόρμα, έδρα, θέση στη βαθμολογία, προϊστορία, πλαίσιο (κύπελλο, κίνητρο, κούραση).
+3. Απουσίες: μετράει ΜΟΝΟ παίκτης που έπαιζε βασικός στους τελευταίους αγώνες και τώρα λείπει. Παίκτης που λείπει εδώ και εβδομάδες ή μήνες ΔΕΝ αλλάζει τίποτα, γιατί η ομάδα ήδη παίζει χωρίς αυτόν και αυτό φαίνεται στη φόρμα της. Αν δεν βρεις αν ήταν βασικός, μην τον μετράς.
+4. Κάθε συμπέρασμα στηρίζεται σε στοιχείο που σου δόθηκε ή που βρήκες. Μην μαντεύεις.
+Δώσε για ΚΑΘΕ ένα από τα 4 είδη την πιο πιθανή επιλογή και τη δική σου πιθανότητα (0-100) να βγει:
+- «w» Νίκη: 1 ή 2 (η ομάδα που είναι πιο πιθανό να κερδίσει)
+- «d» Διπλή ευκαιρία: 1Χ ή Χ2
+- «o» Γκολ: Over 2.5 ή Under 2.5
+- «g» Γκολ-Γκολ: GG (σκοράρουν και οι δύο) ή NG
+Η πιθανότητα να είναι ρεαλιστική: η νίκη σπάνια ξεπερνά το 80%, η διπλή ευκαιρία το 92%.
+Στο «why» γράψε 1-2 σύντομες προτάσεις με τα 2-3 πιο σημαντικά ποδοσφαιρικά στοιχεία. Μην αναφέρεις πηγές, αποδόσεις ή ότι είσαι AI.
+Δώσε την απάντηση ΠΑΝΤΑ καλώντας το εργαλείο «prognosi4» (χωρίς άλλο κείμενο)."""
+def _ln(keys, what): return {'type': 'object', 'required': ['k', 'pc'], 'description': what, 'properties': {
+    'k': {'type': 'string', 'enum': keys}, 'pc': {'type': 'integer', 'minimum': 0, 'maximum': 100}}}
+AI4_TOOL = {'name': 'prognosi4', 'description': 'Οι 4 γραμμές του αγώνα.',
+            'input_schema': {'type': 'object', 'required': ['w', 'd', 'o', 'g', 'why'], 'properties': {
+                'w': _ln(['1', '2'], 'Νίκη'), 'd': _ln(['1Χ', 'Χ2'], 'Διπλή ευκαιρία'), 'o': _ln(['Over 2.5', 'Under 2.5'], 'Over/Under 2.5'), 'g': _ln(['GG', 'NG'], 'Γκολ-Γκολ'),
+                'why': {'type': 'string', 'description': '1-2 σύντομες προτάσεις στα ελληνικά'}, 'news': NEWS_PROP,
+                'fmtok': {'type': 'boolean', 'description': 'ΜΟΝΟ σε αγώνα κυπέλλου: true αν η δική σου αναζήτηση επιβεβαιώνει τη φάση/μορφή που σου δόθηκε, false αν βρήκες κάτι διαφορετικό'},
+                'fmt': {'type': 'string', 'description': 'ΜΟΝΟ σε αγώνα κυπέλλου: η φάση και η μορφή όπως τις βρήκες εσύ (μία πρόταση)'}}}}
+AI4_NEED = {'w': 60, 'd': 80, 'o': 62, 'g': 66}   # ίδια όρια με το SmartBet
+AI4_ORDER = {'w': 0, 'o': 1, 'g': 1, 'd': 2}
+def opap_odd(d, c, k):
+    """Απόδοση ΟΠΑΠ μιας επιλογής από το κουπόνι (για τον κανόνα του 1.30)."""
+    try: CPL = json.load(open('/var/www/smartbet/data/cpl.json', encoding='utf-8')) or {}
+    except Exception: return None
+    m = next((x for x in ((CPL.get('coupons') or {}).get(d) or {}).get('matches') or [] if str(x.get('c')) == str(c)), None) or {}
+    x = (((CPL.get('markets') or {}).get(d) or {}).get('m') or {}).get(str(c)) or {}; o = m.get('o') or []
+    if k in ('1', 'Χ', '2') and len(o) == 3: return o[('1', 'Χ', '2').index(k)]
+    for key, a, b in (('dc', '1Χ', 'Χ2'), ('ou', 'Over 2.5', 'Under 2.5'), ('gg', 'GG', 'NG')):
+        if k in (a, b) and x.get(key): return x[key][0] if k == a else x[key][-1]
+    return None
+def ai_lines(d, c, j):
+    """Οι 4 γραμμές του AI: [επιλογή, %, ✅] με τα ίδια όρια και τον ίδιο κανόνα 1.30 με το SmartBet."""
+    L = {}
+    for x, keys in (('w', ('1', '2')), ('d', ('1Χ', 'Χ2')), ('o', ('Over 2.5', 'Under 2.5')), ('g', ('GG', 'NG'))):
+        v = j.get(x) or {}
+        if v.get('k') not in keys: continue
+        try: pc = max(0, min(100, int(round(float(v.get('pc') or 0)))))
+        except Exception: continue
+        o = opap_odd(d, c, v['k'])
+        L[x] = [v['k'], pc, 1 if pc >= AI4_NEED[x] and not (o and o < 1.30) else 0]
+    return L
 
 def ai_dossier(d, c):
     D = (json.load(open(f'/var/lib/smartbet/dos_{d}.json', encoding='utf-8')) or {}).get(c)
@@ -438,8 +465,8 @@ def derived_lines(D):
         out.append(txt)
     return out if len(out) > 1 else []
 
-AIV = 4   # έκδοση κρίσης AI: 4 = πάντα σημείο (πρόταση ή «αν έπρεπε να παίξεις κάτι») · 2 = 7 κριτήρια + διαφορά κατηγορίας + μορφή κυπέλλου + κανόνες γλώσσας · 3 = προϊστορία συνολικά και στην έδρα + ίδιο όριο με το μοντέλο
-AI_NEED = {'1': 60, 'Χ': 60, '2': 60, '1Χ': 80, 'Χ2': 80}   # ίδια όρια με την ανάλυση SmartBet (νίκη 60%, γκολ 62%, διπλή ευκαιρία 80%)
+AIV = 5   # έκδοση κρίσης AI: 5 = δικές του 4 γραμμές (νίκη, διπλή, Over/Under, Γκολ-Γκολ) με ψάξιμο ενδεκάδων και απουσιών · 4 = πάντα σημείο (πρόταση ή «αν έπρεπε να παίξεις κάτι») · 2 = 7 κριτήρια + διαφορά κατηγορίας + μορφή κυπέλλου + κανόνες γλώσσας · 3 = προϊστορία συνολικά και στην έδρα + ίδιο όριο με το μοντέλο
+AI_NEED = {'1': 60, 'Χ': 60, '2': 60, '1Χ': 80, 'Χ2': 80, 'GG': 66, 'NG': 66}   # ίδια όρια με την ανάλυση SmartBet (νίκη 60%, γκολ 62%, διπλή ευκαιρία 80%)
 def ai_need(k): return AI_NEED.get(k, 62)
 def ai_gate(k, pc):
     """Σημείο κάτω από το όριο δεν προτείνεται: μένει ως «κλίση» (για να φαίνεται τι έκρινε το AI)."""
@@ -462,17 +489,6 @@ def ai_pick(b):
             if old.get('v', 0) >= AIV and not cupold: return 200, {'ok': True, 'ai': old}
             if b.get('peek'): return 200, {'ok': True, 'ai': None, 'redo': 1}
         if b.get('peek'): return 200, {'ok': True, 'ai': None}
-        try:   # αν το AI έχει ήδη κρίνει τον αγώνα στις «ομάδες μου», δίνει την ίδια γνώμη (όχι δεύτερη, διαφορετική)
-            F = next((e for e in ((json.load(open(FAV_OUT, encoding='utf-8')) or {}).get(d) or {}).get('play') or [] if str(e['c']) == c), None)
-        except Exception: F = None
-        try: iscup = bool((ai_dossier(d, c)[0] or {}).get('cup'))
-        except Exception: iscup = False
-        if F and F.get('v', 0) >= AIV and (not iscup or 'fmt' in F):
-            kk, lean = ai_gate(F['k'], F['pc'])
-            e = {'k': kk, 'pc': F['pc'] if kk else None, **({'lean': lean} if lean else {}), 'why': F['why'], 'news': F.get('news', ''), 'crit': F.get('crit'), 'h': F['h'], 'a': F['a'], 't': F['t'], 'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'src': 'fav', 'v': AIV, **({'fmt': F['fmt']} if 'fmt' in F else {}), **({'fmtwarn': 1} if F.get('fmtwarn') else {})}
-            ALL.setdefault(d, {})[c] = e
-            json.dump(ALL, open(AI_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(AI_OUT + '.tmp', AI_OUT)
-            return 200, {'ok': True, 'ai': e}
         key = aikey()
         if not key: return 400, {'err': 'Δεν έχει μπει το κλειδί της Anthropic.'}
         try: D, txt = ai_dossier(d, c)
@@ -492,17 +508,14 @@ def ai_pick(b):
             if cnt['n'] >= 60: return 429, {'err': 'Έφτασε το όριο των 60 ερωτήσεων για σήμερα.'}
             cnt['n'] += 1
         json.dump(cnt, open(cp, 'w', encoding='utf-8'))
-        j, err = claude_call(AI_PROMPT, txt, AI_TOOL, 1800, search=2)
+        j, err = claude_call(AI4_PROMPT, txt, AI4_TOOL, 2500, search=4)
         if err: return 502, {'err': err}
-        if j.get('k') is None and 'k' in j: j['k'] = 'καμία'
-        if 'k' not in j: return 502, {'err': 'Η απάντηση δεν διαβάστηκε. Δοκίμασε ξανά.'}
-        k = j.get('k'); k = k if k in AI_KEYS else None
-        try: pc = max(0, min(100, int(round(float(j.get('pc') or 0)))))
-        except Exception: pc = None
-        k0 = k; k, lean = ai_gate(k, pc)
-        if k and j.get('firm') is False: k, lean = None, {'k': k0, 'pc': pc, 'need': ai_need(k0), 'why': 'rules'}   # τα κριτήρια δεν φτάνουν: κλίση, όχι πρόταση
-        e = {'k': k, 'pc': pc if k else None, 'why': str(j.get('why') or '')[:900], 'news': str(j.get('news') or '')[:400], 'crit': crit_clean(j.get('crit')) if k0 else None, **({'lean': lean} if lean else {}), 'h': D['h'], 'a': D['a'], 't': D['t'], 'l': D.get('league', ''),
-             'tier': D.get('tier'), 'v': AIV, 'at': now.strftime('%Y-%m-%dT%H:%M')}
+        L = ai_lines(d, c, j)
+        if len(L) < 4: return 502, {'err': 'Η απάντηση δεν διαβάστηκε. Δοκίμασε ξανά.'}
+        top = sorted((AI4_ORDER[x], -v[1], x) for x, v in L.items() if v[2])
+        k = L[top[0][2]][0] if top else None   # η «κύρια» ✅ του AI (για τον απολογισμό και τις «ομάδες μου»)
+        e = {'L': L, 'k': k, 'pc': L[top[0][2]][1] if top else None, 'why': str(j.get('why') or '')[:400], 'news': str(j.get('news') or '')[:400],
+             'h': D['h'], 'a': D['a'], 't': D['t'], 'l': D.get('league', ''), 'tier': D.get('tier'), 'v': AIV, 'at': now.strftime('%Y-%m-%dT%H:%M')}
         if D.get('cup'):
             e['fmt'] = str(j.get('fmt') or '')[:300]
             if j.get('fmtok') is False:   # το AI βρήκε άλλη μορφή: η καταχώριση του συστήματος ξαναελέγχεται από την αρχή
@@ -517,7 +530,7 @@ def ai_pick(b):
                 if str(x['c']) != c: continue
                 ch = True
                 if k and x.get('k') != k and c in [str(y) for y in (FD.get('slip') or {}).get('cs') or []]: FD['slip']['note'] = ''   # το σημείο άλλαξε: το παλιό σχόλιο του δελτίου δεν ισχύει
-                if k: x.update(k=k, pc=e['pc'], why=e['why'], news=e['news'], crit=e['crit'], v=AIV)
+                if k: x.update(k=k, pc=e['pc'], why=e['why'], news=e['news'], v=AIV)
                 else:
                     FD['play'].remove(x); FD.setdefault('trap', []).append({**{kk: x[kk] for kk in ('c', 'h', 'a', 't', 'l') if kk in x}, 'why': e['why'], 'news': e['news']})
                     FD['slip']['cs'] = [y for y in (FD.get('slip') or {}).get('cs') or [] if str(y) != c]; FD['slip']['note'] = ''
@@ -1135,92 +1148,6 @@ def ai_upgrade():
         code, r = ai_fav({'d': d, 'cs': out.get('cs') or [], '_up': 1})
         print('ai-upgrade fav', d, code, (r or {}).get('err', 'ok'))
 
-# ===== Κρίση AI για τις λίστες Over 2.5 / Γκολ-Γκολ / Χ: συμφωνεί ή όχι (δεν κόβει την πρόταση, μόνο σημαδεύει) =====
-MARK_OUT = '/var/www/smartbet/data/aimark.json'
-MARK_LOCK = threading.Lock()
-MARK_LIM = 80   # κρίσεις (αγώνες) την ημέρα, δικό τους όριο
-MARK_NM = {'o': 'Over 2.5', 'gg': 'Γκολ-Γκολ (σκοράρουν και οι δύο)'}
-MARK_PROMPT = """Είσαι αναλυτής ποδοσφαίρου. Το πρόγραμμα έβαλε αυτόν τον αγώνα σε μία ή περισσότερες λίστες (Over 2.5, Γκολ-Γκολ).
-Σου δίνω τα στοιχεία του αγώνα και, για κάθε λίστα, την πιθανότητα που βγάζει το πρόγραμμα. Δεν σου δίνω αποδόσεις: κρίνε μόνο από το ποδόσφαιρο.
-Για ΚΑΘΕ λίστα πες αν συμφωνείς ότι αξίζει να παιχτεί:
-- Over 2.5 και Γκολ-Γκολ: συμφωνείς μόνο αν η δική σου πιθανότητα είναι 60% ή παραπάνω.
-- Λάβε υπόψη την προϊστορία συνολικά και στην έδρα του αγώνα, τη φόρμα, τις απουσίες και το πλαίσιο (κύπελλο, κίνητρο, ξεκούραση).
-- Το «why» είναι ΜΙΑ σύντομη πρόταση στα ελληνικά με συγκεκριμένο νούμερο από τα στοιχεία. Μην αναφέρεις πηγές, αποδόσεις ή ότι είσαι AI.
-Απάντησε ΠΑΝΤΑ καλώντας το εργαλείο «krisi» (χωρίς άλλο κείμενο)."""
-MARK_TOOL = {'name': 'krisi', 'description': 'Συμφωνείς ή όχι με κάθε λίστα του αγώνα.',
-             'input_schema': {'type': 'object', 'required': ['items'], 'properties': {
-                 'items': {'type': 'array', 'items': {'type': 'object', 'required': ['key', 'agree', 'pc', 'why'], 'properties': {
-                     'key': {'type': 'string', 'enum': ['o', 'gg']},
-                     'agree': {'type': 'boolean', 'description': 'true αν συμφωνείς ότι αξίζει να παιχτεί'},
-                     'pc': {'type': 'integer', 'minimum': 0, 'maximum': 100, 'description': 'η δική σου πιθανότητα να βγει'},
-                     'why': {'type': 'string', 'description': 'μία σύντομη πρόταση με νούμερο'}}}},
-                 'news': NEWS_PROP}}}
-MARKUP = {}
-
-def mark_budget():
-    cp = '/var/lib/smartbet/ai_count.json'; today = ath_now().date().isoformat()
-    try: cnt = json.load(open(cp, encoding='utf-8'))
-    except Exception: cnt = {}
-    if cnt.get('d') != today: cnt = {'d': today, 'n': 0}
-    if cnt.get('mk', 0) >= MARK_LIM: return False
-    cnt['mk'] = cnt.get('mk', 0) + 1; json.dump(cnt, open(cp, 'w', encoding='utf-8')); return True
-
-def ai_mark_one(d, c, ls):
-    """Μία κλήση ανά αγώνα για όλες τις λίστες του που δεν έχουν κριθεί."""
-    D, txt = ai_dossier(d, c)
-    if not D: return 'no-data'
-    want = '\n'.join(f"- {k}: {MARK_NM[k]}, το πρόγραμμα δίνει {round(100 * ls[k][0])}%" for k in ls)
-    j, err = claude_call(MARK_PROMPT, txt + '\n\nΛίστες προς κρίση (key: λίστα):\n' + want, MARK_TOOL, 900, search=0)
-    if err: return err
-    got = {}
-    for it in (j or {}).get('items') or []:
-        k = it.get('key')
-        if k in ls and isinstance(it.get('agree'), bool):
-            try: pc = max(0, min(100, int(it.get('pc'))))
-            except Exception: pc = None
-            got[k] = [1 if it['agree'] else 0, str(it.get('why') or '')[:300], pc]
-    if not got: return 'Η απάντηση δεν διαβάστηκε.'
-    with MARK_LOCK:
-        try: AM = json.load(open(MARK_OUT, encoding='utf-8')) or {}
-        except Exception: AM = {}
-        e = AM.setdefault(d, {}).setdefault(c, {}); e.update(got)
-        if j.get('news'): e['news'] = str(j['news'])[:400]
-        e['at'] = ath_now().strftime('%Y-%m-%dT%H:%M')
-        keep = (ath_now().date() - timedelta(days=3)).isoformat()
-        AM = {k: v for k, v in AM.items() if k >= keep}
-        json.dump(AM, open(MARK_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(MARK_OUT + '.tmp', MARK_OUT)
-    return None
-
-def ai_mark(maxn=6):
-    """Κρίνει τους αγώνες των λιστών σήμερα και αύριο που δεν έχουν αρχίσει και δεν έχουν κριθεί, από τον πιο κοντινό."""
-    if not aikey(): return
-    now = ath_now(); todo = []
-    try: AM = json.load(open(MARK_OUT, encoding='utf-8')) or {}
-    except Exception: AM = {}
-    for i in range(2):
-        d = (now.date() + timedelta(days=i)).isoformat()
-        try: R = (json.load(open(f'/var/www/smartbet/data/sb_{d}.json', encoding='utf-8')) or {}).get('m') or {}
-        except Exception: continue
-        try: T = {str(m['c']): m['t'] for m in ((json.load(open('/var/www/smartbet/data/cpl.json', encoding='utf-8')) or {}).get('coupons') or {}).get(d, {}).get('matches') or []}
-        except Exception: T = {}
-        for c, a in R.items():
-            ls = {k: v for k, v in ((a or {}).get('ls') or {}).items() if k in MARK_NM}
-            if not ls or c not in T: continue
-            try: ko = datetime.strptime(f'{d} {T[c]}', '%Y-%m-%d %H:%M')
-            except Exception: continue
-            if now.replace(tzinfo=None) >= ko - timedelta(minutes=5): continue
-            need = {k: v for k, v in ls.items() if k not in ((AM.get(d) or {}).get(c) or {})}
-            if need: todo.append((ko, d, c, need))
-    n = 0
-    for ko, d, c, need in sorted(todo):
-        if n >= maxn: break
-        if time.time() - MARKUP.get(f'{d}|{c}', 0) < 1800: continue   # αν αποτύχει, ξαναδοκιμάζει σε μισή ώρα
-        if not mark_budget() or cost_today() >= DAY_LIMIT: print('ai-mark: όριο ημέρας'); return
-        MARKUP[f'{d}|{c}'] = time.time(); n += 1
-        try: err = ai_mark_one(d, c, need)
-        except Exception as ex: err = str(ex)
-        print('ai-mark', d, c, ','.join(need), err or 'ok')
-
 # ===== Χ: το AI ελέγχει τους καλύτερους υποψήφιους (xsys.py) και ΜΟΝΟ αφαιρεί όσους έχουν σοβαρό λόγο εναντίον =====
 XAI_OUT = '/var/www/smartbet/data/xai.json'
 XAI_LOCK = threading.Lock()
@@ -1298,8 +1225,6 @@ def daily_build():
     except Exception: return
     MS = {str(m['c']): m for m in ((CPL.get('coupons') or {}).get(d) or {}).get('matches') or []}
     MK = ((CPL.get('markets') or {}).get(d) or {}).get('m') or {}
-    try: AM = (json.load(open(MARK_OUT, encoding='utf-8')) or {}).get(d) or {}
-    except Exception: AM = {}
     try: AI = (json.load(open(AI_OUT, encoding='utf-8')) or {}).get(d) or {}
     except Exception: AI = {}
     try: OPS = {str(x.get('id')): str(x.get('st') or '').upper() for x in ((json.load(open(OPAP, encoding='utf-8')) or {}).get('days') or {}).get(d, {}).get('matches') or []}
@@ -1308,21 +1233,18 @@ def daily_build():
         m = MS.get(c) or {}; x = MK.get(c) or {}; o = m.get('o') or []
         if k in ('1', 'Χ', '2') and len(o) == 3: return o[('1', 'Χ', '2').index(k)]
         if k in ('1Χ', 'Χ2') and x.get('dc'): return x['dc'][0 if k == '1Χ' else 2]
-        if k == 'Over 2.5' and x.get('ou'): return x['ou'][0]
-        if k == 'GG' and x.get('gg'): return x['gg'][0]
+        for key, a1, b1 in (('ou', 'Over 2.5', 'Under 2.5'), ('gg', 'GG', 'NG')):
+            if k in (a1, b1) and x.get(key): return x[key][0] if k == a1 else x[key][-1]
         return None
     cands = {}
     for c, a in R.items():
         m = MS.get(c)
         if not m or now.replace(tzinfo=None) >= datetime.strptime(f"{d} {m['t']}", '%Y-%m-%d %H:%M') - timedelta(minutes=15): continue
         if OPS.get(str(m.get('oid')), 'ACTIVE') not in ('ACTIVE', ''): continue   # ο ΟΠΑΠ τον έχει παγώσει/ακυρώσει: όχι στο δελτίο ημέρας
-        opts = []
-        for key, k in (('o', 'Over 2.5'), ('gg', 'GG')):   # λίστες Over/GG με ✔ του AI
-            if key in (a.get('ls') or {}) and (AM.get(c) or {}).get(key, [0])[0] == 1:
-                opts.append((k, a['ls'][key][0], (AM[c][key][1] if len(AM[c][key]) > 1 else '')))
-        e = AI.get(c) or {}   # πρόταση SmartBet με την ίδια πρόταση από το AI
-        if a.get('verdict') == 'play' and a.get('pick') and e.get('k') == a['pick']:
-            opts.append((a['pick'], a.get('pp') or 0, str(e.get('why') or '')[:200]))
+        opts = []   # ✅ γραμμές του SmartBet με την ίδια επιλογή και από το AI
+        EL = (AI.get(c) or {}).get('L') or {}
+        for x, v in (a.get('L') or {}).items():
+            if v[3] and (EL.get(x) or [None])[0] == v[0]: opts.append((v[0], v[1], ''))
         for k, p, why in opts:
             o = odd(c, k)
             if o and o >= 1.30 and p: cands.setdefault(c, []).append({'c': int(c), 'k': k, 'p': round(p, 3), 'o': o, 't': m['t'], 'h': m['h'], 'a': m['a'], 'why': why})
@@ -1360,8 +1282,6 @@ def ai_upgrade_loop():
     while True:
         try: ai_upgrade()
         except Exception as e: print('ai-upgrade', e)
-        try: ai_mark()
-        except Exception as e: print('ai-mark', e)
         try: daily_build()
         except Exception as e: print('daily', e)
         try: xai_check()

@@ -187,7 +187,9 @@ def cleanup():
         if ch:
             try: save(p, D)
             except Exception as ex: print('xsys cleanup', p, ex)
-    for p, fix in ((f'{WWW}/data/arch.json', 'arch'), (f'{WWW}/data/aimark.json', 'mark')):
+    try: os.remove(f'{WWW}/data/aimark.json')   # η παλιά κρίση λιστών AI διαγράφηκε (23/12): τη θέση της πήραν οι 4 γραμμές του AI
+    except Exception: pass
+    for p, fix in ((f'{WWW}/data/arch.json', 'arch'),):
         D = load(p); ch = False
         if not isinstance(D, dict) or not os.access(p, os.W_OK): continue
         for day in D.values():
@@ -198,7 +200,6 @@ def cleanup():
                     if 'xs' in e: e.pop('xs'); ch = True
                     if isinstance(e.get('ls'), dict) and 'x' in e['ls']: e['ls'].pop('x'); ch = True
                     if isinstance(e.get('ai'), dict) and 'x' in e['ai']: e['ai'].pop('x'); ch = True
-                elif 'x' in e: e.pop('x'); ch = True
         if ch:
             try: save(p, D)
             except Exception as e: print('xsys cleanup', p, e)

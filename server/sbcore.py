@@ -19,7 +19,7 @@ SB_H2H_RECENT = 0.28   # 5+ μεταξύ τους αγώνες τα τελευτ
 SB_NEED = {'win': 0.60, 'goals': 0.62, 'gg': 0.66, 'dc': 0.80}
 def sb_need(k):
     """Όριο πρότασης ανά επιλογή (δοκιμή 23/12 σε 31.000 αγώνες: το Γκολ-Γκολ χρειάζεται 66% για να είναι εξίσου σίγουρο)."""
-    return SB_NEED['win'] if k in ('1', '2') else SB_NEED['gg'] if k == 'GG' else SB_NEED['dc'] if k in ('1Χ', 'Χ2') else SB_NEED['goals']
+    return SB_NEED['win'] if k in ('1', '2') else SB_NEED['gg'] if k in ('GG', 'NG') else SB_NEED['dc'] if k in ('1Χ', 'Χ2') else SB_NEED['goals']
 SB_DEF_AVG = (1.45, 1.15)
 
 def sb_shr(x, n, k=SB_K):
@@ -90,8 +90,8 @@ def sb_odd_of(m, mk, k):
     if k in ('1', 'Χ', '2') and len(o) == 3: return o[('1', 'Χ', '2').index(k)]
     if not mk: return None
     if k in ('1Χ', 'Χ2') and mk.get('dc'): return mk['dc'][0 if k == '1Χ' else 2]
-    if k == 'Over 2.5' and mk.get('ou'): return mk['ou'][0]
-    if k == 'GG' and mk.get('gg'): return mk['gg'][0]
+    if k in ('Over 2.5', 'Under 2.5') and mk.get('ou'): return mk['ou'][0 if k == 'Over 2.5' else 1]
+    if k in ('GG', 'NG') and mk.get('gg'): return mk['gg'][0 if k == 'GG' else 1]
     return None
 
 def sb_predict(m, st, rec, mk=None, minus=None, neutral=False):
@@ -132,7 +132,8 @@ def sb_predict(m, st, rec, mk=None, minus=None, neutral=False):
 
 def sb_grade(pick, hg, ag):
     t = hg + ag
-    return {'1': hg > ag, 'Χ': hg == ag, '2': hg < ag, '1Χ': hg >= ag, 'Χ2': hg <= ag, 'Over 2.5': t >= 3, 'GG': hg > 0 and ag > 0}.get(pick)
+    return {'1': hg > ag, 'Χ': hg == ag, '2': hg < ag, '1Χ': hg >= ag, 'Χ2': hg <= ag, 'Over 2.5': t >= 3, 'Under 2.5': t <= 2,
+            'GG': hg > 0 and ag > 0, 'NG': hg == 0 or ag == 0}.get(pick)
 
 def sb_compact(r):
     """v=verdict, k=επιλογή, p=πιθανότητα, o=απόδοση, l=[λ γηπ, λ φιλ], P=[1,Χ,2,O2.5,GG]."""
