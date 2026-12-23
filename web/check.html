@@ -146,6 +146,15 @@ async function run(){
       const L = f('linesOf')(f('frz')(d, m)); if (L && L.w && L.w.p < .45 && !t.includes('Χωρίς φαβορί')) xe.push(`${d} ${m.c}: νίκη ${Math.round(L.w.p*100)}% χωρίς «Χωρίς φαβορί»`) }
     try{ f('closeSheet')() }catch(e){}
     chk(!xe.length, `Χ μέσα στον αγώνα: κάθε αγώνας της καρτέλας Χ (${nx}) το γράφει στο φύλλο και στη γραμμή του · νίκη κάτω από 45% = «Χωρίς φαβορί»`, xe.slice(0, 20).join('\n')) }
+  { // «Όλοι»: λιτή γραμμή — μόνο τα ✅ (και 🎯 Χ), αλλιώς αποδόσεις 1 · Χ · 2· καμία 🟡, κανένα AI, κανένα κουτάκι
+    const oe = []; let no = 0; const sv = S.flt; S.flt = 'all';
+    for (const d of days) for (const r of f('rowsFor')(d).R){ no++; const h = f('rowHtml')(r), L = f('linesOf')(r) || {}, nok = ['w','d','o','g'].filter(x => L[x] && L[x].ok).length + (f('xIn')(d, r.m) ? 1 : 0);
+      const lite = (h.match(/<div class="lite[^"]*">([^<]*)<\/div>/) || [])[1];
+      if (/class="lch"|class="lai"|🤖|🟡/.test(h)) oe.push(`${d} ${r.m.c}: έχει κουτάκια / 🟡 / AI στη λίστα`);
+      else if (nok){ const n = (lite || '').split(' · ').length; if (!lite || n !== nok) oe.push(`${d} ${r.m.c}: ${nok} προτάσεις, δείχνει ${lite ? n : 0}`) }
+      else { const O = f('odds')(d, r.m) || {}; if (O['1'] && O['Χ'] && O['2'] && !/^\d+\.\d\d · \d+\.\d\d · \d+\.\d\d$/.test(lite || '')) oe.push(`${d} ${r.m.c}: χωρίς πρόταση αλλά όχι αποδόσεις 1·Χ·2 (${lite})`) } }
+    S.flt = sv;
+    chk(!oe.length, `«Όλοι»: λιτή λίστα — μόνο τα ✅ (και 🎯 Χ), αλλιώς αποδόσεις 1·Χ·2 (${no} αγώνες)`, oe.slice(0, 20).join('\n')) }
   { const og = ['leanOf', 'aiNo', 'aiMark', 'resList', 'MK_NOTE', 'LEAN_K', 'critHtml'].filter(n => g(`typeof ${n}`) !== 'undefined');
     chk(!og.length, 'Δεν έχει μείνει τίποτα από τους παλιούς κανόνες («αν έπαιζες κάτι», παλιά κρίση λιστών AI)', og.join(', ')) }
   { const fe2 = [], fe3 = [];   // «Όλοι» σήμερα/αύριο χωρίς τελικά· «Τελικά» μόνο τελικά

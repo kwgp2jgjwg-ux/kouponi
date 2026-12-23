@@ -75,6 +75,7 @@ nav.tabs .bdg{position:absolute;top:4px;left:55%;background:var(--live);color:#f
 table.rt{width:100%;border-collapse:collapse;font-size:13.5px}table.rt th{color:var(--mut);font-weight:600;font-size:12.5px;padding:4px}table.rt td{padding:6px 4px;border-top:1px solid var(--line);text-align:center}table.rt td:first-child,table.rt th:first-child{text-align:left}
 .agr{margin-top:8px;font-size:13px;font-weight:600;color:var(--mut)}
 .lch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-top:5px}.lch span{border-radius:8px;padding:2px 7px;font-size:12px;background:var(--bg);color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lite{font-size:13px;color:var(--mut);margin-top:4px}.lite.y{color:var(--okt);font-weight:700}
 .lch span.y{background:var(--okb);color:var(--okt);font-weight:700}.lai{font-size:12px;color:var(--mut);margin-top:4px}
 .big .c{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font:800 19px system-ui;color:#fff;background:var(--acc);flex:none}
 .big .c.m{background:#3a9cc0}.big .c.lo{background:#94a3b8}
@@ -374,13 +375,20 @@ function lnChips(r){const L = linesOf(r); if (!L) return ''; const l = live(r.d,
   const mk = k => fin ? (settle(k, l.hg, l.ag) ? '✓' : '✗') : '';
   return `<div class="lch">${LX.filter(x => L[x]).map(x => {const v = L[x]; return `<span class="${v.ok ? 'y' : ''}">${fin ? mk(v.k) : lnTag(v)} ${esc(lnLbl(x, v.k, v.p, r.m))} ${Math.round(v.p * 100)}%${v.o ? ' · ' + f2(v.o) : ''}</span>`}).join('')}${xIn(r.d, r.m) ? (P => `<span class="y">${fin ? mk('Χ') : '🎯'} Χ ${Math.round((P['Χ'] || 0) * 100)}%${(r.FO || odds(r.d, r.m))['Χ'] ? ' · ' + f2((r.FO || odds(r.d, r.m))['Χ']) : ''}</span>`)(r.P || probs(r.a) || {}) : ''}</div>`
     + (A ? `<div class="lai">🤖 AI: ${LX.filter(x => A[x]).map(x => `${fin ? mk(A[x][0]) + ' ' : ''}${esc(lnLbl(x, A[x][0], A[x][1] / 100, r.m))} ${A[x][1]}%`).join(' · ')}</div>` : '')}
+// «Όλοι»: λιτή γραμμή — μόνο οι ✅ (και 🎯 Χ αν είναι στα πιθανά Χ)· αλλιώς οι αποδόσεις 1 · Χ · 2. Οι 4 γραμμές και το AI μόνο μέσα στον αγώνα
+function lnLite(r){const L = linesOf(r), l = live(r.d, r.m), fin = l && l.st === 'fin' && l.hg != null, O = r.FO || odds(r.d, r.m) || {};
+  const mk = (k, t) => fin ? (settle(k, l.hg, l.ag) ? '✓' : '✗') : t;
+  const it = L ? LX.filter(x => L[x] && L[x].ok).map(x => {const v = L[x]; return `${mk(v.k, '✅')} ${esc(lnLbl(x, v.k, v.p, r.m))}${v.o ? ' ' + f2(v.o) : ''}`}) : [];
+  if (xIn(r.d, r.m)) it.push(`${mk('Χ', '🎯')} Χ${O['Χ'] ? ' ' + f2(O['Χ']) : ''}`);
+  if (it.length) return `<div class="lite y">${it.join(' · ')}</div>`;
+  return O['1'] && O['Χ'] && O['2'] ? `<div class="lite">${f2(O['1'])} · ${f2(O['Χ'])} · ${f2(O['2'])}</div>` : ''}
 function rowHtml(r){const m = r.m, d = r.d, lv = live(d, m), v = r.ln;
   const right = lv && OFF[lv.st] ? '<div class="pk"><span>δεν παίζεται</span></div>'
     : v ? `<div class="pk${v.ok ? '' : ' low'}"><b>${esc(lnLbl(r.x, v.k, v.p, m))}${r.h2o ? ' 🤝' : ''}</b><span class="pp ${v.ok ? pclass(v.p) : 'lo'}">${Math.round(v.p*100)}%</span> <span>${v.o ? f2(v.o) : ''}</span> ${lnTag(v)}${v.sg ? '🛡️' : ''}${v.ok ? valB(v.p, v.o, aiDis(d, m, r.x, v.k)) : ''}</div>`
     : linesOf(r) ? '<div></div>' : `<div class="pk"><span>${esc(noPick(r))}</span></div>`;
   const right2 = right.replace(/<\/div>$/, finMark(r) + '</div>'), dl = S.flt === 'my' && d !== S.day ? `<small>${esc(dayLbl(d))}</small>` : '';
   return `<div class="row" data-open="${d}|${m.c}"><div class="cd">${isX(m) ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${m.c}</b>`}${dl}<small>${esc(m.t)}</small><div class="ic">${bellBtn(d, m)}${pinBtn(d, m)}</div></div>
-   <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}${(((D.cup || {})[d] || {})[m.c] || {}).confirmed && D.cup[d][m.c].phase ? ' · <b>' + esc(shortPhase(D.cup[d][m.c].phase)) + '</b>' : ''}${(r.a || {}).nt ? ' · ουδέτερο γήπεδο' : ''}</div>${v ? '' : lnChips(r)}</div>${right2}</div>`}
+   <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}${(((D.cup || {})[d] || {})[m.c] || {}).confirmed && D.cup[d][m.c].phase ? ' · <b>' + esc(shortPhase(D.cup[d][m.c].phase)) + '</b>' : ''}${(r.a || {}).nt ? ' · ουδέτερο γήπεδο' : ''}</div>${v ? '' : S.flt === 'all' ? lnLite(r) : lnChips(r)}</div>${right2}</div>`}
 function renderGames(){
   const {R, note, sum} = rowsFor(S.day);
   $('main').innerHTML = `<div class="chips flt">${FLT.map(([k,l]) => `<button data-flt="${k}" aria-pressed="${S.flt===k}">${l}</button>`).join('')}</div>
