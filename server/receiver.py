@@ -1346,6 +1346,30 @@ def airules_build():
     json.dump(j, open(AIRULES_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, indent=1); os.replace(AIRULES_OUT + '.tmp', AIRULES_OUT)
     print('airules ok', len(j['kanones']))
 
+# Δεύτερος γύρος (23/12): ουρά εργασιών. Κάθε εργασία = πίνακες εκπαίδευσης + (προαιρετικά) οι προηγούμενοι κανόνες και πώς πήγαν στη σεζόν ελέγχου.
+AIR_JOBS = 'ai_rules_jobs.json'
+AIR_EXTRA = """
+ΜΑΘΗΜΑ ΑΠΟ ΤΟΝ ΠΡΩΤΟ ΓΥΡΟ: οι πολλές μικρές διορθώσεις έβγαζαν διπλάσιες ✅ νίκες που έβγαιναν λιγότερο συχνά, και στη δοκιμή σε κρυφή σεζόν έχασαν από το SmartBet. Οι διορθώσεις ΔΕΝ αθροίζονται: σε κάθε αγώνα μετράει ΜΟΝΟ η μεγαλύτερη (σε απόλυτη τιμή) διόρθωση που ταιριάζει, με όριο ±15. Κράτα λίγους, δυνατούς κανόνες (έως 12), με πολλούς αγώνες και ίδια κατεύθυνση σε όλες τις σεζόν. Πρόσεξε ότι ✅ γίνεται μια νίκη από 60%, ένα Over/Under από 62%, ένα Γκολ-Γκολ από 66%: μια λάθος θετική διόρθωση κοντά στο όριο κοστίζει."""
+def airules_jobs():
+    base = os.path.dirname(os.path.abspath(__file__))
+    try: Q = json.load(open(os.path.join(base, AIR_JOBS), encoding='utf-8'))
+    except Exception: return
+    for job in Q:
+        out = f"/var/www/smartbet/data/airules_{job['id']}.json"
+        try: cur = json.load(open(out, encoding='utf-8'))
+        except Exception: cur = {}
+        if cur.get('kanones') or time.time() - (cur.get('try') or 0) < 3600: continue
+        txt = {'πίνακες_εκπαίδευσης': json.load(open(os.path.join(base, job['tables']), encoding='utf-8'))}
+        if job.get('prev'): txt['οι_κανόνες_σου_μέχρι_τώρα'] = json.load(open(os.path.join(base, job['prev']), encoding='utf-8')).get('kanones')
+        if job.get('feedback'): txt['πώς_πήγαν_στη_σεζόν_ελέγχου'] = json.load(open(os.path.join(base, job['feedback']), encoding='utf-8'))
+        json.dump({'try': time.time()}, open(out, 'w', encoding='utf-8'))
+        j, err = claude_call(AIRULES_PROMPT + AIR_EXTRA + (job.get('extra') or ''), json.dumps(txt, ensure_ascii=False), AIRULES_TOOL, 16000)
+        if err or not j or not j.get('kanones'):
+            json.dump({'try': time.time(), 'err': err or 'χωρίς κανόνες'}, open(out, 'w', encoding='utf-8'), ensure_ascii=False); print('airules job', job['id'], err); return
+        j.update(id=job['id'], at=ath_now().strftime('%Y-%m-%dT%H:%M'))
+        json.dump(j, open(out + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, indent=1); os.replace(out + '.tmp', out)
+        print('airules job ok', job['id'], len(j['kanones'])); return   # μία εργασία ανά γύρο
+
 def ai_upgrade_loop():
     time.sleep(90)
     try:   # ο παλιός κανόνας Χ δεν υπάρχει πια: σβήνονται οι παλιές κρίσεις AI για «Χ»
@@ -1354,6 +1378,8 @@ def ai_upgrade_loop():
     while True:
         try: airules_build()
         except Exception as e: print('airules', e)
+        try: airules_jobs()
+        except Exception as e: print('airules-jobs', e)
         try: ai_reok()
         except Exception as e: print('ai-reok', e)
         try: ai_upgrade()
