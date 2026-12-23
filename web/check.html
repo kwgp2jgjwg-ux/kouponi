@@ -75,18 +75,39 @@ async function run(){
     if (['1Χ','Χ2','12'].includes(a.pick) && P && Math.max(P['1'], P['2']) >= .70) badDC.push(m.c + ' ' + m.h + '–' + m.a + ' ' + a.pick + ' (νίκη ' + Math.round(Math.max(P['1'],P['2'])*100) + '%)') }
   chk(!bad13.length, 'Καμία πρόταση με απόδοση κάτω από 1.30', bad13.join('\n'));
   chk(!badDC.length, 'Καθαρό φαβορί (70%+) παίρνει νίκη, όχι διπλή ευκαιρία', badDC.join('\n'));
+  { // Νέα μέθοδος (23/12): 65% αποδόσεις ΟΠΑΠ + 35% ανάλυση· όρια νίκη 60 / ΔΕ 80 / Over 62 / GG 66· όχι «καλή φόρμα → νίκη»
+    const me = [], ne = [], fe = [], le = [], se = []; let nm = 0, nsg = 0;
+    const NEED = k => ['1','2'].includes(k) ? .60 : ['1Χ','Χ2'].includes(k) ? .80 : k === 'GG' ? .66 : .62;
+    for (const d of days) for (const m of D.cp[d].matches || []){ const a = (D.sb[d] || {})[m.c]; if (!a || !a.p || f('started')(d, m)) continue;
+      if (a.fav) fe.push(`${m.c} ${m.h}–${m.a}: παλιός κανόνας «δυνατό φαβορί»`);
+      const o = m.o || [];
+      if (o.length === 3 && o.every(x => x > 1) && a.verdict !== 'pending' && !a.nopick){
+        if (!a.mix || !a.pa) me.push(`${m.c} ${m.h}–${m.a}: χωρίς συνδυασμό με τις αποδόσεις`);
+        else { nm++; const s0 = o.reduce((x, y) => x + 1 / y, 0);
+          ['1','Χ','2'].forEach((k, i) => { const want = .65 * (1 / o[i] / s0) + .35 * a.pa[k]; if (Math.abs(want - a.p[k]) > .05) me.push(`${m.c} ${m.h}–${m.a} ${k}: ${Math.round(a.p[k]*100)}% αντί ~${Math.round(want*100)}%`) }) } }
+      if (a.pick){ const P = f('probs')(a), pk = P && P[a.pick]; if (pk == null || pk + 1e-6 < NEED(a.pick)) ne.push(`${m.c} ${m.h}–${m.a}: ${a.pick} ${pk == null ? '?' : Math.round(pk*100) + '%'} κάτω από το όριο`) }
+      const ls = a.ls || {};
+      if (ls.o && Math.round(ls.o[0] * 100) < 62) le.push(`${m.c} Over ${Math.round(ls.o[0]*100)}%`);
+      if (ls.gg && Math.round(ls.gg[0] * 100) < 66) le.push(`${m.c} Γκολ-Γκολ ${Math.round(ls.gg[0]*100)}%`);
+      if (a.sg){ nsg++; const [k, p, od] = a.sg; if (!['1Χ','Χ2'].includes(k) || p < .80 || !(od >= 1.10 && od < 1.30)) se.push(`${m.c} ${m.h}–${m.a}: ${k} ${Math.round(p*100)}% @${od}`) } }
+    chk(!me.length, `Πιθανότητες: 65% αποδόσεις ΟΠΑΠ + 35% ανάλυση (${nm} αγώνες)`, me.slice(0, 20).join('\n'));
+    chk(!ne.length, 'Κάθε πρόταση πιάνει το όριό της (νίκη 60%, διπλή ευκαιρία 80%, Over 62%, Γκολ-Γκολ 66%)', ne.slice(0, 20).join('\n'));
+    chk(!fe.length, 'Κανένας παλιός κανόνας «καλή φόρμα → νίκη»', fe.join('\n'));
+    chk(!le.length, 'Λίστες: Over 2.5 με 62%+, Γκολ-Γκολ με 66%+', le.join('\n'));
+    chk(!se.length, `🛡️ Σίγουρα: μόνο διπλή ευκαιρία 80%+ με απόδοση 1.10–1.29 (${nsg})`, se.join('\n')) }
 
   /* 4. Καρτέλες λίστας */
   const save = {flt: S.flt, gView: S.gView, onlyCp: S.onlyCp, q: S.q, day: S.day}; S.onlyCp = false; S.q = '';
-  const tabs = [['play'], ['win'], ['goals','over'], ['goals','gg']];
+  const tabs = [['play'], ['win'], ['goals','over'], ['goals','gg'], ['safe']];
   for (const d of days){ S.day = d;
     for (const [flt, gv] of tabs){ S.flt = flt; S.gView = gv; const {R: rows} = f('rowsFor')(d); const e = [];
       rows.forEach((r, i) => { if (i && r.sec < rows[i-1].sec) e.push(r.m.c + ' λάθος σειρά (Επόμενοι → Παίζονται → Τελικά)') });
       for (const r of rows){
         if (r.two){ if (r.two.length !== 1 || r.two[0].k !== (gv === 'gg' ? 'GG' : 'Over 2.5')) e.push(r.m.c + ' λάθος σημείο'); if (!r.two.some(x => x.ok)) e.push(r.m.c + ' κάτω από όριο') }
+        else if (r.sg){ if (!['1Χ','Χ2'].includes(r.k) || r.p < .80 || !(r.o >= 1.10 && r.o < 1.30)) e.push(r.m.c + ' Σίγουρα εκτός ορίων ' + r.k + ' ' + r.o) }
         else { if (r.o && r.o < 1.30) e.push(r.m.c + ' απόδοση ' + r.o) }
       }
-      const name = {play:'Προτάσεις', win:'Νίκες'}[flt] || (gv === 'gg' ? 'Γκολ › Γκολ-Γκολ' : 'Γκολ › Over 2.5');
+      const name = {play:'Προτάσεις', win:'Νίκες', safe:'🛡️ Σίγουρα'}[flt] || (gv === 'gg' ? 'Γκολ › Γκολ-Γκολ' : 'Γκολ › Over 2.5');
       chk(!e.length, `${d} · ${name}: ${rows.length} αγώνες, όλοι σωστοί`, e.join('\n')) }}
   { // Μετά τη σέντρα: ο αγώνας μένει στις λίστες όπως ήταν πριν την έναρξη (αρχείο απολογισμού)
     const fe = []; let nfz = 0;

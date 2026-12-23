@@ -16,7 +16,10 @@ SB_K = 6
 SB_W = {'tot': 0.35, 'ven': 0.20, 'form': 0.30, 'vrec': 0.15}
 SB_H2H_MAX = 0.20
 SB_H2H_RECENT = 0.28   # 5+ μεταξύ τους αγώνες τα τελευταία 3 χρόνια: η προϊστορία μετράει έως 28%
-SB_NEED = {'win': 0.60, 'goals': 0.62, 'dc': 0.80}
+SB_NEED = {'win': 0.60, 'goals': 0.62, 'gg': 0.66, 'dc': 0.80}
+def sb_need(k):
+    """Όριο πρότασης ανά επιλογή (δοκιμή 23/12 σε 31.000 αγώνες: το Γκολ-Γκολ χρειάζεται 66% για να είναι εξίσου σίγουρο)."""
+    return SB_NEED['win'] if k in ('1', '2') else SB_NEED['gg'] if k == 'GG' else SB_NEED['dc'] if k in ('1Χ', 'Χ2') else SB_NEED['goals']
 SB_DEF_AVG = (1.45, 1.15)
 
 def sb_shr(x, n, k=SB_K):
@@ -115,7 +118,7 @@ def sb_predict(m, st, rec, mk=None, minus=None, neutral=False):
     for k in ('1', '2'):
         if P[k] >= SB_NEED['win']: cands.append((0, -P[k], k))
     for k in ('Over 2.5', 'GG'):
-        if P[k] >= SB_NEED['goals']: cands.append((1, -P[k], k))
+        if P[k] >= sb_need(k): cands.append((1, -P[k], k))
     for k in ('1Χ', 'Χ2'):
         if P[k] >= SB_NEED['dc']: cands.append((2, -P[k], k))
     cands.sort()

@@ -195,7 +195,7 @@ def fd_from_ag(g, d):
 def repick(res, lh, la):
     P = C.sb_probs(lh, la)
     cands = sorted([(0, -P[k], k) for k in ('1', '2') if P[k] >= C.SB_NEED['win']] +
-                   [(1, -P[k], k) for k in ('Over 2.5', 'GG') if P[k] >= C.SB_NEED['goals']] +
+                   [(1, -P[k], k) for k in ('Over 2.5', 'GG') if P[k] >= C.sb_need(k)] +
                    [(2, -P[k], k) for k in ('1Χ', 'Χ2') if P[k] >= C.SB_NEED['dc']])
     k = cands[0][2] if cands else None
     res.update(lh=round(lh, 2), la=round(la, 2), top='%d-%d' % P['top'], p={x: round(P[x], 3) for x in ('1', 'Χ', '2', 'Over 2.5', 'GG')},
@@ -339,17 +339,6 @@ def analyse(m, fd, now_ts, mk=None, g=None):
         ok = [(M[i][j], i, j) for i in range(n) for j in range(n) if C.sb_grade(res['pick'], i, j)]
         ok.sort(reverse=True)
         res['tops'] = [f'{i}-{j}' for _, i, j in ok[:3]]
-    # Δυνατό φαβορί: όταν η φόρμα και η έδρα το στηρίζουν, πρόταση νίκη (όχι 1Χ/Χ2 «για σιγουριά»)
-    if 'lh' in res:
-        wins = lambda rows: sum(r['gf'] > r['ga'] for r in rows)
-        for side, k, dc, form8, ven in (('h', '1', '1Χ', f8h, hl), ('a', '2', 'Χ2', f8a, al)):
-            Pk = res['p'].get(k, 0)
-            if (res.get('pick') in (dc, None) or res.get('verdict') == 'avoid') and Pk >= 0.50 and len(form8) >= 6 and wins(form8) >= 6 and len(ven) >= 5 and wins(ven) >= len(ven) - 2:
-                res.update(pick=k, pp=round(Pk, 3), verdict='play', fav=1)
-                M = C.sb_matrix(res['lh'], res['la']); n = len(M)
-                ok = sorted(((M[i][j], i, j) for i in range(n) for j in range(n) if C.sb_grade(k, i, j)), reverse=True)
-                res['tops'] = [f'{i}-{j}' for _, i, j in ok[:3]]
-                break
     ab = fd.get('absent') or {}
     res.update({'league': f'{cc}: {comp}', 'hf': st['hf'], 'af': st['af'],
                 'hhf': form_str(hl), 'aaf': form_str(al),
@@ -409,7 +398,7 @@ def analyse(m, fd, now_ts, mk=None, g=None):
         P = C.sb_probs(lh, la); M = C.sb_matrix(lh, la); n = len(M)
         P['Over 1.5'] = sum(M[i][j] for i in range(n) for j in range(n) if i + j >= 2)
         cands = sorted([(0, -P[k], k) for k in ('1', '2') if P[k] >= C.SB_NEED['win']] +
-                       [(1, -P[k], k) for k in ('Over 2.5', 'GG') if P[k] >= C.SB_NEED['goals']] +
+                       [(1, -P[k], k) for k in ('Over 2.5', 'GG') if P[k] >= C.sb_need(k)] +
                        [(2, -P[k], k) for k in ('1Χ', 'Χ2') if P[k] >= C.SB_NEED['dc']])
         k = cands[0][2] if cands else None
         res.update(lh=round(lh, 2), la=round(la, 2), top='%d-%d' % P['top'], fav=None,
@@ -428,7 +417,7 @@ def analyse(m, fd, now_ts, mk=None, g=None):
         P = C.sb_probs(lh, la); M = C.sb_matrix(lh, la); n = len(M)
         P['Over 1.5'] = sum(M[i][j] for i in range(n) for j in range(n) if i + j >= 2)
         cands = sorted([(0, -P[k], k) for k in ('1', '2') if P[k] >= C.SB_NEED['win']] +
-                       [(1, -P[k], k) for k in ('Over 2.5', 'GG') if P[k] >= C.SB_NEED['goals'] and mt != 'leg2'] +
+                       [(1, -P[k], k) for k in ('Over 2.5', 'GG') if P[k] >= C.sb_need(k) and mt != 'leg2'] +
                        [(2, -P[k], k) for k in ('1Χ', 'Χ2') if P[k] >= C.SB_NEED['dc']])
         k = cands[0][2] if cands else None
         res.update(lh=round(lh, 2), la=round(la, 2), top='%d-%d' % P['top'], fav=None,
@@ -436,20 +425,80 @@ def analyse(m, fd, now_ts, mk=None, g=None):
                    pick=k, pp=round(P[k], 3) if k else None, verdict='avoid' if not k else 'play',
                    tops=[f'{i}-{j}' for _, i, j in sorted(((M[i][j], i, j) for i in range(n) for j in range(n) if C.sb_grade(k, i, j)), reverse=True)[:3]] if k else None)
     if isinstance(res.get('_ai'), dict): res['_ai'].update(mt=mt, **({'neutral': 1} if neutral else {}), **({'lead1': list(lead1)} if lead1 else {}))
+    mix(m, mk, res, mt, lead1)
+    if h2h_over(h2hs): res['h2o'] = 1
     try:
         xd = xinfo(m, g, h2hs)
         if xd: res['xd'] = xd
     except Exception as e:
         print('xinfo', m.get('c'), e)
     facts_check(CUR['d'], m, res)
-    # αποδόσεις: ΜΟΝΟ για να κρυφτεί ό,τι είναι κάτω από 1.30 (ο άσσος/διπλός από το κουπόνι)
+    # απόδοση της πρότασης· κάτω από 1.30 δεν προτείνεται
     if res.get('pick'):
-        res['odd'] = C.sb_odd_of(m, mk, res['pick'])  # 1/Χ/2 από το κουπόνι, 1Χ/Χ2/Over/GG από τις αγορές του Agones
+        res['odd'] = C.sb_odd_of(m, mk, res['pick'])
         res['verdict'] = 'low' if (res['odd'] and res['odd'] < 1.30) else 'play'
     res['ls'] = lists_of(m, mk, res)
     return res
 
-LIST_NEED = 60   # Over 2.5 / Γκολ-Γκολ: 60%+ (στρογγυλεμένο), όπως οι καρτέλες της εφαρμογής
+# ---------- Τελική πιθανότητα: 65% αποδόσεις ΟΠΑΠ + 35% η ανάλυση (23/12) ----------
+# Δοκιμή σε 31.447 αγώνες (19 πρωταθλήματα, 2019-2026, και 2.315 φετινούς): οι αποδόσεις μόνες είναι η πιο ακριβής
+# εκτίμηση, η ανάλυση μόνη η λιγότερο· ο συνδυασμός 65/35 έβγαλε τις περισσότερες σωστές προτάσεις (≈69-71% έναντι 61-64%).
+# Φόρμα, γκολ υπέρ/κατά, εντός/εκτός και προϊστορία μετράνε μέσα στην ανάλυση (και για τις δύο ομάδες)· δεν υπάρχει πια
+# κανόνας «καλή φόρμα → νίκη». Χωρίς αποδόσεις (π.χ. εκτός κουπονιού) μένει μόνο η ανάλυση.
+W_MKT = 0.65
+def market_q(m, mk):
+    q = {}
+    o = m.get('o') or []
+    if len(o) == 3 and all(x and x > 1 for x in o):
+        s = sum(1 / x for x in o); q1, qx, q2 = (1 / x / s for x in o)
+        q.update({'1': q1, 'Χ': qx, '2': q2, '1Χ': q1 + qx, 'Χ2': qx + q2})
+    for key, k in (('ou', 'Over 2.5'), ('gg', 'GG')):
+        v = (mk or {}).get(key)
+        if v and len(v) == 2 and all(x and x > 1 for x in v):
+            q[k] = (1 / v[0]) / (1 / v[0] + 1 / v[1])
+    return q
+
+def odd_est(m, mk, k):
+    """Απόδοση επιλογής· αν λείπει η διπλή ευκαιρία, εκτίμηση από το 1Χ2 του κουπονιού (μόνο για τον έλεγχο του 1.30)."""
+    o = C.sb_odd_of(m, mk, k)
+    if o or k not in ('1Χ', 'Χ2'): return o
+    x = m.get('o') or []
+    if len(x) == 3 and all(v and v > 1 for v in x):
+        a, b = (x[0], x[1]) if k == '1Χ' else (x[1], x[2])
+        return round(1 / (1 / a + 1 / b), 2)
+    return None
+
+def h2h_over(h2hs):
+    """⭐ στο Over 2.5: 2+ προηγούμενες αναμετρήσεις (οι 6 πιο πρόσφατες) και Over στο 60%+ από αυτές."""
+    h = list(h2hs or [])[:6]
+    return len(h) >= 2 and sum(a + b >= 3 for a, b in h) / len(h) >= 0.6
+
+def mix(m, mk, res, mt, lead1):
+    if res.get('verdict') == 'pending' or not res.get('p') or res.get('nopick'): return
+    Q = market_q(m, mk)
+    if not Q: return
+    P0 = dict(res['p']); P0['1Χ'] = P0['1'] + P0['Χ']; P0['Χ2'] = P0['Χ'] + P0['2']
+    P = {k: (W_MKT * Q[k] + (1 - W_MKT) * P0[k]) if k in Q else P0[k] for k in P0}
+    res['pa'] = {k: res['p'][k] for k in ('1', 'Χ', '2', 'Over 2.5', 'GG') if k in res['p']}   # η ανάλυση μόνη (για τον έλεγχο)
+    res['p'] = {k: round(P[k], 3) for k in ('1', 'Χ', '2', 'Over 2.5', 'GG', 'Over 1.5') if k in P}
+    res['mix'] = 1
+    no_goals = mt == 'leg2' and lead1 and abs(lead1[0] - lead1[1]) >= 2
+    cands = sorted([(0, -P[k], k) for k in ('1', '2') if P[k] >= C.sb_need(k)] +
+                   [(1, -P[k], k) for k in ('Over 2.5', 'GG') if P[k] >= C.sb_need(k) and not no_goals] +
+                   [(2, -P[k], k) for k in ('1Χ', 'Χ2') if P[k] >= C.sb_need(k)])
+    k = next((c[2] for c in cands if (odd_est(m, mk, c[2]) or 9) >= 1.30), cands[0][2] if cands else None)
+    res.update(pick=k, pp=round(P[k], 3) if k else None, odd=None, verdict='avoid' if not k else 'play', fav=None)
+    if k and 'lh' in res:
+        M = C.sb_matrix(res['lh'], res['la']); n = len(M)
+        res['tops'] = [f'{i}-{j}' for _, i, j in sorted(((M[i][j], i, j) for i in range(n) for j in range(n) if C.sb_grade(k, i, j)), reverse=True)[:3]]
+    elif not k: res['tops'] = None
+    # 🛡️ Σίγουρα: διπλή ευκαιρία 80%+ με απόδοση 1.10-1.29 (πιάνει ~81-85%, αλλά χάνεται ~1 στις 6· όχι κανονική πρόταση)
+    for dk in ('1Χ', 'Χ2'):
+        o = C.sb_odd_of(m, mk, dk)
+        if P[dk] >= 0.80 and o and 1.10 <= o < 1.30 and (res.get('sg') is None or P[dk] > res['sg'][1]):
+            res['sg'] = [dk, round(P[dk], 3), o]
+
+LIST_NEED = {'Over 2.5': 62, 'GG': 66}   # ίδια όρια με τις προτάσεις
 def lists_of(m, mk, res):
     """Σε ποιες λίστες της εφαρμογής μπαίνει ο αγώνας: 'o' Over 2.5, 'gg' Γκολ-Γκολ → [πιθανότητα, απόδοση].
     Ίδιοι κανόνες με τις καρτέλες: 60%+ και όχι απόδοση κάτω από 1.30. Το Χ βγαίνει χωριστά (xsys.py)."""
@@ -460,7 +509,7 @@ def lists_of(m, mk, res):
     for key, k in (('o', 'Over 2.5'), ('gg', 'GG')):
         if not goals_ok: break
         p = P.get(k)
-        if p is None or round(p * 100) < LIST_NEED: continue
+        if p is None or round(p * 100) < LIST_NEED[k]: continue
         o = C.sb_odd_of(m, mk, k)
         if o and o < 1.30: continue
         out[key] = [round(p, 3), o]
@@ -496,6 +545,8 @@ def archive(d, c, R, M, now, MK=None):
             e.clear()
             e.update(h=m['h'], a=m['a'], t=m['t'], l=m.get('l', ''), x=1 if m.get('xo') else 0)
             if a.get('pick'): e.update(k=a['pick'], p=a.get('pp'), o=a.get('odd'), v=a.get('verdict'))
+            if a.get('sg'): e['sg'] = a['sg']   # 🛡️ Σίγουρα (διπλή ευκαιρία 80%+, απόδοση 1.10-1.29)
+            if a.get('h2o'): e['h2o'] = 1
             if a.get('ls'):   # λίστες Over 2.5 / Γκολ-Γκολ / Χ και η κρίση του AI (1 συμφωνεί, 0 διαφωνεί)
                 e['ls'] = a['ls']
                 mk = {kk: v[0] for kk, v in (AM.get(k) or {}).items() if kk in a['ls'] and isinstance(v, list)}
