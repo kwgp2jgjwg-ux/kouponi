@@ -277,12 +277,17 @@ def analyse(m, fd, now_ts, mk=None, g=None):
     TH, TA = team_rows(lh_all, hid), team_rows(la_all, aid)
     H, A = lg(TH), lg(TA)
     basis = None; bcc = [cc, cc]
-    if len(H) < 4 or len(A) < 4:
+    if len(H) < 4 or len(A) < 4 or CUP_RE.search(comp or ''):
+        # κύπελλο: κάθε ομάδα κρίνεται ΠΑΝΤΑ από το πρωτάθλημά της (με διόρθωση κατηγορίας), όχι από τους λίγους αγώνες κυπέλλου
         # κύπελλο, μπαράζ, ομάδες άλλης κατηγορίας ή αρχή σεζόν: κάθε ομάδα κρίνεται από το δικό της πρωτάθλημα·
         # αν δεν έχει ούτε εκεί αγώνες, από όλους τους επίσημους αγώνες της. Μετράει ό,τι υπάρχει.
         def own(rows):
             from collections import Counter
             rr = [r for r in rows if r['ts'] < now_ts and r['ts'] > now_ts - 365 * DAY and 'friendly' not in (r['comp'] or '').lower()]
+            # το πρωτάθλημα της ΤΡΕΧΟΥΣΑΣ σεζόν (μετά την καλοκαιρινή διακοπή), όχι κύπελλα: μια ομάδα που υποβιβάστηκε
+            # κρίνεται από τη νέα της κατηγορία (π.χ. ΑΕΛ 2026-27 στη Super League 2, όχι στη Super League της περασμένης σεζόν)
+            cur = [r for r in season(sorted(rr, key=lambda r: -r['ts'])) if not CUP_RE.search(r['comp'] or '')]
+            if cur: rr = cur
             c = Counter((r['cc'], r['comp']) for r in rr)
             if not c: return [], None
             best = max(c, key=lambda k: (c[k], max(r['ts'] for r in rr if (r['cc'], r['comp']) == k)))
