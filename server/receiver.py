@@ -580,11 +580,11 @@ def claude_call(system, text, tool, max_tokens=1200, search=0):
     UT = {'in': 0, 'out': 0, 'search': 0, 'usd': 0.0}
     def call(msgs, use_search):
         tools = [tool] + ([{'type': 'web_search_20250305', 'name': 'web_search', 'max_uses': search}] if use_search else [])
-        payload = {'model': 'claude-sonnet-5-5', 'max_tokens': max_tokens, 'system': system + (STYLE + ((NEWS_RULES if use_search else '') + lessons_text() if tool['name'] != 'kypello' else '') if tool['name'] != 'mathimata' else ''),
+        payload = {'model': 'claude-sonnet-5-5', 'max_tokens': max_tokens, 'system': system + (STYLE + ((NEWS_RULES if use_search else '') + lessons_text() if tool['name'] != 'kypello' else '') if tool['name'] not in ('mathimata', 'kanonesai') else ''),
                    'messages': msgs, 'tools': tools, 'tool_choice': {'type': 'auto'}}
         req = urllib.request.Request('https://api.anthropic.com/v1/messages', method='POST', data=json.dumps(payload).encode(),
                                      headers={'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'})
-        rr = json.loads(urllib.request.urlopen(req, timeout=180).read().decode())
+        rr = json.loads(urllib.request.urlopen(req, timeout=420 if max_tokens > 4000 else 180).read().decode())
         u = rr.get('usage') or {}; c = usd_of(u); cost_add(c)   # κάθε κλήση χρεώνεται (και οι συνέχειες μεγάλης αναζήτησης)
         UT['in'] += (u.get('input_tokens') or 0) + (u.get('cache_read_input_tokens') or 0) + (u.get('cache_creation_input_tokens') or 0)
         UT['out'] += u.get('output_tokens') or 0; UT['search'] += (u.get('server_tool_use') or {}).get('web_search_requests') or 0; UT['usd'] += c
@@ -1302,12 +1302,57 @@ def ai_reok():
             json.dump(ALL, open(AI_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(AI_OUT + '.tmp', AI_OUT)
             print('ai-reok', ch)
 
+# ===== Βιβλίο κανόνων του AI (23/12): το AI μελετά 7,5 χρόνια αγώνων (πίνακες «τι πραγματικά έγινε») και γράφει ΜΟΝΟ ΤΟΥ τα κριτήριά του.
+# Γράφεται μία φορά (ή όταν αλλάξει η έκδοση)· δεν χρησιμοποιείται ακόμη στην εφαρμογή — πρώτα δοκιμή στην κρυφή σεζόν 2025/26 και έγκριση.
+AIRULES_OUT, AIRULES_V = '/var/www/smartbet/data/airules.json', 1
+AIRULES_PROMPT = """Είσαι αναλυτής ποδοσφαίρου και στατιστικής. Σου δίνω πίνακες από χιλιάδες πραγματικούς αγώνες (σεζόν 2019/20–2024/25): για κάθε ζώνη πιθανότητας των αποδόσεων και για κάθε κριτήριο, πόσοι αγώνες ήταν, πόσο ΒΓΗΚΕ στην πράξη και πόσο ΕΛΕΓΑΝ οι αποδόσεις.
+Δουλειά σου: να φτιάξεις ΜΟΝΟΣ ΣΟΥ το δικό σου βιβλίο κανόνων για να διαβάζεις σωστά κάθε αγώνα, στα 4 είδη: νίκη φαβορί (w), διπλή ευκαιρία φαβορί (d), Over/Under 2.5 (o), Γκολ-Γκολ (g).
+Αρχές:
+- Οι αποδόσεις είναι ήδη πολύ καλές. Κράτα ΜΟΝΟ κριτήρια όπου το «βγήκε» ξεφεύγει σταθερά από το «έλεγαν» (όχι τυχαία: αρκετοί αγώνες, ίδια κατεύθυνση σε γειτονικές ζώνες). Αν ένα κριτήριο δεν προσθέτει τίποτα, γράψ' το στα «απορρίπτω» και μην το χρησιμοποιείς.
+- Κάθε κανόνας: σε ποιο είδος, ποιοι όροι (μόνο με τα κριτήρια της λίστας), και μία «διόρθωση» σε ποσοστιαίες μονάδες πάνω στην πιθανότητα των αποδόσεων (π.χ. +3 ή -4). Για το Γκολ-Γκολ, όπου δεν υπάρχουν αποδόσεις, δώσε κανόνες «βάσης» με απόλυτη πιθανότητα και μετά διορθώσεις.
+- Μην επινοείς νούμερα: κάθε κανόνας να στηρίζεται σε συγκεκριμένες γραμμές των πινάκων (γράψε πόσους αγώνες).
+- Γράψε και μια σύντομη σύνοψη στα ελληνικά, απλά, για έναν παίκτη που δεν είναι τεχνικός: τι έμαθες, ποια κριτήρια μετράνε και ποια όχι.
+Κριτήρια που μπορείς να χρησιμοποιήσεις (ακριβώς με αυτά τα ονόματα):
+pF = πιθανότητα νίκης φαβορί από τις αποδόσεις (0–1) · pFD = πιθανότητα διπλής φαβορί (0–1) · pO = πιθανότητα Over 2.5 από τις αποδόσεις (0–1)
+fdiff = φόρμα φαβορί μείον αντιπάλου (πόντοι/αγώνα, τελευταίοι 8) · fav_home = 1 αν το φαβορί είναι εντός, 0 εκτός
+vF = πόντοι/αγώνα φαβορί στους τελευταίους 5 στην ίδια έδρα · vO = το ίδιο για τον αντίπαλο
+h2n = αναμετρήσεις μεταξύ τους (έως 6) · h2F_share = μερίδιο νικών φαβορί σε αυτές · h2O_share = μερίδιο Over · h2B_share = μερίδιο Γκολ-Γκολ
+posdiff = θέση αντιπάλου μείον θέση φαβορί · top = 1 αν είναι κορυφαίο πρωτάθλημα (Αγγλία/Ισπανία/Ιταλία/Γερμανία/Γαλλία 1η κατηγορία)
+o25 = μέσο ποσοστό Over των δύο ομάδων (τελευταίοι 8) · btts = μέσο ποσοστό Γκολ-Γκολ των δύο (τελευταίοι 8) · gsum = μέσος όρος γκολ στα ματς τους (τελευταίοι 8) · absfdiff = απόλυτη διαφορά φόρμας
+Όροι: για κάθε κριτήριο «από» (μεγαλύτερο ή ίσο) και/ή «έως» (μικρότερο). Απάντησε ΜΟΝΟ με το εργαλείο kanonesai."""
+AIRULES_TOOL = {'name': 'kanonesai', 'description': 'Το βιβλίο κανόνων του AI', 'input_schema': {'type': 'object', 'properties': {
+    'synopsi': {'type': 'string', 'description': 'Σύνοψη στα ελληνικά, απλή, έως 12 γραμμές'},
+    'kanones': {'type': 'array', 'items': {'type': 'object', 'properties': {
+        'eidos': {'type': 'string', 'enum': ['w', 'd', 'o', 'g']},
+        'typos': {'type': 'string', 'enum': ['diorthosi', 'vasi'], 'description': 'diorthosi: μονάδες πάνω στην πιθανότητα των αποδόσεων· vasi: απόλυτη πιθανότητα (μόνο για g)'},
+        'oroi': {'type': 'array', 'items': {'type': 'object', 'properties': {'k': {'type': 'string'}, 'apo': {'type': 'number'}, 'eos': {'type': 'number'}}, 'required': ['k']}},
+        'timi': {'type': 'number', 'description': 'διόρθωση σε μονάδες (π.χ. 3 ή -4) ή απόλυτη πιθανότητα % για vasi'},
+        'agones': {'type': 'integer', 'description': 'πόσοι αγώνες των πινάκων στηρίζουν τον κανόνα'},
+        'giati': {'type': 'string'}}, 'required': ['eidos', 'typos', 'oroi', 'timi', 'agones', 'giati']}},
+    'aporripto': {'type': 'array', 'items': {'type': 'string'}, 'description': 'κριτήρια που δεν προσθέτουν τίποτα και γιατί'}},
+    'required': ['synopsi', 'kanones', 'aporripto']}}
+def airules_build():
+    try: cur = json.load(open(AIRULES_OUT, encoding='utf-8'))
+    except Exception: cur = {}
+    if cur.get('v') == AIRULES_V and cur.get('kanones'): return
+    if cur.get('v') == AIRULES_V and time.time() - (cur.get('try') or 0) < 3600: return   # αποτυχία: ξαναδοκιμάζει σε μία ώρα
+    T = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ai_tables.json'), encoding='utf-8'))
+    json.dump({'v': AIRULES_V, 'try': time.time()}, open(AIRULES_OUT, 'w', encoding='utf-8'))
+    j, err = claude_call(AIRULES_PROMPT, json.dumps(T, ensure_ascii=False), AIRULES_TOOL, 7000)
+    if err or not j or not j.get('kanones'):
+        json.dump({'v': AIRULES_V, 'try': time.time(), 'err': err or 'χωρίς κανόνες'}, open(AIRULES_OUT, 'w', encoding='utf-8'), ensure_ascii=False); print('airules', err); return
+    j.update(v=AIRULES_V, at=ath_now().strftime('%Y-%m-%dT%H:%M'), from_matches=T.get('σύνολο_αγώνων'))
+    json.dump(j, open(AIRULES_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, indent=1); os.replace(AIRULES_OUT + '.tmp', AIRULES_OUT)
+    print('airules ok', len(j['kanones']))
+
 def ai_upgrade_loop():
     time.sleep(90)
     try:   # ο παλιός κανόνας Χ δεν υπάρχει πια: σβήνονται οι παλιές κρίσεις AI για «Χ»
         import xsys; xsys.cleanup()
     except Exception as e: print('x-cleanup', e)
     while True:
+        try: airules_build()
+        except Exception as e: print('airules', e)
         try: ai_reok()
         except Exception as e: print('ai-reok', e)
         try: ai_upgrade()
