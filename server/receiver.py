@@ -1304,7 +1304,7 @@ def ai_reok():
 
 # ===== Βιβλίο κανόνων του AI (23/12): το AI μελετά 7,5 χρόνια αγώνων (πίνακες «τι πραγματικά έγινε») και γράφει ΜΟΝΟ ΤΟΥ τα κριτήριά του.
 # Γράφεται μία φορά (ή όταν αλλάξει η έκδοση)· δεν χρησιμοποιείται ακόμη στην εφαρμογή — πρώτα δοκιμή στην κρυφή σεζόν 2025/26 και έγκριση.
-AIRULES_OUT, AIRULES_V = '/var/www/smartbet/data/airules.json', 1
+AIRULES_OUT, AIRULES_V = '/var/www/smartbet/data/airules.json', 2
 AIRULES_PROMPT = """Είσαι αναλυτής ποδοσφαίρου και στατιστικής. Σου δίνω πίνακες από χιλιάδες πραγματικούς αγώνες (σεζόν 2019/20–2024/25): για κάθε ζώνη πιθανότητας των αποδόσεων και για κάθε κριτήριο, πόσοι αγώνες ήταν, πόσο ΒΓΗΚΕ στην πράξη και πόσο ΕΛΕΓΑΝ οι αποδόσεις.
 Δουλειά σου: να φτιάξεις ΜΟΝΟΣ ΣΟΥ το δικό σου βιβλίο κανόνων για να διαβάζεις σωστά κάθε αγώνα, στα 4 είδη: νίκη φαβορί (w), διπλή ευκαιρία φαβορί (d), Over/Under 2.5 (o), Γκολ-Γκολ (g).
 Αρχές:
@@ -1319,7 +1319,8 @@ vF = πόντοι/αγώνα φαβορί στους τελευταίους 5 σ
 h2n = αναμετρήσεις μεταξύ τους (έως 6) · h2F_share = μερίδιο νικών φαβορί σε αυτές · h2O_share = μερίδιο Over · h2B_share = μερίδιο Γκολ-Γκολ
 posdiff = θέση αντιπάλου μείον θέση φαβορί · top = 1 αν είναι κορυφαίο πρωτάθλημα (Αγγλία/Ισπανία/Ιταλία/Γερμανία/Γαλλία 1η κατηγορία)
 o25 = μέσο ποσοστό Over των δύο ομάδων (τελευταίοι 8) · btts = μέσο ποσοστό Γκολ-Γκολ των δύο (τελευταίοι 8) · gsum = μέσος όρος γκολ στα ματς τους (τελευταίοι 8) · absfdiff = απόλυτη διαφορά φόρμας
-Όροι: για κάθε κριτήριο «από» (μεγαλύτερο ή ίσο) και/ή «έως» (μικρότερο). Απάντησε ΜΟΝΟ με το εργαλείο kanonesai."""
+Όροι: για κάθε κριτήριο «από» (μεγαλύτερο ή ίσο) και/ή «έως» (μικρότερο).
+Σύντομα: έως 30 κανόνες, «γιατί» έως 15 λέξεις ο καθένας, σύνοψη έως 10 γραμμές. Απάντησε ΜΟΝΟ με το εργαλείο kanonesai."""
 AIRULES_TOOL = {'name': 'kanonesai', 'description': 'Το βιβλίο κανόνων του AI', 'input_schema': {'type': 'object', 'properties': {
     'synopsi': {'type': 'string', 'description': 'Σύνοψη στα ελληνικά, απλή, έως 12 γραμμές'},
     'kanones': {'type': 'array', 'items': {'type': 'object', 'properties': {
@@ -1338,7 +1339,7 @@ def airules_build():
     if cur.get('v') == AIRULES_V and time.time() - (cur.get('try') or 0) < 3600: return   # αποτυχία: ξαναδοκιμάζει σε μία ώρα
     T = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ai_tables.json'), encoding='utf-8'))
     json.dump({'v': AIRULES_V, 'try': time.time()}, open(AIRULES_OUT, 'w', encoding='utf-8'))
-    j, err = claude_call(AIRULES_PROMPT, json.dumps(T, ensure_ascii=False), AIRULES_TOOL, 7000)
+    j, err = claude_call(AIRULES_PROMPT, json.dumps(T, ensure_ascii=False), AIRULES_TOOL, 16000)
     if err or not j or not j.get('kanones'):
         json.dump({'v': AIRULES_V, 'try': time.time(), 'err': err or 'χωρίς κανόνες'}, open(AIRULES_OUT, 'w', encoding='utf-8'), ensure_ascii=False); print('airules', err); return
     j.update(v=AIRULES_V, at=ath_now().strftime('%Y-%m-%dT%H:%M'), from_matches=T.get('σύνολο_αγώνων'))
