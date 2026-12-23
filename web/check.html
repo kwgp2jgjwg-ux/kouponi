@@ -135,6 +135,22 @@ async function run(){
       add('ok', `Αναβολές / ακυρώσεις / διακοπές: ${offs.length}` + (offs.length ? ' — φαίνονται με κόκκινη ετικέτα, στα δελτία μετράνε 1.00' : ''), offs.join('\n')) }
     chk(!le.length, `🔴 Live: δείχνει ακριβώς τους αγώνες του κουπονιού που παίζονται τώρα (${ln})`, le.join('\n'));
     add(lost.length ? 'warn' : 'ok', 'Ζωντανό σκορ: κάθε αγώνας του κουπονιού που άρχισε φαίνεται στο Live' + (lost.length ? ' (λείπουν ' + lost.length + ')' : ''), lost.join('\n')) }
+  { // «Μόνο κουπόνι»: κανένας αγώνας εκτός κουπονιού σε καμία καρτέλα, στο Χ, στο δελτίο ημέρας, στο AI ομάδων, στον απολογισμό
+    const ce = [], isX = f('isX'), xOf = f('xOf'); let nv = 0; S.onlyCp = true;
+    for (const d of days){ S.day = d;
+      for (const [flt, gv] of [['all'], ['play'], ['win'], ['goals', 'over'], ['goals', 'gg'], ['safe'], ['fav'], ['live'], ['fin'], ['my']]){ S.flt = flt; S.gView = gv;
+        for (const r of f('rowsFor')(d).R){ nv++; if (isX(r.m)) ce.push(`${d} ${flt}${gv ? '/' + gv : ''}: ${r.m.h}–${r.m.a} εκτός κουπονιού`) } }
+      const dl = f('dailyOf')(d); for (const l of (dl && dl.legs) || []){ nv++; if (xOf(d, l.c)) ce.push(`${d} Δελτίο ημέρας: ${l.h}–${l.a} εκτός κουπονιού`) }
+      for (const l of f('favAiLegs')(d, true)){ nv++; if (xOf(d, l.c)) ce.push(`${d} AI ομάδων: ${l.h}–${l.a} εκτός κουπονιού`) }
+      const xh = f('xTabHtml')(); if (/όλοι οι αγώνες/.test(xh)) ce.push(`${d} Χ: φαίνεται το σύστημα «όλοι οι αγώνες»`);
+      if (/<div class="x">εκτός<br>κουπ\.<\/div>/.test(xh)) ce.push(`${d} Χ: αγώνας εκτός κουπονιού`) }
+    for (const v of ['sb', 'o', 'gg', 'x', 'ai', 'aifav']){ S.resV = v; f('renderRes')(); const mainH = W.document.getElementById('main').innerHTML;
+      if (!/id="onlyCp"/.test(mainH)) ce.push(`Απολογισμός ${v}: λείπει ο διακόπτης «Μόνο κουπόνι»`);
+      if (/<div class="x">εκτός(<br>κουπ\.)?<\/div>/.test(mainH)) ce.push(`Απολογισμός ${v}: αγώνας εκτός κουπονιού στη λίστα`);
+      if (v !== 'x' && /πόσα|σωστ/.test(mainH) && !/Κουπόνι πρακτορείου/.test(mainH) && /<div class="big">/.test(mainH)) ce.push(`Απολογισμός ${v}: λείπουν τα στατιστικά κουπόνι / εκτός`);
+      if (v === 'x' && !/🎫 Κουπόνι/.test(mainH)) ce.push('Απολογισμός Χ: λείπουν τα στατιστικά κουπόνι / εκτός') }
+    S.onlyCp = save.onlyCp; S.resV = undefined; try{ f('renderGames')() }catch(e){}
+    chk(!ce.length, `«Μόνο κουπόνι»: κανένας αγώνας εκτός κουπονιού σε καρτέλες, Χ, δελτίο ημέρας, AI ομάδων και απολογισμό (${nv} έλεγχοι)`, ce.slice(0, 20).join('\n')) }
   Object.assign(S, save);
 
   { // Κανόνες ανά τύπο αγώνα (πρωτάθλημα / κύπελλο / ρεβάνς / τελικός) — μόνο οι νέοι κανόνες

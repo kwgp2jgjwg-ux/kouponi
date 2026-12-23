@@ -254,6 +254,16 @@ function secs(d, L){const st = r => {const l = live(d, r.m); if (l && OFF[l.st])
   const R = [...G[0].map(r => ({...r, sec: 0})), ...G[1].map(r => ({...r, sec: 1})), ...G[2].map(r => ({...r, sec: 2})), ...G[3].map(r => ({...r, sec: 2}))];
   return {R, sum: H.length ? `${esc(dayLbl(d))}: <b>${w} από ${H.length}</b> βγήκαν` : ''}}
 const isX = m => m.xo || m.c >= 100000;
+// εκτός κουπονιού για αγώνα που ξέρουμε μόνο τον κωδικό (και παλιές μέρες από το αρχείο)
+const xOf = (d, c) => {const m = (D.cp[d]?.matches || []).find(x => String(x.c) === String(c)); if (m) return !!isX(m); const e = ((D.arch || {})[d] || {})[c]; return !!((e && e.x) || +c >= 100000)};
+const cpOk = (d, c) => !S.onlyCp || !xOf(d, c);
+// στατιστικά επιτυχίας: Κουπόνι / Εκτός κουπονιού (πάντα και τα δύο, όποιο κι αν είναι το «Μόνο κουπόνι»)
+const pct = (w, n) => n ? Math.round(100 * w / n) + '%' : '—';
+function splitBox(L, what){   // L: [{x: bool, ok: true/false}] μόνο όσα κρίθηκαν
+  const a = L.filter(r => !r.x), b = L.filter(r => r.x), w = Q => Q.filter(r => r.ok).length;
+  if (!L.length) return '';
+  const T = S.onlyCp ? a : L, big = T.length ? `<div class="big"><div class="c ${pclass(w(T)/T.length)}">${pct(w(T), T.length)}</div><div><b>${w(T)} από ${T.length} σωστά</b><span>${what}${S.onlyCp ? ' · μόνο κουπόνι' : ''}</span></div></div>` : `<div class="why" style="margin-top:0">Δεν έχει κριθεί ακόμη αγώνας του κουπονιού.</div>`;
+  return `<div class="sec" style="margin:0 0 8px">${big}<div class="kv" style="margin-top:10px"><span>🎫 Κουπόνι πρακτορείου</span><b>${w(a)}/${a.length} · ${pct(w(a), a.length)}</b></div><div class="kv"><span>🌍 Εκτός κουπονιού</span><b>${w(b)}/${b.length} · ${pct(w(b), b.length)}</b></div></div>`}
 const nrm = s => String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/ς/g,'σ').replace(/[^a-z0-9α-ω]+/g,' ').trim();
 const fav = n => {const k = nrm(n); return !!k && S.favs.some(x => nrm(x) === k)};
 const pclass = p => p >= .75 ? '' : p >= .62 ? 'm' : 'lo';
@@ -334,7 +344,9 @@ function aiNo(d, c, k){const mk = MKEY[k], am = (((D.am || {})[d] || {})[c] || {
   if (mk && am[mk] && am[mk][0] === 0) return true;
   const ai = ((D.ai || {})[d] || {})[c]; return !!(ai && ai.k && ai.k !== k && !mk)}
 /* ===== 🎯 Δελτίο ημέρας (server: data/daily.json): 2-3 επιλογές που συμφωνούν ανάλυση και AI, απόδοση γύρω στο 2.00 ===== */
-function dailyBox(d){const L = (D.daily || {})[d]; if (!L || !(L.legs || []).length) return d === ymd(0) && D.daily ? '<div class="sec dly" style="margin:0 0 10px"><h4>🎯 Δελτίο ημέρας</h4><div class="why" style="margin-top:0">Δεν βρέθηκαν ακόμη 2-3 επιλογές που να συμφωνούν ανάλυση και AI με απόδοση γύρω στο 2.00. Ξαναψάχνεται αυτόματα κάθε λίγα λεπτά.</div></div>' : '';
+// «Μόνο κουπόνι»: το δελτίο ημέρας μόνο από αγώνες του κουπονιού (server: daily.json[d].cp)
+function dailyOf(d){const L0 = (D.daily || {})[d]; return S.onlyCp && L0 ? (L0.cp || ((L0.legs || []).every(l => !xOf(d, l.c)) ? L0 : null)) : L0}
+function dailyBox(d){const L = dailyOf(d); if (!L || !(L.legs || []).length) return d === ymd(0) && D.daily ? '<div class="sec dly" style="margin:0 0 10px"><h4>🎯 Δελτίο ημέρας</h4><div class="why" style="margin-top:0">Δεν βρέθηκαν ακόμη 2-3 επιλογές που να συμφωνούν ανάλυση και AI με απόδοση γύρω στο 2.00. Ξαναψάχνεται αυτόματα κάθε λίγα λεπτά.</div></div>' : '';
   const st = L.legs.map(l => {const m = (D.cp[d]?.matches || []).find(x => x.c === l.c); const v = m && live(d, m); return v && (v.st === 'post' || v.st === 'canc') ? 'void' : v && v.st === 'fin' ? settle(l.k, v.hg, v.ag) : null});
   const res = st.includes(false) ? '<b class="lost">✗ χάθηκε</b>' : st.every(x => x === true || x === 'void') && st.includes(true) ? '<b class="won">✓ κέρδισε</b>' : '';
   return `<div class="sec dly" style="margin:0 0 10px"><h4>🎯 Δελτίο ημέρας ${res}</h4><div class="lg" style="white-space:normal">Επιλογές που συμφωνούν η ανάλυση και το AI · απόδοση <b>${f2(L.odd)}</b> · πιθανότητα να βγει όλο ${Math.round(L.p * 100)}%</div>
@@ -349,7 +361,7 @@ function pinsAll(){const P = S.pins || (S.pins = ls.get('pins', {})), y = ymd(0)
 function pinBtn(d, m){if (d < ymd(0)) return ''; const on = !!pinsAll()[d + '|' + m.c];
   return `<button class="bell pin${on ? ' on' : ''}" data-pin="${d}|${m.c}" aria-label="${on ? 'Βγάλε από το My Live' : 'Βάλε στο My Live'}">📌</button>`}
 function myRows(){const K = new Set([...Object.keys(pinsAll()), ...(GATE.chk ? [] : Object.keys(followAll()))]), out = [];
-  for (const k of K){const [d, c] = k.split('|'); if (d < ymd(0)) continue; const m = (D.cp[d]?.matches || []).find(x => String(x.c) === c); if (m) out.push({d, m, ...pick(d, m), P: probs((D.sb[d]||{})[m.c])})}
+  for (const k of K){const [d, c] = k.split('|'); if (d < ymd(0)) continue; const m = (D.cp[d]?.matches || []).find(x => String(x.c) === c); if (m && !(S.onlyCp && isX(m))) out.push({d, m, ...pick(d, m), P: probs((D.sb[d]||{})[m.c])})}
   const rank = r => {const l = live(r.d, r.m); return l && (l.st === 'live' || l.st === 'ht') ? 0 : l && l.st === 'fin' ? 2 : 1};
   return out.sort((x, y) => rank(x) - rank(y) || (rank(x) === 2 ? (y.d + y.m.t).localeCompare(x.d + x.m.t) : (x.d + x.m.t).localeCompare(y.d + y.m.t)) || x.m.c - y.m.c)}
 function finMark(r){const l = live(r.d, r.m); if (!l || l.st !== 'fin' || l.hg == null) return '';
@@ -404,9 +416,10 @@ function xSlip(legs, name){const st = +ls.get('xStake', 0.1) || 0.1;
   S.slips.unshift({name: name + ' · ' + new Date().toLocaleDateString('el-GR', {day: '2-digit', month: '2-digit'}), at: Date.now(), stake: st, sys: '3-4-5-6', sk: 3, cols: 42, sel: legs.map(l => ({d: l.d, c: l.c, k: 'Χ', o: l.o, h: l.h, a: l.a, t: l.t, x: l.x ? 1 : 0}))});
   ls.set('slips', S.slips); pushSync(); toast('🎯 Το σύστημα μπήκε στα δελτία σου')}
 function xTabHtml(){
-  const X = D.xs || {}, dX = (X.day || {})[S.day], st = +ls.get('xStake', 0.1) || 0.1, now = Date.now() / 1000;
-  let H = '<h2 style="margin:6px 2px">Χ της ημέρας</h2>' + (dX ? `<div class="list">${xRow(dX)}</div>` : `<div class="empty">${D.xs ? 'Δεν υπάρχει Χ γι\' αυτή τη μέρα.' : 'Φόρτωση…'}</div>`);
-  H += xSysBlock(X.sys, X.alt, 'sys', '🎯 Σύστημα Χ 3-4-5-6 · όλοι οι αγώνες', 'Δεν υπάρχουν ακόμη 6 Χ με απόδοση 3.00 και κάτω σε όλο το κουπόνι.', st, X.cols || 42);
+  const X = D.xs || {}, st = +ls.get('xStake', 0.1) || 0.1, now = Date.now() / 1000;
+  const dX = S.onlyCp ? ((X.dayc || {})[S.day] || (((X.day || {})[S.day] || {}).x ? null : (X.day || {})[S.day])) : (X.day || {})[S.day];   // «Μόνο κουπόνι»: το Χ της ημέρας από το κουπόνι
+  let H = `<h2 style="margin:6px 2px">Χ της ημέρας${S.onlyCp ? ' · μόνο κουπόνι' : ''}</h2>` + (dX ? `<div class="list">${xRow(dX)}</div>` : `<div class="empty">${D.xs ? 'Δεν υπάρχει Χ γι\' αυτή τη μέρα.' : 'Φόρτωση…'}</div>`);
+  if (!S.onlyCp) H += xSysBlock(X.sys, X.alt, 'sys', '🎯 Σύστημα Χ 3-4-5-6 · όλοι οι αγώνες', 'Δεν υπάρχουν ακόμη 6 Χ με απόδοση 3.00 και κάτω σε όλο το κουπόνι.', st, X.cols || 42);
   H += xSysBlock(X.sysc, X.altc, 'sysc', '🎯 Σύστημα Χ 3-4-5-6 · μόνο κουπόνι πρακτορείου', 'Δεν υπάρχουν ακόμη 6 Χ με απόδοση 3.00 και κάτω στο κουπόνι του πρακτορείου.', st, X.cols || 42);
   return H}
 const XSYS_NM = {sys: '🎯 Σύστημα Χ 3-4-5-6', sysc: '🎯 Σύστημα Χ 3-4-5-6 (κουπόνι)'};
@@ -426,14 +439,23 @@ function xSysBlock(Sy, alt, key, title, none, st, cols){
   return H}
 function xResHtml(){
   const X = D.xs || {}, today = ymd(0);
-  const days = Object.entries(X.day || {}).filter(([d, v]) => v && d <= today).sort((a, b) => b[0].localeCompare(a[0]));
-  const fin = days.filter(([d, v]) => ['hit', 'miss'].includes(xLeg(v).st)), w = fin.filter(([d, v]) => xLeg(v).st === 'hit').length;
-  const hist = (X.hist || []).slice().reverse(), h3 = hist.filter(h => h.hits >= 3).length, spent = hist.reduce((a, h) => a + h.cols, 0), back = hist.reduce((a, h) => a + h.ret, 0);
-  const big = (a, n, t) => n ? `<div class="big"><div class="c ${pclass(a / n + .4)}">${a}/${n}</div><div><b>${t}</b></div></div>` : '';
-  let H = `<div class="note">Η μέτρηση του νέου τρόπου για τα Χ, από τις 23/12/2026.</div>`;
-  H += (fin.length || hist.length) ? `<div class="sec" style="margin:0 0 8px">${big(w, fin.length, 'Χ της ημέρας που βγήκαν')}${hist.length ? `<div class="big" style="margin-top:10px"><div class="c">${h3}/${hist.length}</div><div><b>Συστήματα που έπιασαν 3+</b><span>για 1 € η στήλη: ποντάρισμα ${eur(spent)}, επιστροφή ${eur(back)}</span></div></div>` : ''}</div>` : '';
-  H += '<h2>Χ της ημέρας</h2>' + (days.length ? `<div class="list">${days.map(([d, v]) => xRow(v, 1)).join('')}</div>` : '<div class="empty">Δεν υπάρχουν ακόμη αποτελέσματα.</div>');
-  H += '<h2>Συστήματα Χ 3-4-5-6</h2>' + (hist.length ? hist.map(h => `<div class="sec" style="margin:8px 0"><div class="kv"><b>${esc(dayLbl(h.legs[0].d))} · ${h.kind === 'cp' ? 'κουπόνι' : 'όλοι'} · ${h.hits}/${h.legs.length} Χ</b><span class="${h.hits >= 3 ? 'won' : 'lost'}">${h.hits >= 3 ? 'επιστροφή ' + f2(h.ret) + ' για ' + h.cols + ' στήλες' : 'χάθηκε'}</span></div>${h.legs.map(l => `<div class="fr"><span>${esc(l.h)} – ${esc(l.a)} · ${f2(l.o)}</span><b class="${l.r === 'hit' ? 'won' : l.r === 'miss' ? 'lost' : ''}">${l.r === 'hit' ? '✓' : l.r === 'miss' ? '✗' : l.r === 'void' ? 'αναβολή' : '—'}</b></div>`).join('')}</div>`).join('') : '<div class="empty">Δεν έχει ολοκληρωθεί ακόμη σύστημα.</div>');
+  const dayL = K => Object.entries(X[K] || {}).filter(([d, v]) => v && d <= today).sort((a, b) => b[0].localeCompare(a[0]));
+  const st = v => xLeg(v).st, judged = L => L.filter(v => ['hit', 'miss'].includes(v.st));
+  // στατιστικά: κάθε γραμμή μετράει χωριστά κουπόνι / εκτός κουπονιού / όλα (πάντα, όποιο κι αν είναι το «Μόνο κουπόνι»)
+  const row = (t, L) => {const J = judged(L), a = J.filter(v => !v.x), b = J.filter(v => v.x), w = Q => Q.filter(v => v.st === 'hit').length, c = Q => Q.length ? `${w(Q)}/${Q.length}<br><small>${pct(w(Q), Q.length)}</small>` : '—';
+    return `<tr><td style="text-align:left">${t}</td><td>${c(a)}</td><td>${c(b)}</td><td>${c(J)}</td></tr>`};
+  const D1 = dayL('day').map(([d, v]) => ({x: !!v.x, st: st(v)})), D2 = dayL('dayc').map(([d, v]) => ({x: false, st: st(v)}));
+  const CL = Object.values(X.cl || {}).flatMap(M => Object.values(M)).map(e => ({x: !!e.x, st: e.r, ra: e.ra}));
+  const hist = (X.hist || []).slice().reverse(), sysR = k => {const Hs = hist.filter(h => h.kind === k), n3 = Hs.filter(h => h.hits >= 3).length;
+    return Hs.length ? `${n3}/${Hs.length}<br><small>${eur(Hs.reduce((a, h) => a + h.ret, 0))} από ${eur(Hs.reduce((a, h) => a + h.cols, 0))}</small>` : '—'};
+  let H = `<div class="note">Η μέτρηση του νέου τρόπου για τα Χ, από τις 23/12/2026. Τα στατιστικά κρατιούνται πάντα και για το κουπόνι του πρακτορείου και για τους αγώνες εκτός κουπονιού.</div>`;
+  H += `<div class="sec" style="margin:0 0 8px"><h4>📊 Πόσα Χ βγήκαν</h4><table class="st" style="width:100%;text-align:center"><tr><th style="text-align:left"></th><th>🎫 Κουπόνι</th><th>🌍 Εκτός</th><th>Όλα</th></tr>
+    ${row('Χ της ημέρας', D1)}${row('Χ της ημέρας · μόνο κουπόνι', D2)}${row('Τα 3 καλύτερα Χ κάθε μέρας', CL.filter(v => v.ra && v.ra <= 3))}${row('Όλα τα υποψήφια Χ (απόδοση ≤ 3.00)', CL)}
+    <tr><td style="text-align:left">Συστήματα 3-4-5-6 που έπιασαν 3+<br><small>επιστροφή για 1 € η στήλη</small></td><td>${sysR('cp')}</td><td colspan="2">όλοι: ${sysR('all')}</td></tr></table></div>`;
+  const days = dayL(S.onlyCp ? 'dayc' : 'day');
+  H += `<h2>Χ της ημέρας${S.onlyCp ? ' · μόνο κουπόνι' : ''}</h2>` + (days.length ? `<div class="list">${days.map(([d, v]) => xRow(v, 1)).join('')}</div>` : '<div class="empty">Δεν υπάρχουν ακόμη αποτελέσματα.</div>');
+  const hs = S.onlyCp ? hist.filter(h => h.kind === 'cp') : hist;
+  H += '<h2>Συστήματα Χ 3-4-5-6</h2>' + (hs.length ? hs.map(h => `<div class="sec" style="margin:8px 0"><div class="kv"><b>${esc(dayLbl(h.legs[0].d))} · ${h.kind === 'cp' ? 'κουπόνι' : 'όλοι'} · ${h.hits}/${h.legs.length} Χ</b><span class="${h.hits >= 3 ? 'won' : 'lost'}">${h.hits >= 3 ? 'επιστροφή ' + f2(h.ret) + ' για ' + h.cols + ' στήλες' : 'χάθηκε'}</span></div>${h.legs.map(l => `<div class="fr"><span>${l.x ? '<small>εκτός</small> ' : ''}${esc(l.h)} – ${esc(l.a)} · ${f2(l.o)}</span><b class="${l.r === 'hit' ? 'won' : l.r === 'miss' ? 'lost' : ''}">${l.r === 'hit' ? '✓' : l.r === 'miss' ? '✗' : l.r === 'void' ? 'αναβολή' : '—'}</b></div>`).join('')}</div>`).join('') : '<div class="empty">Δεν έχει ολοκληρωθεί ακόμη σύστημα.</div>');
   return H}
 /* ===== Όλες οι ομάδες που ακολουθώ, με το υπόλοιπο πρόγραμμά τους ===== */
 const WD = ['Κυρ','Δευ','Τρι','Τετ','Πεμ','Παρ','Σαβ'];
@@ -780,8 +802,9 @@ async function aiAsk(id){const [d, c] = id.split('|'); S.aiBusy = id; S.aiErr = 
   S.aiBusy = null; if (S.open && S.open.d + '|' + S.open.c === id && $('sheet').classList.contains('on')) openMatch(d, c, true)}
 /* ===== AI: τι παίζουμε από τις ομάδες μου ===== */
 function favAiBox(d){
-  const ms = (D.cp[d]?.matches || []).filter(m => fav(m.h) || fav(m.a)); if (!ms.length) return '';
-  const up = ms.filter(m => !started(d, m) && pick(d, m).a), F = (D.aifav || {})[d], busy = S.favAiBusy === d;
+  const ms = (D.cp[d]?.matches || []).filter(m => (fav(m.h) || fav(m.a)) && !(S.onlyCp && isX(m))); if (!ms.length) return '';
+  const F0 = (D.aifav || {})[d], F = F0 && S.onlyCp ? {...F0, play: (F0.play || []).filter(e => cpOk(d, e.c)), trap: (F0.trap || []).filter(e => cpOk(d, e.c))} : F0;   // «Μόνο κουπόνι»
+  const up = ms.filter(m => !started(d, m) && pick(d, m).a), busy = S.favAiBusy === d;
   const mOf = c => ms.find(m => String(m.c) === String(c)) || (D.cp[d]?.matches || []).find(m => String(m.c) === String(c));
   const err = S.favAiErr && S.favAiErr.d === d ? `<div class="why" style="margin-top:0">⚠️ ${esc(S.favAiErr.t)}</div>` : '';
   const btn = t => busy ? '<div class="why" style="margin-top:6px">⏳ Το AI κοιτάζει όλους τους αγώνες των ομάδων σου… (περίπου 1 λεπτό)</div>' : `<button class="btn" data-favai="${d}" style="margin-top:8px">${t}</button>`;
@@ -815,7 +838,7 @@ function noteOk(t, legs){const ks = legs.map(l => l.k), m = String(t).match(/(Ov
 function favAiLegs(d, all){const F = (D.aifav || {})[d]; if (!F) return [];
   // όλοι οι αγώνες του «Παίξ' το» είναι διαθέσιμοι· ο χρήστης διαλέγει τι μπαίνει
   const sl = (F.slip.cs || []).map(String);
-  const L = (F.play || []).map(e => {const m = (D.cp[d]?.matches || []).find(x => String(x.c) === String(e.c)); if (!m || started(d, m)) return null; const o = odds(d, m)[e.k]; return o ? {c: m.c, k: e.k, o, h: m.h, a: m.a, low: o < 1.30, ai: !sl.length || sl.includes(String(e.c))} : null}).filter(Boolean);
+  const L = (F.play || []).filter(e => cpOk(d, e.c)).map(e => {const m = (D.cp[d]?.matches || []).find(x => String(x.c) === String(e.c)); if (!m || started(d, m)) return null; const o = odds(d, m)[e.k]; return o ? {c: m.c, k: e.k, o, h: m.h, a: m.a, low: o < 1.30, ai: !sl.length || sl.includes(String(e.c))} : null}).filter(Boolean);
   if (all) return L;
   const sel = (S.favSel || {})[d];   // αρχικά μέσα: όσα πρότεινε το AI για δελτίο και είναι από 1.30 και πάνω
   return L.filter(l => sel ? sel.includes(String(l.c)) : l.ai && !l.low)}
@@ -836,44 +859,51 @@ function aiLearnBox(){const L = D.ailes;
     + ((L.stats && L.stats.crit || []).length ? `<div class="lg" style="margin-top:6px;white-space:normal">Κριτήρια: ${L.stats.crit.map(x => `${esc(x.name)} ${x.v} ${Math.round(100 * x.ok / x.n)}% (${x.ok}/${x.n})`).join(' · ')}</div>` : '')
     + `<ul style="margin:8px 0 0 18px;padding:0">${L.lessons.map(x => `<li style="margin:3px 0">${esc(x)}</li>`).join('')}</ul></div>`}
 function renderResAI(SRC){
-  SRC = SRC || D.ai || {}; const ds = Object.keys(SRC).sort().reverse(), H = []; let W = 0, N = 0, P = 0;
+  SRC = SRC || D.ai || {}; const ds = Object.keys(SRC).sort().reverse(), H = [], ALL = []; let W = 0, N = 0, P = 0;
   for (const d of ds){
-    const R = Object.entries(SRC[d]).map(([c, e]) => {const m = (D.cp[d]?.matches || []).find(x => String(x.c) === c); const sc = ((D.air || {})[d] || {})[c] || (m ? aiScore(d, m) : null);
-      return {c, e, m, sc, ok: sc && e.k ? settle(e.k, sc[0], sc[1]) : null}});
+    const R0 = Object.entries(SRC[d]).map(([c, e]) => {const m = (D.cp[d]?.matches || []).find(x => String(x.c) === c); const sc = ((D.air || {})[d] || {})[c] || (m ? aiScore(d, m) : null);
+      return {c, e, m, sc, x: xOf(d, c), ok: sc && e.k ? settle(e.k, sc[0], sc[1]) : null}});
+    for (const x of R0) if (x.e.k && x.ok !== null) ALL.push(x);   // στατιστικά: πάντα όλοι (κουπόνι + εκτός)
+    const R = R0.filter(x => !(S.onlyCp && x.x));
+    if (!R.length) continue;
     const pl = R.filter(x => x.e.k), fin = pl.filter(x => x.ok !== null), w = fin.filter(x => x.ok).length; W += w; N += fin.length; P += R.length - pl.length;
     H.push(`<h2>${esc(dayLbl(d))}: ${w}/${fin.length} σωστές${fin.length ? ' (' + Math.round(100*w/fin.length) + '%)' : ''}${pl.length - fin.length ? ' · ' + (pl.length - fin.length) + ' σε αναμονή' : ''}</h2><div class="list">${R.sort((x,y) => x.e.t.localeCompare(y.e.t)).map(x => `<div class="row" ${x.m ? `data-open="${d}|${x.c}"` : ''}><div class="cd">${+x.c >= 100000 ? '<div class="x">εκτός</div>' : `<b>${x.c}</b>`}<small>${esc(x.e.t)}</small></div><div><div class="tm">${esc(x.e.h)} – ${esc(x.e.a)}</div><div class="lg">${x.e.k ? esc(PK[x.e.k] || x.e.k) + ' ' + x.e.pc + '%' : 'Δεν παίζεται'}</div></div><div class="pk">${!x.e.k ? (x.sc ? `<span>${x.sc[0]}-${x.sc[1]}</span>` : '') : x.ok === null ? '<span>αναμονή</span>' : `<b class="${x.ok?'won':'lost'}">${x.sc[0]}-${x.sc[1]} ${x.ok?'✓':'✗'}</b>`}</div></div>`).join('')}</div>`);
   }
-  return (N ? `<div class="sec" style="margin:0 0 8px"><div class="big"><div class="c ${pclass(W/N)}">${Math.round(100*W/N)}%</div><div><b>${W} από ${N} σωστές</b><span>όλες οι γνώμες του AI που κρίθηκαν${P ? ` · ${P} «δεν παίζεται»` : ''}</span></div></div></div>` : '') + (H.join('') || '<div class="empty">Δεν έχεις ρωτήσει ακόμη το AI. Άνοιξε έναν αγώνα και πάτα «Ρώτα το AI».</div>')}
+  return splitBox(ALL, 'όλες οι γνώμες του AI που κρίθηκαν' + (P ? ` · ${P} «δεν παίζεται»` : '')) + (H.join('') || '<div class="empty">Δεν έχεις ρωτήσει ακόμη το AI. Άνοιξε έναν αγώνα και πάτα «Ρώτα το AI».</div>')}
 
 /* ===== Απολογισμός: η πρόταση όπως ήταν στην έναρξη κάθε αγώνα και το τελικό σκορ (αρχείο server, 60 μέρες) ===== */
 const RES_L = {o: ['Over 2.5', 'Over 2.5'], gg: ['GG', 'Γκολ-Γκολ']};
 function resList(v){   // Over 2.5 / Γκολ-Γκολ: η λίστα όπως ήταν στην έναρξη και η κρίση του AI
-  const [K, nm] = RES_L[v], ds = Object.keys(D.arch || {}).sort().reverse(), H = []; let W = 0, N = 0, AW = 0, AN = 0;
+  const [K, nm] = RES_L[v], ds = Object.keys(D.arch || {}).sort().reverse(), H = [], ALL = []; let W = 0, N = 0, AW = 0, AN = 0;
   for (const d of ds){
-    const R = Object.entries(D.arch[d]).filter(([c, e]) => e.ls && e.ls[v] && !(S.onlyCp && (e.x || +c >= 100000))).map(([c, e]) => ({c: +c, e, l: e.ls[v], ai: e.ai ? e.ai[v] : undefined, ok: e.s ? settle(K, e.s[0], e.s[1]) : null}));
+    const R0 = Object.entries(D.arch[d]).filter(([c, e]) => e.ls && e.ls[v]).map(([c, e]) => ({c: +c, e, x: !!(e.x || +c >= 100000), l: e.ls[v], ai: e.ai ? e.ai[v] : undefined, ok: e.s ? settle(K, e.s[0], e.s[1]) : null}));
+    for (const x of R0) if (x.ok !== null) ALL.push(x);   // στατιστικά: πάντα κουπόνι + εκτός
+    const R = R0.filter(x => !(S.onlyCp && x.x));
     if (!R.length) continue;
     const fin = R.filter(x => x.ok !== null), nOff = R.filter(x => x.e.off && !x.e.s).length, w = fin.filter(x => x.ok).length, af = fin.filter(x => x.ai === 1), aw = af.filter(x => x.ok).length;
     W += w; N += fin.length; AW += aw; AN += af.length;
     H.push(`<h2>${esc(dayLbl(d))}: ${w}/${fin.length} σωστά${af.length ? ` · με ✓ AI: ${aw}/${af.length}` : ''}${R.length - fin.length - nOff ? ' · ' + (R.length - fin.length - nOff) + ' σε αναμονή' : ''}${nOff ? ' · ' + nOff + ' αναβολή' : ''}</h2><div class="list">${R.sort((x,y) => x.e.t.localeCompare(y.e.t)).map(x => `<div class="row" ${D.cp[d] ? `data-open="${d}|${x.c}"` : ''}><div class="cd">${x.c >= 100000 ? '<div class="x">εκτός</div>' : `<b>${x.c}</b>`}<small>${esc(x.e.t)}</small></div><div><div class="tm">${esc(x.e.h)} – ${esc(x.e.a)}</div><div class="lg">${esc(PK[K] || K)} ${Math.round((x.l[0] || 0) * 100)}% · ${x.l[1] ? f2(x.l[1]) : '—'} · 🤖 ${x.ai === 1 ? '✓' : x.ai === 0 ? '✗' : '—'}</div></div><div class="pk">${x.ok === null ? (x.e.off ? `<span class="off">${OFF[x.e.off]}</span>` : '<span>αναμονή</span>') : `<b class="${x.ok?'won':'lost'}">${x.e.s[0]}-${x.e.s[1]} ${x.ok?'✓':'✗'}</b>`}</div></div>`).join('')}</div>`);
   }
   const big = (w, n, t) => n ? `<div class="big"${t ? ' style="margin-top:10px"' : ''}><div class="c ${pclass(w/n)}">${Math.round(100*w/n)}%</div><div><b>${w} από ${n} σωστά</b><span>${t || 'όλα τα ' + nm + ' της λίστας'}</span></div></div>` : '';
-  return (N ? `<div class="sec" style="margin:0 0 8px">${big(W, N)}${big(AW, AN, 'μόνο όσα ' + nm + ' συμφώνησε το 🤖 AI') || '<div class="why">Δεν έχει κριθεί ακόμη αγώνας που συμφώνησε το AI.</div>'}</div>` : '') + (H.join('') || `<div class="empty">Δεν υπάρχουν ακόμη αποτελέσματα για ${nm}. Το αρχείο γεμίζει μόνο του από εδώ και πέρα.</div>`)}
+  return splitBox(ALL, 'όλα τα ' + nm + ' της λίστας') + (N ? `<div class="sec" style="margin:0 0 8px">${big(AW, AN, 'μόνο όσα ' + nm + ' συμφώνησε το 🤖 AI') || '<div class="why">Δεν έχει κριθεί ακόμη αγώνας που συμφώνησε το AI.</div>'}</div>` : '') + (H.join('') || `<div class="empty">Δεν υπάρχουν ακόμη αποτελέσματα για ${nm}. Το αρχείο γεμίζει μόνο του από εδώ και πέρα.</div>`)}
 function renderRes(){
   const V = S.resV || 'sb';
   const tabs = `<div class="chips flt" style="margin-bottom:8px">${[['sb','SmartBet'],['o','Over 2.5'],['gg','Γκολ-Γκολ'],['x','Χ'],['ai','🤖 AI'],['aifav','⭐ AI ομάδες']].map(([k, l]) => `<button data-resv="${k}" aria-pressed="${V === k}">${l}</button>`).join('')}</div>`;
   const cpT = `<div class="tools"><label class="tog"><input type="checkbox" id="onlyCp" ${S.onlyCp?'checked':''}>Μόνο κουπόνι</label></div>`;
-  if (V === 'ai') return $('main').innerHTML = tabs + aiLearnBox() + renderResAI();
-  if (V === 'x') return $('main').innerHTML = tabs + xResHtml();
-  if (V === 'aifav') return $('main').innerHTML = tabs + `<div class="note">Οι «Παίξ' το» του AI από τις ομάδες σου.</div>` + aiLearnBox() + renderResAI(favAiMap());
+  if (V === 'ai') return $('main').innerHTML = tabs + cpT + aiLearnBox() + renderResAI();
+  if (V === 'x') return $('main').innerHTML = tabs + cpT + xResHtml();
+  if (V === 'aifav') return $('main').innerHTML = tabs + cpT + `<div class="note">Οι «Παίξ' το» του AI από τις ομάδες σου.</div>` + aiLearnBox() + renderResAI(favAiMap());
   if (RES_L[V]) return $('main').innerHTML = tabs + cpT + `<div class="note">Οι αγώνες της λίστας ${RES_L[V][1]} όπως ήταν στην έναρξη, με την κρίση του AI (✓ συμφώνησε, ✗ διαφώνησε).</div>` + resList(V);
-  const ds = Object.keys(D.arch||{}).sort().reverse(), H = []; let W = 0, N = 0;
+  const ds = Object.keys(D.arch||{}).sort().reverse(), H = [], ALL = []; let W = 0, N = 0;
   for (const d of ds){
-    const R = Object.entries(D.arch[d]).map(([c,e]) => ({c:+c, e, ok: e.s && e.v === 'play' ? settle(e.k, e.s[0], e.s[1]) : null})).filter(x => x.e.v === 'play' && x.e.k && !(S.onlyCp && (x.e.x || x.c >= 100000)));
+    const R0 = Object.entries(D.arch[d]).map(([c,e]) => ({c:+c, e, x: !!(e.x || +c >= 100000), ok: e.s && e.v === 'play' ? settle(e.k, e.s[0], e.s[1]) : null})).filter(x => x.e.v === 'play' && x.e.k);
+    for (const x of R0) if (x.ok !== null) ALL.push(x);   // στατιστικά: πάντα κουπόνι + εκτός
+    const R = R0.filter(x => !(S.onlyCp && x.x));
     const fin = R.filter(x => x.ok !== null), w = fin.filter(x => x.ok).length, nOff = R.filter(x => x.e.off && !x.e.s).length; W += w; N += fin.length;
     if (!R.length) continue;
     H.push(`<h2>${esc(dayLbl(d))}: ${w}/${fin.length} σωστές${fin.length ? ' (' + Math.round(100*w/fin.length) + '%)' : ''}${R.length - fin.length - nOff ? ' · ' + (R.length - fin.length - nOff) + ' σε αναμονή' : ''}${nOff ? ' · ' + nOff + ' αναβολή' : ''}</h2><div class="list">${R.sort((x,y) => x.e.t.localeCompare(y.e.t)).map(x => `<div class="row" ${D.cp[d] ? `data-open="${d}|${x.c}"` : ''}><div class="cd">${x.c >= 100000 ? '<div class="x">εκτός</div>' : `<b>${x.c}</b>`}<small>${esc(x.e.t)}</small></div><div><div class="tm">${esc(x.e.h)} – ${esc(x.e.a)}</div><div class="lg">${esc(PK[x.e.k]||x.e.k)} ${Math.round((x.e.p||0)*100)}% · ${x.e.o ? f2(x.e.o) : '—'}</div></div><div class="pk">${x.ok === null ? (x.e.off ? `<span class="off">${OFF[x.e.off]}</span>` : '<span>αναμονή</span>') : `<b class="${x.ok?'won':'lost'}">${x.e.s[0]}-${x.e.s[1]} ${x.ok?'✓':'✗'}</b>`}</div></div>`).join('')}</div>`);
   }
-  $('main').innerHTML = tabs + cpT + (N ? `<div class="sec" style="margin:0 0 8px"><div class="big"><div class="c ${pclass(W/N)}">${Math.round(100*W/N)}%</div><div><b>${W} από ${N} σωστές</b><span>όλες οι προτάσεις που παίχτηκαν (χωρίς τις κάτω από 1.30)</span></div></div></div>` : '') + (H.join('') || '<div class="empty">Δεν υπάρχουν ακόμη αποτελέσματα. Το αρχείο γεμίζει μόνο του από εδώ και πέρα.</div>');
+  $('main').innerHTML = tabs + cpT + splitBox(ALL, 'όλες οι προτάσεις που παίχτηκαν (χωρίς τις κάτω από 1.30)') + (H.join('') || '<div class="empty">Δεν υπάρχουν ακόμη αποτελέσματα. Το αρχείο γεμίζει μόνο του από εδώ και πέρα.</div>');
 }
 
 /* ===== Ειδοποιήσεις push ===== */
@@ -1006,7 +1036,7 @@ document.addEventListener('click', e => {
   if (b.dataset.lgo !== undefined){S.lgOpen = S.lgOpen === b.dataset.lgo ? null : b.dataset.lgo; const L = $('lgList'); if (L) L.innerHTML = lgBrowseList(); return}
   if (b.dataset.ladpick && S.ladSel){const k = b.dataset.ladpick, K = S.ladSel.keys, mk = k.split('|').slice(0, 2).join('|');
     S.ladSel.keys = K.includes(k) ? K.filter(x => x !== k) : [...K.filter(x => x.split('|').slice(0, 2).join('|') !== mk), k]; return renderLad()}
-  if (b.dataset.daily){const d = b.dataset.daily, L = (D.daily || {})[d]; if (!L) return;
+  if (b.dataset.daily){const d = b.dataset.daily, L = dailyOf(d); if (!L) return;
     const inp = document.querySelector('[data-dst]'), sk = Math.max(0.5, +(inp && inp.value) || +ls.get('dStake', 2) || 2); ls.set('dStake', sk);
     S.slips.unshift({name: '🎯 Δελτίο ημέρας ' + d.slice(8) + '/' + d.slice(5, 7), at: Date.now(), stake: sk, sel: L.legs.map(l => ({d, c: l.c, k: l.k, o: l.o, h: l.h, a: l.a, t: l.t, x: l.c >= 100000 ? 1 : 0}))});
     ls.set('slips', S.slips); pushSync(); return toast('🎯 Μπήκε στα δελτία σου με ' + f2(sk) + ' €')}

@@ -130,8 +130,35 @@ def build(now=None):
         D[d] = {k: best[k] for k in ('d', 'c', 't', 'h', 'a', 'l', 'x', 'o', 'sc', 'ko')} if best else None
     for d, v in D.items():
         if v: v['r'] = res_of(A, v)
+    # ---- Χ της ημέρας μόνο από το κουπόνι του πρακτορείου (για «Μόνο κουπόνι»)· ίδιοι κανόνες ----
+    DC = X.get('dayc') or {}
+    upc = [r for r in up if not r['x']]
+    for d in days:
+        cur = DC.get(d)
+        if cur and cur['ko'] <= ts: continue
+        best = next((r for r in upc if r['d'] == d), None)
+        DC[d] = {k: best[k] for k in ('d', 'c', 't', 'h', 'a', 'l', 'x', 'o', 'sc', 'ko')} if best else None
+    for d, v in DC.items():
+        if v: v['r'] = res_of(A, v)
+    # ---- Αρχείο όλων των υποψήφιων Χ (απόδοση ≤ 3.00): κλειδώνει στη σέντρα, για στατιστικά κουπόνι / εκτός ----
+    CL = X.get('cl') or {}
+    byd = {}
+    for r in ok: byd.setdefault(r['d'], []).append(r)
+    for d, L in byd.items():
+        rc = 0
+        for i, r in enumerate(L):
+            if not r['x']: rc += 1
+            if r['ko'] > ts: continue
+            e = CL.setdefault(d, {}).get(str(r['c']))
+            if not e:
+                CL[d][str(r['c'])] = {'h': r['h'], 'a': r['a'], 't': r['t'], 'x': r['x'], 'o': r['o'], 'sc': r['sc'], 'ra': i + 1, 'rc': rc if not r['x'] else None}
+    for d, M in CL.items():
+        for c, e in M.items():
+            if e.get('r') not in ('hit', 'miss', 'void'): e['r'] = res_of(A, {'d': d, 'c': c})
     keep = (now + timedelta(hours=2) - timedelta(days=120)).date().isoformat()
     X['day'] = {d: v for d, v in D.items() if d >= keep}
+    X['dayc'] = {d: v for d, v in DC.items() if d >= keep}
+    X['cl'] = {d: v for d, v in CL.items() if d >= keep}
     X['hist'] = [h for h in X.get('hist') or [] if h.get('end', '') >= keep]
     # για τον έλεγχο AI και τη σελίδα ελέγχου: οι καλύτεροι όλων και οι καλύτεροι του κουπονιού
     oc = [r for r in ok if not r['x']]

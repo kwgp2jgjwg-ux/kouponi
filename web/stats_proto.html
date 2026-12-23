@@ -61,7 +61,11 @@ html.dark .it.cp{background:#2e2a12}html.dark .bar{background:#1c2944}html.dark 
 <main id="m"><div class="empty">Φόρτωση…</div></main>
 <script>
 if (/embed=1/.test(location.search)) document.documentElement.classList.add('embed');
-const S = {tab:'x12', res:'ties', ven:'', side:'over', line:'25', fday:'', ftype:'1', onlyCp:false, onlyOpap:true, more:{}};
+// «Μόνο κουπόνι»: ο ίδιος διακόπτης με την εφαρμογή (κοινή ρύθμιση)
+const cpGet = () => { try { return JSON.parse(localStorage.getItem('sb3-onlyCp')) === true; } catch(e) { return false; } };
+const cpSet = v => { try { localStorage.setItem('sb3-onlyCp', JSON.stringify(!!v)); } catch(e) {} };
+const S = {tab:'x12', res:'ties', ven:'', side:'over', line:'25', fday:'', ftype:'1', onlyCp:cpGet(), onlyOpap:true, more:{}};
+const inCp = e => e && e.m && !(e.m.xo || e.m.c >= 100000);   // αγώνας του κουπονιού πρακτορείου (όχι «εκτός κουπονιού»)
 let ST = null, CP = {};
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const athDay = off => new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Athens'}).format(new Date(Date.now()+off*864e5));
@@ -83,7 +87,7 @@ const cpTag = name => (IX.ix[name]||[]).map(e => `<span class="badge">${dLabel(e
 function rows(list, key, kind){
   if (!list || !list.length) return '<div class="empty">Δεν υπάρχουν στοιχεία.</div>';
   let L = list.map((r,i) => ({r, i}));
-  if (S.onlyCp && kind === 'team') L = L.filter(x => IX.ix[x.r[0]]);
+  if (S.onlyCp && kind === 'team') L = L.filter(x => (IX.ix[x.r[0]] || []).some(inCp));
   if (!L.length) return '<div class="empty">Καμία ομάδα της λίστας δεν παίζει στο κουπόνι σήμερα ή αύριο.</div>';
   const lim = S.more[key] ? L.length : 15;
   const word = {wins:'νίκες',ties:'ισοπαλίες',losses:'ήττες'}[S.res] || '';
@@ -97,7 +101,7 @@ function rows(list, key, kind){
   return h;
 }
 const seg = (name, opts, cur) => '<div class="seg">' + opts.map(([v,t]) => `<button data-${name}="${v}" aria-pressed="${v===cur}">${t}</button>`).join('') + '</div>';
-const cpChk = () => `<label class="chk"><input type="checkbox" id="onlyCp" ${S.onlyCp?'checked':''}> Μόνο ομάδες που παίζουν στο κουπόνι ΟΠΑΠ</label>`;
+const cpChk = () => `<label class="chk"><input type="checkbox" id="onlyCp" ${S.onlyCp?'checked':''}> Μόνο κουπόνι (ομάδες που παίζουν σε αγώνα του κουπονιού πρακτορείου)</label>`;
 
 function viewX12(){
   const k = (S.ven ? S.ven + '_' : '') + S.res;
@@ -121,6 +125,7 @@ function viewFacts(){
   let L = (ST.facts[S.fday + '_' + S.ftype] || []).map(f => ({f, e: IX.byUrl[f[3]]}));
   const all = L.length;
   if (S.onlyOpap) L = L.filter(x => x.e);
+  if (S.onlyCp) L = L.filter(x => inCp(x.e));
   // ένα κουτί ανά αγώνα, με όλα του τα facts
   const G = [];
   for (const x of L) { const k = x.f[3] || x.f[4]; let g = G.find(y => y.k === k); if (!g) G.push(g = {k, f:x.f, e:x.e, items:[]}); g.items.push(x.f); }
@@ -148,7 +153,7 @@ document.addEventListener('click', e => {
   for (const k of ['tab','res','ven','side','line','fday','ftype']) if (b.dataset[k] !== undefined) { S[k] = b.dataset[k]; render(); scrollTo(0,0); return; }
   if (b.dataset.more) { S.more[b.dataset.more] = 1; render(); }
 });
-document.addEventListener('change', e => { if (e.target.id === 'onlyCp') { S.onlyCp = e.target.checked; render(); } if (e.target.id === 'onlyOpap') { S.onlyOpap = e.target.checked; render(); } });
+document.addEventListener('change', e => { if (e.target.id === 'onlyCp') { S.onlyCp = e.target.checked; cpSet(S.onlyCp); render(); } if (e.target.id === 'onlyOpap') { S.onlyOpap = e.target.checked; render(); } });
 (async () => {
   try { const r = await fetch('data/cpl.json', {cache:'no-cache'}); if (r.ok) CP = (await r.json()).coupons || {}; } catch (e) {}
   if (!Object.keys(CP).length) try { const r = await fetch('data/agones.json', {cache:'no-cache'}); if (r.ok) CP = (await r.json()).days || {}; } catch (e) {}

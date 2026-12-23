@@ -1269,9 +1269,11 @@ def daily_build():
     now = ath_now(); d = now.date().isoformat()
     try: DL = json.load(open(DAILY_OUT, encoding='utf-8')) or {}
     except Exception: DL = {}
-    old = DL.get(d)
-    if old and old.get('legs') and any(now.replace(tzinfo=None) >= datetime.strptime(f"{d} {l['t']}", '%Y-%m-%d %H:%M') for l in old['legs']):
-        return   # ξεκίνησε ήδη κάποια επιλογή: το δελτίο μένει όπως ήταν (για να κριθεί)
+    old = DL.get(d) or {}
+    began = lambda S: bool(S and S.get('legs') and any(now.replace(tzinfo=None) >= datetime.strptime(f"{d} {l['t']}", '%Y-%m-%d %H:%M') for l in S['legs']))
+    # ξεκίνησε ήδη κάποια επιλογή: το δελτίο μένει όπως ήταν (για να κριθεί) — χωριστά για «όλοι» και «μόνο κουπόνι»
+    lock_all, lock_cp = began(old), began(old.get('cp'))
+    if lock_all and lock_cp: return
     try:
         CPL = json.load(open('/var/www/smartbet/data/cpl.json', encoding='utf-8')) or {}
         R = (json.load(open(f'/var/www/smartbet/data/sb_{d}.json', encoding='utf-8')) or {}).get('m') or {}
@@ -1306,16 +1308,27 @@ def daily_build():
         for k, p, why in opts:
             o = odd(c, k)
             if o and o >= 1.30 and p: cands.setdefault(c, []).append({'c': int(c), 'k': k, 'p': round(p, 3), 'o': o, 't': m['t'], 'h': m['h'], 'a': m['a'], 'why': why})
-    best = None
     pool = [max(v, key=lambda x: x['p']) for v in cands.values()]   # μία επιλογή ανά αγώνα (η πιο σίγουρη)
-    for n in (2, 3):
-        for comb in combinations(pool, n):
-            od = 1.0; pr = 1.0
-            for l in comb: od *= l['o']; pr *= l['p']
-            if not (1.80 <= od <= 2.60): continue
-            sc = pr - 0.02 * abs(od - 2.0)
-            if not best or sc > best[0]: best = (sc, comb, od, pr)
-    DL[d] = {'legs': [dict(l) for l in best[1]], 'odd': round(best[2], 2), 'p': round(best[3], 3), 'at': now.strftime('%Y-%m-%dT%H:%M')} if best else {'legs': [], 'at': now.strftime('%Y-%m-%dT%H:%M')}
+    def slip(pool):
+        best = None
+        for n in (2, 3):
+            for comb in combinations(pool, n):
+                od = 1.0; pr = 1.0
+                for l in comb: od *= l['o']; pr *= l['p']
+                if not (1.80 <= od <= 2.60): continue
+                sc = pr - 0.02 * abs(od - 2.0)
+                if not best or sc > best[0]: best = (sc, comb, od, pr)
+        return {'legs': [dict(l) for l in best[1]], 'odd': round(best[2], 2), 'p': round(best[3], 3), 'at': now.strftime('%Y-%m-%dT%H:%M')} if best else {'legs': [], 'at': now.strftime('%Y-%m-%dT%H:%M')}
+    def in_cp(l):
+        m = MS.get(str(l['c'])) or {}
+        return not m.get('xo') and int(l['c']) < 100000
+    # δύο δελτία: από όλους τους αγώνες και μόνο από το κουπόνι του πρακτορείου («Μόνο κουπόνι»)
+    if lock_all: new = {k: v for k, v in old.items() if k != 'cp'}
+    else: new = slip(pool)
+    if lock_cp: new['cp'] = old['cp']
+    elif all(in_cp(l) for l in new['legs']) and new['legs']: new['cp'] = {k: v for k, v in new.items() if k != 'cp'}
+    else: new['cp'] = slip([l for l in pool if in_cp(l)])
+    DL[d] = new
     DL = {k: v for k, v in DL.items() if k >= (now.date() - timedelta(days=30)).isoformat()}
     json.dump(DL, open(DAILY_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(DAILY_OUT + '.tmp', DAILY_OUT)
 
