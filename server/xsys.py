@@ -4,7 +4,8 @@
 Βήμα 2: βαθμός = ισορροπία (απόδοση 1 κοντά στο 2) + χαμηλή απόδοση Χ + ισοπαλίες των ομάδων στη σεζόν
         + ισοπαλίες στην προϊστορία (3+ αγώνες). Κάθε κριτήριο μετριέται με τις ίδιες κλίμακες με τη δοκιμή.
 Βήμα 3: το AI ελέγχει τους 10 καλύτερους και ΜΟΝΟ αφαιρεί όσους έχουν σοβαρό λόγο εναντίον (data/xai.json).
-Βγάζει: «Χ της ημέρας» (ο καλύτερος κάθε μέρας) και ένα «Σύστημα Χ 3-4-5-6» με τους 6 καλύτερους όλου του κουπονιού.
+Βγάζει: «Χ της ημέρας» (ο καλύτερος κάθε μέρας) και δύο «Συστήματα Χ 3-4-5-6»: τους 6 καλύτερους από όλους τους αγώνες
+(και εκτός κουπονιού) και τους 6 καλύτερους μόνο από το κουπόνι του πρακτορείου.
 Μετά τη σέντρα ό,τι έχει βγει μένει όπως ήταν (κλειδωμένο) για να φαίνεται τι έπιασε· όταν τελειώσει πάει στο ιστορικό
 (μέτρηση: πόσα Χ πιάνει ο τρόπος). Αποτελέσματα από το αρχείο απολογισμού (arch.json)."""
 import json, os
@@ -82,6 +83,24 @@ def payout(legs):
 def cols():
     return sum(comb(SYS_N, k) for k in SYS_K)
 
+KEYS = ('d', 'c', 't', 'h', 'a', 'l', 'x', 'o', 'sc', 'ko')
+
+def sys_step(X, S, pool, A, ts, now, kind):
+    """Ένα σύστημα 3-4-5-6: κλειδώνει στην πρώτη σέντρα· όταν τελειώσει πάει στο ιστορικό (kind: all / cp)."""
+    if S:
+        for l in S['legs']: l['r'] = res_of(A, l)
+        locked = any(l['ko'] <= ts for l in S['legs'])
+        done = all(l['r'] for l in S['legs']) or all(ts > l['ko'] + 36 * 3600 for l in S['legs'])
+        if locked and done:
+            hits = sum(1 for l in S['legs'] if l['r'] == 'hit')
+            X.setdefault('hist', []).append({**S, 'kind': kind, 'hits': hits, 'cols': cols(), 'ret': payout(S['legs']), 'end': now.strftime('%Y-%m-%dT%H:%M')})
+            S = None
+        elif not locked: S = None
+    if not S and len(pool) >= SYS_N:
+        S = {'id': now.strftime('%Y%m%d%H%M'), 'kind': kind, 'legs': [{k: r[k] for k in KEYS} for r in pool[:SYS_N]]}
+        for l in S['legs']: l['r'] = None
+    return S
+
 def build(now=None):
     now = now or datetime.now(timezone.utc); ts = now.timestamp()
     CP = (load(f'{WWW}/data/cpl.json', {}) or {}).get('coupons') or {}
@@ -93,25 +112,14 @@ def build(now=None):
     ok = [r for r in C if not vet(r)]
     up = [r for r in ok if r['ko'] > ts]
     # ---- Σύστημα 3-4-5-6: κλειδώνει στην πρώτη σέντρα· μετά το τέλος πάει στο ιστορικό ----
-    S = X.get('sys')
-    if S:
-        for l in S['legs']: l['r'] = res_of(A, l)
-        locked = any(l['ko'] <= ts for l in S['legs'])
-        done = all(l['r'] for l in S['legs']) or all(ts > l['ko'] + 36 * 3600 for l in S['legs'])
-        if locked and done:
-            hits = sum(1 for l in S['legs'] if l['r'] == 'hit')
-            X.setdefault('hist', []).append({**S, 'hits': hits, 'cols': cols(), 'ret': payout(S['legs']), 'end': now.strftime('%Y-%m-%dT%H:%M')})
-            S = None
-        elif not locked: S = None
-    if not S and len(up) >= SYS_N:
-        S = {'id': now.strftime('%Y%m%d%H%M'), 'legs': [{k: r[k] for k in ('d', 'c', 't', 'h', 'a', 'l', 'x', 'o', 'sc', 'ko')} for r in up[:SYS_N]]}
-        for l in S['legs']: l['r'] = None
-    X['sys'] = S
+    # δύο συστήματα: 'sys' από όλους τους αγώνες (και εκτός κουπονιού) και 'sysc' μόνο από το κουπόνι
+    for key, ak, kind, pool in (('sys', 'alt', 'all', up), ('sysc', 'altc', 'cp', [r for r in up if not r['x']])):
+        S = sys_step(X, X.get(key), pool, A, ts, now, kind)
+        X[key] = S
+        inS = {(l['d'], l['c']) for l in (S or {}).get('legs') or []}
+        # εναλλακτικές: όταν κάποιοι αγώνες του συστήματος άρχισαν, οι επόμενοι καλύτεροι που δεν έχουν αρχίσει
+        X[ak] = [{k: r[k] for k in KEYS} for r in pool if (r['d'], r['c']) not in inS][:SYS_N] if S and any(l['ko'] <= ts for l in S['legs']) else []
     X['cols'] = cols()
-    # εναλλακτικές: όταν κάποιοι αγώνες του συστήματος άρχισαν, οι επόμενοι καλύτεροι που δεν έχουν αρχίσει
-    inS = {(l['d'], l['c']) for l in (S or {}).get('legs') or []}
-    X['alt'] = [{k: r[k] for k in ('d', 'c', 't', 'h', 'a', 'l', 'x', 'o', 'sc', 'ko')} for r in up if (r['d'], r['c']) not in inS][:SYS_N] \
-        if S and any(l['ko'] <= ts for l in S['legs']) else []
     # ---- Χ της ημέρας: ο καλύτερος κάθε μέρας· κλειδώνει στη σέντρα του ----
     D = X.get('day') or {}
     days = sorted({d for d in CP if d >= (now + timedelta(hours=2)).date().isoformat()})
@@ -125,12 +133,18 @@ def build(now=None):
     keep = (now + timedelta(hours=2) - timedelta(days=120)).date().isoformat()
     X['day'] = {d: v for d, v in D.items() if d >= keep}
     X['hist'] = [h for h in X.get('hist') or [] if h.get('end', '') >= keep]
-    X['top'] = [{k: r[k] for k in ('d', 'c', 'sc', 'o')} for r in ok[:AI_TOP * 2]]   # για τον έλεγχο AI και τη σελίδα ελέγχου
+    # για τον έλεγχο AI και τη σελίδα ελέγχου: οι καλύτεροι όλων και οι καλύτεροι του κουπονιού
+    oc = [r for r in ok if not r['x']]
+    T = ok[:AI_TOP] + oc[:AI_TOP] + ok[AI_TOP:AI_TOP * 2] + oc[AI_TOP:AI_TOP * 2]
+    seen = set(); X['top'] = []
+    for r in T:
+        if (r['d'], r['c']) in seen: continue
+        seen.add((r['d'], r['c'])); X['top'].append({k: r[k] for k in ('d', 'c', 'sc', 'o', 'x')})
     X['n'] = len(C)
     X['at'] = (now + timedelta(hours=2)).strftime('%Y-%m-%dT%H:%M')
     save(OUT, X)
     cleanup()
-    return {'cand': len(C), 'sys': bool(S), 'days': sum(1 for d in days if D.get(d))}
+    return {'cand': len(C), 'sys': bool(X.get('sys')), 'sysc': bool(X.get('sysc')), 'days': sum(1 for d in days if D.get(d))}
 
 def cleanup():
     """Σβήνει ό,τι έμεινε από τον παλιό κανόνα Χ στα αρχεία (xs, λίστα 'x', κρίσεις AI 'x')."""

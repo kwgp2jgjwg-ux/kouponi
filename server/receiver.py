@@ -1222,7 +1222,7 @@ XAI_LIM = 30   # έλεγχοι την ημέρα, δικό τους όριο
 XAIUP = {}
 
 def xai_check(maxn=4):
-    """Ελέγχει τους 10 καλύτερους υποψήφιους Χ που δεν έχουν αρχίσει και δεν έχουν ελεγχθεί."""
+    """Ελέγχει τους 10 καλύτερους υποψήφιους Χ (όλων και του κουπονιού) που δεν έχουν αρχίσει και δεν έχουν ελεγχθεί."""
     if not aikey(): return
     try: XS = json.load(open('/var/www/smartbet/data/xsys.json', encoding='utf-8')) or {}
     except Exception: return
@@ -1230,7 +1230,7 @@ def xai_check(maxn=4):
     except Exception: V = {}
     now = ath_now().replace(tzinfo=None); done = 0; checked = 0
     for r in XS.get('top') or []:
-        if checked >= 10: break
+        if checked >= 20: break   # 10 καλύτεροι όλων + 10 καλύτεροι του κουπονιού
         d, c = r['d'], str(r['c'])
         if c in (V.get(d) or {}): checked += 1; continue
         try: CP = {str(m['c']): m for m in (((json.load(open('/var/www/smartbet/data/cpl.json', encoding='utf-8')) or {}).get('coupons') or {}).get(d) or {}).get('matches') or []}
