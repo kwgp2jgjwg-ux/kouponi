@@ -648,7 +648,7 @@ function why(m, a, d){const L = [], ci = ((D.cup || {})[d] || {})[m.c], r = frz(
   }
   // 2. Φόρμα και των δύο
   const diff = a.basis && a.basis[0] !== a.basis[1];
-  const team = (i) => {const nm = i ? m.a : m.h, f8 = i ? a.af : a.hf, fv = i ? a.aaf : a.hhf, g8 = fg[i] || [], gv = fg[i + 2] || [];
+  const team = (i) => {const nm = i ? m.a : m.h, f8 = i ? a.af : a.hf, fv = i ? a.aaf : a.hhf, g8 = fg[2 * i] || [], gv = fg[2 * i + 1] || [];   // fg: [8 γηπεδούχου, εντός, 8 φιλοξενούμενου, εκτός]
     const lg = diff ? ` (${esc(a.basis[i])}${a.tier && a.tier !== nm ? ', μικρότερη κατηγορία' : ''})` : '';
     if (!n(f8)) return '';
     return `• <b>${esc(nm)}</b>${lg}: ${w(f8)} νίκες στους ${n(f8)}${g8.length ? `, γκολ ${g8[0]}-${g8[1]}` : ''}. ${i ? 'Εκτός έδρας' : 'Στην έδρα'}: ${w(fv)} νίκες στους ${n(fv)}${gv.length ? `, γκολ ${gv[0]}-${gv[1]}` : ''}.`};
