@@ -311,7 +311,8 @@ def standings(pg, mid, v):
         for tab, nm in (('home', 'Home'), ('away', 'Away')):
             out[tab] = []
             try:   # καρτέλα «Home»/«Away» μέσα στη σελίδα (το Flashscore δεν την ανοίγει από τη διεύθυνση)
-                pg.get_by_role('tab', name=nm, exact=True).first.click(timeout=8000)
+                # κλικ από τη σελίδα: τα αναδυόμενα (cookies, «USA site») δεν το εμποδίζουν
+                if not pg.evaluate("n => { const t = [...document.querySelectorAll('[role=tab]')].find(e => e.textContent.trim() === n); if (t) t.click(); return !!t }", nm): continue
                 X = []
                 for _ in range(12):
                     pg.wait_for_timeout(700)
