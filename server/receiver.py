@@ -367,6 +367,9 @@ def opap_odd(d, c, k):
     if k in ('1', 'Χ', '2') and len(o) == 3: return o[('1', 'Χ', '2').index(k)]
     for key, a, b in (('dc', '1Χ', 'Χ2'), ('ou', 'Over 2.5', 'Under 2.5'), ('gg', 'GG', 'NG')):
         if k in (a, b) and x.get(key): return x[key][0] if k == a else x[key][-1]
+    if k in ('1Χ', 'Χ2') and len(o) == 3 and all(v and v > 1 for v in o):   # χωρίς διπλή ευκαιρία: εκτίμηση από το 1Χ2 (ίδια με το SmartBet)
+        u, w = (o[0], o[1]) if k == '1Χ' else (o[1], o[2])
+        return round(1 / (1 / u + 1 / w), 2)
     return None
 def ai_lines(d, c, j):
     """Οι 4 γραμμές του AI: [επιλογή, %, ✅] με τα ίδια όρια και τον ίδιο κανόνα 1.30 με το SmartBet."""
@@ -377,7 +380,7 @@ def ai_lines(d, c, j):
         try: pc = max(0, min(100, int(round(float(v.get('pc') or 0)))))
         except Exception: continue
         o = opap_odd(d, c, v['k'])
-        L[x] = [v['k'], pc, 1 if pc >= AI4_NEED[x] and not (o and o < 1.30) else 0]
+        L[x] = [v['k'], pc, 1 if pc >= AI4_NEED[x] and o and o >= 1.30 else 0]   # ✅ μόνο με γνωστή απόδοση 1.30+
     return L
 
 def ai_dossier(d, c):
@@ -1274,12 +1277,38 @@ def daily_build():
 
 AIUP = {}
 
+def ai_reok():
+    """Κανόνας 1.30 και στις γνώμες που ήδη υπάρχουν (αγώνες που δεν άρχισαν): ✅ μόνο με γνωστή απόδοση 1.30+· ξαναβγαίνει και η κύρια ✅.
+    Και στις κριμένες του νέου τρόπου, για να μη μετράει ποτέ στον απολογισμό ✅ κάτω από 1.30."""
+    try: CP = (json.load(open('/var/www/smartbet/data/cpl.json', encoding='utf-8')) or {}).get('coupons') or {}
+    except Exception: return
+    have = {(d, str(m.get('c'))) for d, v in CP.items() for m in (v or {}).get('matches') or []}
+    with AI_LOCK:
+        try: ALL = json.load(open(AI_OUT, encoding='utf-8')) or {}
+        except Exception: return
+        ch = 0
+        for d, day in ALL.items():
+            for c, e in (day or {}).items():
+                if not isinstance(e, dict) or e.get('v') != AIV or not isinstance(e.get('L'), dict) or (d, str(c)) not in have: continue   # αγώνας που δεν είναι πια στο κουπόνι: μένει όπως κρίθηκε
+                for x, v in e['L'].items():
+                    if not (isinstance(v, list) and len(v) >= 3) or x not in AI4_NEED: continue
+                    o = opap_odd(d, c, v[0]); ok = 1 if v[1] >= AI4_NEED[x] and o and o >= 1.30 else 0
+                    if v[2] != ok: v[2] = ok; ch += 1
+                top = sorted((AI4_ORDER[x], -v[1], x) for x, v in e['L'].items() if isinstance(v, list) and len(v) >= 3 and v[2])
+                k, pc = (e['L'][top[0][2]][0], e['L'][top[0][2]][1]) if top else (None, None)
+                if e.get('k') != k or e.get('pc') != pc: e['k'], e['pc'] = k, pc; ch += 1
+        if ch:
+            json.dump(ALL, open(AI_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(AI_OUT + '.tmp', AI_OUT)
+            print('ai-reok', ch)
+
 def ai_upgrade_loop():
     time.sleep(90)
     try:   # ο παλιός κανόνας Χ δεν υπάρχει πια: σβήνονται οι παλιές κρίσεις AI για «Χ»
         import xsys; xsys.cleanup()
     except Exception as e: print('x-cleanup', e)
     while True:
+        try: ai_reok()
+        except Exception as e: print('ai-reok', e)
         try: ai_upgrade()
         except Exception as e: print('ai-upgrade', e)
         try: daily_build()

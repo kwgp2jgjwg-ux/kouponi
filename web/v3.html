@@ -895,7 +895,7 @@ function resTable(){const sc = S.resSc || (S.onlyCp ? 'cp' : 'all'), T = {}; for
   const add = (x, col, ok) => {if (ok === null) return; for (const k of [x, 't']){T[k][col][1]++; if (ok) T[k][col][0]++}};
   const inSc = isx => sc === 'all' || (sc === 'x') === isx;
   for (const E of Object.values(D.arch || {})) for (const [c, e] of Object.entries(E)){if (!e.L || !e.s || !inSc(!!(e.x || +c >= 100000))) continue;
-    for (const x of LX){const v = e.L[x]; if (v) add(x, v[3] ? 'y' : 'n', settle(v[0], e.s[0], e.s[1]))}}
+    for (const x of LX){const v = e.L[x]; if (v) add(x, v[3] && (v[4] || v[2]) >= 1.30 ? 'y' : 'n', settle(v[0], e.s[0], e.s[1]))}}   // ✅ μόνο με απόδοση 1.30+
   for (const [d, E] of Object.entries(D.ai || {})) for (const [c, e] of Object.entries(E)){if (!e || !e.L) continue;
     const m = (D.cp[d]?.matches || []).find(x => String(x.c) === c), s2 = ((D.air || {})[d] || {})[c] || (m ? aiScore(d, m) : null);
     if (!s2 || !inSc(+c >= 100000 || !!(m && isX(m)))) continue;
@@ -914,7 +914,7 @@ function renderRes(){
   const ds = Object.keys(D.arch||{}).sort().reverse(), H = [];
   for (const d of ds){
     const R = []; for (const [c, e] of Object.entries(D.arch[d])){if (!e.L || (S.onlyCp && (e.x || +c >= 100000))) continue;
-      for (const x of LX){const v = e.L[x]; if (v && v[3]) R.push({c: +c, e, x, v, ok: e.s ? settle(v[0], e.s[0], e.s[1]) : null})}}
+      for (const x of LX){const v = e.L[x]; if (v && v[3] && (v[4] || v[2]) >= 1.30) R.push({c: +c, e, x, v, ok: e.s ? settle(v[0], e.s[0], e.s[1]) : null})}}
     if (!R.length) continue;
     const fin = R.filter(x => x.ok !== null), w = fin.filter(x => x.ok).length, nOff = R.filter(x => x.e.off && !x.e.s).length;
     H.push(`<h2>${esc(dayLbl(d))}: ✅ ${w}/${fin.length} σωστές${fin.length ? ' (' + Math.round(100*w/fin.length) + '%)' : ''}${R.length - fin.length - nOff ? ' · ' + (R.length - fin.length - nOff) + ' σε αναμονή' : ''}${nOff ? ' · ' + nOff + ' αναβολή' : ''}</h2><div class="list">${R.sort((x,y) => x.e.t.localeCompare(y.e.t) || x.c - y.c).map(x => `<div class="row" ${D.cp[d] ? `data-open="${d}|${x.c}"` : ''}><div class="cd">${x.c >= 100000 ? '<div class="x">εκτός</div>' : `<b>${x.c}</b>`}<small>${esc(x.e.t)}</small></div><div><div class="tm">${esc(x.e.h)} – ${esc(x.e.a)}</div><div class="lg">${LNM[x.x]}: ${esc(lnName(x.v[0], {h: x.e.h, a: x.e.a}))} ${Math.round(x.v[1] * 100)}%${x.e.s ? ' · ' + x.e.s[0] + '-' + x.e.s[1] : ''}</div></div><div class="pk">${x.ok === null ? (x.e.off ? '<span>αναβολή</span>' : '<span>σε αναμονή</span>') : `<b class="${x.ok ? 'won' : 'lost'}">${x.ok ? '✓' : '✗'}</b>`}</div></div>`).join('')}</div>`);

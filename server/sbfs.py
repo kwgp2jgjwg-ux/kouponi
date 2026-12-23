@@ -499,7 +499,7 @@ def lines_of(m, mk, res):
     def put(key, k, p, oc=None):
         o = C.sb_odd_of(m, mk, k); oc = o if oc is None else oc
         pc = round(p * 100)   # όπως φαίνεται στην εφαρμογή (π.χ. 79,9% = 80%)
-        ok = pc >= round(LN[key] * 100) and not (oc and oc < 1.30) and not res.get('nopick') and (goals_ok or key in ('w', 'd'))
+        ok = pc >= round(LN[key] * 100) and bool(oc) and oc >= 1.30 and not res.get('nopick') and (goals_ok or key in ('w', 'd'))
         L[key] = [k, round(p, 3), o, 1 if ok else 0, oc, 1 if key == 'd' and pc >= 80 and oc and 1.10 <= oc < 1.30 else 0]
     k = '1' if P['1'] >= P['2'] else '2'; put('w', k, P[k])
     p1x, px2 = P['1'] + P['Χ'], P['Χ'] + P['2']

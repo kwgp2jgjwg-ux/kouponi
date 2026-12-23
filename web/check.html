@@ -14,6 +14,7 @@ iframe{position:absolute;left:-9999px;width:400px;height:800px;border:0}
 <script>
 const out = document.getElementById('out'), R = [];
 function add(st, t, det){R.push(st); out.insertAdjacentHTML('beforeend', `<div class="r ${st}"><b>${st==='ok'?'✓':st==='warn'?'!':'✗'}</b>${t}${det?`<small>${String(det).replace(/</g,'&lt;')}</small>`:''}</div>`)}
+const EST = (O, k) => O[k] || (['1Χ', 'Χ2'].includes(k) && O['1'] && O['Χ'] && O['2'] ? Math.round(100 / (k === '1Χ' ? 1 / O['1'] + 1 / O['Χ'] : 1 / O['Χ'] + 1 / O['2'])) / 100 : null);
 const chk = (cond, t, det) => add(cond ? 'ok' : 'bad', t, cond ? '' : det);
 async function J(u){try{const r = await fetch(u, {cache:'no-cache'}); return r.ok ? r.json() : null}catch(e){return null}}
 const mins = s => {if (!s) return 1e9; s = String(s); if (!/Z|[+-]\d\d:?\d\d$/.test(s)) s += '+02:00'; return (Date.now() - new Date(s).getTime()) / 6e4};
@@ -115,8 +116,8 @@ async function run(){
           const want = {w: P['1'] >= P['2'] ? '1' : '2', d: P['1'] + P['Χ'] >= P['Χ'] + P['2'] ? '1Χ' : 'Χ2', o: P['Over 2.5'] >= .5 ? 'Over 2.5' : 'Under 2.5', g: P.GG >= .5 ? 'GG' : 'NG'};
           for (const x of ['w', 'd', 'o', 'g']){ const v = L[x]; if (!v){ le.push(`${m.c}: λείπει η γραμμή ${x}`); continue }
             if (v.k !== want[x]) le.push(`${m.c} ${x}: ${v.k} αντί για ${want[x]}`);
-            const o = O[v.k] || null, okWant = Math.round(v.p * 100) >= NEEDX[x] && !(o && o < 1.30) && !(x === 'd' && !o && v.ok === false);
-            if (v.ok && (Math.round(v.p * 100) < NEEDX[x] || (o && o < 1.30))) le.push(`${m.c} ${x}: ✅ ${v.k} ${Math.round(v.p*100)}% @${o} χωρίς να περνά τον κανόνα`);
+            const o = EST(O, v.k);
+            if (v.ok && (Math.round(v.p * 100) < NEEDX[x] || !o || o < 1.30)) le.push(`${m.c} ${x}: ✅ ${v.k} ${Math.round(v.p*100)}% @${o} χωρίς να περνά τον κανόνα`);
             if (v.ok) nOk++;
             if (v.sg && !(x === 'd' && Math.round(v.p * 100) >= 80)) le.push(`${m.c}: 🛡️ σε λάθος γραμμή`) }
           // κύρια πρόταση (δελτίο, ειδοποίηση) = η πρώτη ✅ (νίκη → γκολ → διπλή)
@@ -310,7 +311,15 @@ async function run(){
       nai++; if (a && a.cup && !('fmt' in e)) ae.push(c + ' κύπελλο χωρίς μορφή');
       const O = f('odds')(d, m);
       for (const x of ['w', 'd', 'o', 'g']){ const v = e.L[x]; if (!v || !KS[x].includes(v[0])){ ag.push(`${c}: λείπει ή είναι λάθος η γραμμή ${x}`); continue }
-        const want = v[1] >= AIN[x] && !(O[v[0]] && O[v[0]] < 1.30); if (!!v[2] !== want) ag.push(`${c} ${v[0]} ${v[1]}%: ${v[2] ? '✅' : '🟡'} ενώ πρέπει ${want ? '✅' : '🟡'}`) } }}
+        const ow = EST(O, v[0]), want = v[1] >= AIN[x] && !!ow && ow >= 1.30; if (!!v[2] !== want) ag.push(`${c} ${v[0]} ${v[1]}%: ${v[2] ? '✅' : '🟡'} ενώ πρέπει ${want ? '✅' : '🟡'}`) } }}
+  { // Απολογισμός: καμία ✅ (SmartBet ή AI) με απόδοση κάτω από 1.30 ή χωρίς απόδοση δεν μετράει
+    const re = []; let nr = 0;
+    for (const [d, E] of Object.entries(D.arch || {})) for (const [c, e] of Object.entries(E)) for (const x of ['w', 'd', 'o', 'g']){ const v = (e.L || {})[x]; if (v && v[3]){ nr++; if (!((v[4] || v[2]) >= 1.30)) re.push(`${d} ${c} ${e.h || ''}: SmartBet ✅ ${v[0]} @${v[4] || v[2]} (δεν μετράει)`) } }
+    for (const [d, A] of Object.entries(D.ai || {})) for (const [c, e] of Object.entries(A)){ if (!e || e.v !== 5 || !e.L) continue; const m = ((D.cp[d] || {}).matches || []).find(x => String(x.c) === c); if (!m) continue;
+      const O = f('odds')(d, m); for (const x of ['w', 'd', 'o', 'g']){ const v = e.L[x]; if (v && v[2]){ nr++; const o = EST(O, v[0]); if (!(o >= 1.30)) re.push(`${d} ${c} ${e.h}–${e.a}: AI ✅ ${v[0]} @${o}`) } } }
+    const aiBad = re.filter(r => r.includes('AI ✅'));
+    chk(!aiBad.length, `Απολογισμός: καμία ✅ με απόδοση κάτω από 1.30 (${nr} ✅)`, aiBad.slice(0, 20).join('\n'));
+    const sbOld = re.filter(r => !r.includes('AI ✅')); if (sbOld.length) add('warn', `Απολογισμός: ${sbOld.length} παλιές ✅ του SmartBet χωρίς απόδοση 1.30+ δεν μετρούν`, sbOld.slice(0, 20).join('\n')) }
   add(!ae.length ? 'ok' : 'warn', `AI ανά αγώνα: όλες οι γνώμες με τον νέο τρόπο (4 γραμμές)` + (ae.length ? ` · ${ae.length} ξαναγίνονται τώρα` : ''), ae.slice(0, 20).join('\n'));
   chk(!ag.length, `AI ανά αγώνα: 4 γραμμές με τα ίδια όρια και τον κανόνα 1.30 (${nai} γνώμες)`, ag.join('\n'));
   const fe = [];
