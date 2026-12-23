@@ -13,7 +13,7 @@ DAYS = 7   # πόσες μέρες μπροστά (σήμερα + 6): ίδιο �
 WWW = '/var/www/smartbet'; OUT = f'{WWW}/fsd'; os.makedirs(OUT, exist_ok=True)
 PER_LOOP = int(os.environ.get('SB_FS_PER_LOOP', '40'))
 ST_PER_LOOP = 20   # βαθμολογίες ανά κύκλο
-STV = 2            # έκδοση βαθμολογιών (2: εντός/εκτός από τις καρτέλες της σελίδας)
+STV = 3            # έκδοση βαθμολογιών (2: εντός/εκτός από τις καρτέλες της σελίδας)
 
 def prog(phase, i, n):
     """Πρόοδος του κύκλου (fsd/progress.json), για έλεγχο από έξω."""
