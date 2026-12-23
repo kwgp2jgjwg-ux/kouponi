@@ -303,11 +303,11 @@ def standings(pg, mid, v):
     if v.get('has_st'):
         k = 'm_' + mid; p = f'{STD}/{k}.json'
         c0 = load(p, {}) or {}
-        if _fresh(p, 6) and c0.get('home') != c0.get('total'): return {'k': k}
+        if _fresh(p, 6) and c0.get('home') and c0.get('home') != c0.get('total') and c0.get('v') == STV: return {'k': k}
         base = f'https://www.flashscore.com/match/{mid}/#/standings/table/'
         tot = _st_rows(pg, base + 'overall'); T = _pick(tot['rows'], ids)
         if not T or not all(any(r[2] == i for r in T) for i in ids): return {}
-        out = {'total': T, 'lg': tot.get('lg', ''), 'at': ath_now().strftime('%Y-%m-%dT%H:%M')}
+        out = {'total': T, 'lg': tot.get('lg', ''), 'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'v': STV}
         for tab, nm in (('home', 'Home'), ('away', 'Away')):
             out[tab] = []
             try:   # καρτέλα «Home»/«Away» μέσα στη σελίδα (το Flashscore δεν την ανοίγει από τη διεύθυνση)
