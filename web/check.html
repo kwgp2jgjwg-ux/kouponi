@@ -136,6 +136,8 @@ async function run(){
     chk(!te.length, `Τύπος αγώνα σε όλους: ${nf} τελικοί/Σούπερ Καπ, ${nc} κύπελλα, τα υπόλοιπα πρωτάθλημα`, te.join('\n'));
     chk(!le.length, 'Λίστες Over/Γκολ-Γκολ: μόνο με 6+ αγώνες σεζόν, ποτέ με άγνωστη κατηγορία ή ρεβάνς με προβάδισμα 2+', le.join('\n'));
     chk(!ge.length, '💎 μόνο όταν το AI δεν διαφωνεί και η ανάλυση απέχει έως 15 μονάδες από την απόδοση', ge.join('\n')) }
+  { const fr = []; for (const d of Object.keys(D.cp)) for (const m of D.cp[d].matches || []) if (/φιλικ|friendl/i.test((m.l || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) fr.push(`${d} ${m.c} ${m.h}–${m.a} (${m.l})`);
+    chk(!fr.length, 'Κανένας φιλικός αγώνας στην εφαρμογή', fr.slice(0, 10).join('\n')) }
   /* 5. Χ: ο νέος τρόπος (xsys.py) — βήμα 1 Χ ΟΠΑΠ ≤3.00, βήμα 2 βαθμός, βήμα 3 έλεγχος AI· τίποτα από τον παλιό κανόνα */
   { const X = await J('data/xsys.json?x=' + Date.now()) || {}, V = await J('data/xai.json?x=' + Date.now()) || {}, AR = await J('data/arch.json?x=' + Date.now()) || {}, AMK = await J('data/aimark.json?x=' + Date.now()) || {};
     const now = Date.now() / 1000, xe = [], old = [], vet = l => ((V[l.d] || {})[String(l.c)] || [0])[0] === 1;

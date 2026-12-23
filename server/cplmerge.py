@@ -56,6 +56,12 @@ def dedupe(ms, mk):
         if xm and str(twin['c']) not in mk: mk[str(twin['c'])] = xm
     return out
 
+def FRIENDLY(l):
+    """Φιλικοί αγώνες (συλλόγων ή εθνικών) — δεν μπαίνουν πουθενά στην εφαρμογή."""
+    t = unicodedata.normalize('NFD', str(l or '')).lower()
+    t = ''.join(ch for ch in t if not unicodedata.combining(ch))
+    return 'φιλικ' in t or 'friendl' in t
+
 def build():
     B = (load(f'{WWW}/data/bundle.json', {}) or {}).get('docs') or {}
     A = (load(f'{WWW}/data/agones.json', {}) or {}).get('days') or {}
@@ -93,7 +99,7 @@ def build():
                 x = e.get('mk') or {}
                 if x.get('dc') or x.get('ou') or x.get('gg'):
                     mk[str(c)] = {k: v for k, v in x.items() if v} | {'at': od.get('updated', '')}
-        ms = dedupe(ms, mk)
+        ms = [m for m in dedupe(ms, mk) if not FRIENDLY(m.get('l', ''))]   # φιλικά: δεν τα έχουμε καθόλου
         if not ms: continue
         coupons[d] = {'date': d, 'updated': max(upd), 'source': 'ΟΠΑΠ + Agones' if od else (base or {}).get('source', ''), 'matches': sorted(ms, key=lambda m: (m.get('xo', 0), m['c']))}
         if mk: markets[d] = {'date': d, 'm': mk, 'updated': max(upd)}
