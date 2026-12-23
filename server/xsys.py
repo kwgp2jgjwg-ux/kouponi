@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""SmartBet – Χ (ο ΜΟΝΟΣ τρόπος για ισοπαλίες, δοκιμασμένος σε 20.000 παλιούς αγώνες 2019-2025).
-Βήμα 1: υποψήφιοι = αγώνες όλου του κουπονιού με απόδοση Χ στον ΟΠΑΠ 3.00 και κάτω.
-Βήμα 2: βαθμός = ισορροπία (απόδοση 1 κοντά στο 2) + χαμηλή απόδοση Χ + ισοπαλίες των ομάδων στη σεζόν
-        + ισοπαλίες στην προϊστορία (3+ αγώνες). Κάθε κριτήριο μετριέται με τις ίδιες κλίμακες με τη δοκιμή.
+"""SmartBet – Χ (ο ΜΟΝΟΣ τρόπος για ισοπαλίες, 23/12).
+Βήμα 1: υποψήφιοι = ΟΛΑ τα Χ όλου του κουπονιού (όλες οι μέρες) με πιθανότητα Χ 31%+ (η ίδια πιθανότητα με τις μπάρες:
+        65% αποδόσεις ΟΠΑΠ + 35% ανάλυση). Δοκιμή σε 31.447 αγώνες: 33%+ → Χ ~34% (★★★), 31-33% → ~31% (★★)·
+        όλοι οι αγώνες ~26%. Περίπου 10-12 Χ στους 200 αγώνες. Το παλιό όριο «απόδοση Χ ≤ 3.00» διαγράφηκε.
+Βήμα 2: σειρά από το πιο πιθανό (ισοβαθμία: βαθμός ισορροπίας / ισοπαλιών ομάδων / προϊστορίας).
 Βήμα 3: το AI ελέγχει τους 10 καλύτερους και ΜΟΝΟ αφαιρεί όσους έχουν σοβαρό λόγο εναντίον (data/xai.json).
 Βγάζει: «Χ της ημέρας» (ο καλύτερος κάθε μέρας) και δύο «Συστήματα Χ 3-4-5-6»: τους 6 καλύτερους από όλους τους αγώνες
 (και εκτός κουπονιού) και τους 6 καλύτερους μόνο από το κουπόνι του πρακτορείου.
@@ -16,10 +17,11 @@ from math import prod, comb
 WWW = '/var/www/smartbet'
 OUT = f'{WWW}/data/xsys.json'
 XAI = f'{WWW}/data/xai.json'
-XMAX = 3.00          # βήμα 1: απόδοση Χ ΟΠΑΠ έως 3.00
+PX_MIN = 31          # βήμα 1: πιθανότητα Χ 31%+
+PX_TOP = 33          # ★★★ από 33%
 SYS_N = 6            # σύστημα 3-4-5-6 από 6 αγώνες
 SYS_K = (3, 4, 5, 6)
-AI_TOP = 10          # πόσους καλύτερους ελέγχει το AI
+AI_TOP = 15          # πόσους καλύτερους ελέγχει το AI
 # κλίμακες (μέσος, τυπική απόκλιση) από τη δοκιμή στους υποψήφιους (Χ ≤ 3.00) 2019-2025
 Z = {'bal': (-0.0984, 0.0699), 'mkt': (0.3107, 0.0112), 'teams': (0.2929, 0.0747), 'h2h': (0.326, 0.2214)}
 
@@ -56,16 +58,21 @@ def candidates(CP, now):
         OPS = {str(x.get('id')): str(x.get('st') or '').upper() for x in (OP.get(d) or {}).get('matches') or []}
         for m in (CP[d] or {}).get('matches') or []:
             o = m.get('o') or []
-            if len(o) != 3 or not all(o) or o[1] > XMAX: continue
+            if len(o) != 3 or not all(o): continue
             if OPS.get(str(m.get('oid')), 'ACTIVE') not in ('ACTIVE', ''): continue   # παγωμένος/ακυρωμένος στον ΟΠΑΠ
             a = SB.get(str(m['c'])) or {}
+            P = a.get('p') or {}
+            if a.get('mix') and P.get('Χ') is not None: px = P['Χ']
+            else: sm = sum(1 / v for v in o); px = 1 / o[1] / sm   # χωρίς ανάλυση: μόνο οι αποδόσεις
+            px = round(100 * px)
+            if px < PX_MIN: continue
             lead = a.get('lead1')
             if a.get('mt') == 'leg2' and lead and abs(lead[0] - lead[1]) >= 1: continue   # κανόνας τύπου αγώνα: ρεβάνς με προβάδισμα
             ko = ko_of(d, m['t'])
             if not ko: continue
             out.append({'d': d, 'c': m['c'], 't': m['t'], 'h': m['h'], 'a': m['a'], 'l': m.get('l', ''), 'x': 1 if m.get('xo') else 0,
-                        'o': o[1], 'sc': score(o, a.get('xd')), 'ko': ko.timestamp()})
-    return sorted(out, key=lambda r: (-r['sc'], r['o']))
+                        'o': o[1], 'px': px, 'g': 3 if px >= PX_TOP else 2, 'sc': score(o, a.get('xd')), 'ko': ko.timestamp()})
+    return sorted(out, key=lambda r: (-r['px'], -r['sc'], r['o']))
 
 def res_of(A, l):
     """Αποτέλεσμα αγώνα από το αρχείο: 'hit' / 'miss' / 'void' (αναβολή-ακύρωση) / None (δεν τελείωσε)."""
@@ -83,7 +90,7 @@ def payout(legs):
 def cols():
     return sum(comb(SYS_N, k) for k in SYS_K)
 
-KEYS = ('d', 'c', 't', 'h', 'a', 'l', 'x', 'o', 'sc', 'ko')
+KEYS = ('d', 'c', 't', 'h', 'a', 'l', 'x', 'o', 'px', 'g', 'sc', 'ko')
 
 def sys_step(X, S, pool, A, ts, now, kind):
     """Ένα σύστημα 3-4-5-6: κλειδώνει στην πρώτη σέντρα· όταν τελειώσει πάει στο ιστορικό (kind: all / cp)."""
@@ -127,7 +134,7 @@ def build(now=None):
         cur = D.get(d)
         if cur and cur['ko'] <= ts: continue
         best = next((r for r in up if r['d'] == d), None)
-        D[d] = {k: best[k] for k in ('d', 'c', 't', 'h', 'a', 'l', 'x', 'o', 'sc', 'ko')} if best else None
+        D[d] = {k: best[k] for k in KEYS} if best else None
     for d, v in D.items():
         if v: v['r'] = res_of(A, v)
     # ---- Χ της ημέρας μόνο από το κουπόνι του πρακτορείου (για «Μόνο κουπόνι»)· ίδιοι κανόνες ----
@@ -137,10 +144,17 @@ def build(now=None):
         cur = DC.get(d)
         if cur and cur['ko'] <= ts: continue
         best = next((r for r in upc if r['d'] == d), None)
-        DC[d] = {k: best[k] for k in ('d', 'c', 't', 'h', 'a', 'l', 'x', 'o', 'sc', 'ko')} if best else None
+        DC[d] = {k: best[k] for k in KEYS} if best else None
     for d, v in DC.items():
         if v: v['r'] = res_of(A, v)
-    # ---- Αρχείο όλων των υποψήφιων Χ (απόδοση ≤ 3.00): κλειδώνει στη σέντρα, για στατιστικά κουπόνι / εκτός ----
+    # ---- Όλα τα πιθανά Χ όλου του κουπονιού (καρτέλα Χ): όσα δεν άρχισαν από τους τωρινούς, όσα άρχισαν μένουν όπως ήταν ----
+    today = (now + timedelta(hours=2)).date().isoformat()
+    old = [l for l in X.get('all') or [] if l['d'] >= today and l['ko'] <= ts]
+    oldk = {(l['d'], l['c']) for l in old}
+    AL = old + [{k: r[k] for k in KEYS} for r in up if (r['d'], r['c']) not in oldk]
+    for l in AL: l['r'] = res_of(A, l)
+    X['all'] = sorted(AL, key=lambda l: (-l['px'], -l['sc'], l['o']))
+    # ---- Αρχείο όλων των υποψήφιων Χ (31%+): κλειδώνει στη σέντρα, για στατιστικά κουπόνι / εκτός ----
     CL = X.get('cl') or {}
     byd = {}
     for r in ok: byd.setdefault(r['d'], []).append(r)
@@ -151,7 +165,7 @@ def build(now=None):
             if r['ko'] > ts: continue
             e = CL.setdefault(d, {}).get(str(r['c']))
             if not e:
-                CL[d][str(r['c'])] = {'h': r['h'], 'a': r['a'], 't': r['t'], 'x': r['x'], 'o': r['o'], 'sc': r['sc'], 'ra': i + 1, 'rc': rc if not r['x'] else None}
+                CL[d][str(r['c'])] = {'h': r['h'], 'a': r['a'], 't': r['t'], 'x': r['x'], 'o': r['o'], 'px': r['px'], 'g': r['g'], 'sc': r['sc'], 'ra': i + 1, 'rc': rc if not r['x'] else None}
     for d, M in CL.items():
         for c, e in M.items():
             if e.get('r') not in ('hit', 'miss', 'void'): e['r'] = res_of(A, {'d': d, 'c': c})
@@ -166,7 +180,7 @@ def build(now=None):
     seen = set(); X['top'] = []
     for r in T:
         if (r['d'], r['c']) in seen: continue
-        seen.add((r['d'], r['c'])); X['top'].append({k: r[k] for k in ('d', 'c', 'sc', 'o', 'x')})
+        seen.add((r['d'], r['c'])); X['top'].append({k: r[k] for k in ('d', 'c', 'px', 'sc', 'o', 'x')})
     X['n'] = len(C)
     X['at'] = (now + timedelta(hours=2)).strftime('%Y-%m-%dT%H:%M')
     save(OUT, X)

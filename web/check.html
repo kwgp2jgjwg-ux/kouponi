@@ -139,7 +139,7 @@ async function run(){
     chk(!fe.length, `Οι αγώνες που άρχισαν κρατούν τις 4 γραμμές της σέντρας (${nfz})`, fe.slice(0, 20).join('\n')) }
   { const xe = []; let nx = 0;
     for (const d of days) for (const m of D.cp[d].matches || []){ const inX = !!f('xIn')(d, m); if (inX) nx++;
-      f('openMatch')(d, m.c, true); const t = W.document.getElementById('sheet').innerText, has = /Χ της ημέρας|Σύστημα Χ/.test(t);
+      f('openMatch')(d, m.c, true); const t = W.document.getElementById('sheet').innerText, has = /Χ της ημέρας|Σύστημα Χ|πιθανό Χ/.test(t);
       if (inX !== has) xe.push(`${d} ${m.c} ${m.h}–${m.a}: στα Χ ${inX ? 'ναι' : 'όχι'}, στο φύλλο ${has ? 'ναι' : 'όχι'}`);
       const ch = f('lnChips')(f('frz')(d, m)), hc = /🎯 Χ |[✓✗] Χ \d/.test(ch);
       if (f('linesOf')(f('frz')(d, m)) && inX !== hc) xe.push(`${d} ${m.c}: στα Χ ${inX ? 'ναι' : 'όχι'}, στη γραμμή αγώνα ${hc ? 'ναι' : 'όχι'}`);
@@ -228,15 +228,24 @@ async function run(){
     for (const [k, L] of Object.entries(seen)) if (L.length > 1){ const xs = new Set(L.map(x => x.xc).filter(Boolean)), real = L.filter(x => !xs.has(x.c));
       if (real.length > 1) me.push(`${k}: ίδιος αγώνας Flashscore σε ${real.map(x => x.c + ' ' + x.gr).join(' · ')}`) }
     chk(!me.length, `Flashscore: κάθε αγώνας του κουπονιού δεμένος με τον σωστό αγώνα της ίδιας μέρας (${n})`, me.slice(0, 20).join('\n')) }
-  /* 5. Χ: ο νέος τρόπος (xsys.py) — βήμα 1 Χ ΟΠΑΠ ≤3.00, βήμα 2 βαθμός, βήμα 3 έλεγχος AI· τίποτα από τον παλιό κανόνα */
+  { const X = await J('data/xsys.json?x=' + Date.now()) || {}, V = await J('data/xai.json?x=' + Date.now()) || {}, ae = [], now = Date.now() / 1000;
+    const AL = X.all || [], seen = new Set();
+    AL.forEach((l, i) => { const k = l.d + '|' + l.c; if (seen.has(k)) ae.push(k + ' δύο φορές'); seen.add(k);
+      if (!(l.px >= 31)) ae.push(`${k}: ${l.px}% κάτω από 31%`); if (l.g !== (l.px >= 33 ? 3 : 2)) ae.push(`${k}: λάθος αστέρια`);
+      if (i && (AL[i-1].px < l.px)) ae.push(`${k}: λάθος σειρά`) });
+    for (const d of Object.keys(D.cp)) for (const m of D.cp[d].matches || []){ const a = (D.sb[d] || {})[m.c]; if (!a || !a.mix || !a.p || f('started')(d, m) || !m.o || m.o.length !== 3) continue;
+      const px = Math.round(a.p['Χ'] * 100), vet = ((V[d] || {})[m.c] || [0])[0] === 1, lead = a.lead1, l2 = a.mt === 'leg2' && lead && Math.abs(lead[0] - lead[1]) >= 1;
+      if (px >= 31 && !vet && !l2 && !seen.has(d + '|' + m.c) && (Date.now() - new Date(X.at + ':00+02:00')) < 20 * 60000) ae.push(`${d} ${m.c} ${m.h}–${m.a}: Χ ${px}% αλλά λείπει από τη λίστα`) }
+    chk(!ae.length, `Χ: «Όλα τα πιθανά Χ» = όλα τα Χ 31%+ όλων των ημερών, μία φορά, από το πιο πιθανό, ★★★ 33%+ / ★★ 31–33% (${AL.length})`, ae.slice(0, 20).join('\n')) }
+  /* 5. Χ (xsys.py) — βήμα 1 όλα τα Χ με πιθανότητα 31%+, βήμα 2 σειρά, βήμα 3 έλεγχος AI· τίποτα από τον παλιό κανόνα */
   { const X = await J('data/xsys.json?x=' + Date.now()) || {}, V = await J('data/xai.json?x=' + Date.now()) || {}, AR = await J('data/arch.json?x=' + Date.now()) || {};
     const now = Date.now() / 1000, xe = [], old = [], vet = l => ((V[l.d] || {})[String(l.c)] || [0])[0] === 1;
     const age = X.at ? (Date.now() - new Date(X.at + ':00+02:00').getTime()) / 6e4 : 1e9;
-    chk(age < 30, `Χ: ενημερώθηκε πριν από ${Math.round(age)}′ · ${X.n || 0} υποψήφια Χ (απόδοση ≤3.00) σε όλο το κουπόνι`);
+    chk(age < 30, `Χ: ενημερώθηκε πριν από ${Math.round(age)}′ · ${X.n || 0} πιθανά Χ (31%+) σε όλο το κουπόνι`);
     const sysChk = (Sy, nm, onlyCp) => { const legs = (Sy || {}).legs || [];
       if (!Sy) return `${nm}: χωρίς σύστημα (λιγότερα από 6 Χ)`;
       if (legs.length !== 6 || new Set(legs.map(l => l.d + '|' + l.c)).size !== 6) xe.push(nm + ': δεν έχει 6 διαφορετικούς αγώνες');
-      for (const l of legs){ if (!(l.o <= 3.00)) xe.push(`${nm} ${l.c}: απόδοση Χ ${l.o} πάνω από 3.00`);
+      for (const l of legs){ if (!(l.px >= 31)) xe.push(`${nm} ${l.c}: πιθανότητα Χ ${l.px}% κάτω από 31%`);
         if (onlyCp && l.x) xe.push(`${nm} ${l.c}: αγώνας εκτός κουπονιού`);
         const m = (D.cp[l.d]?.matches || []).find(x => x.c === l.c); if (m && m.o && now < l.ko && Math.abs(m.o[1] - l.o) > 0.25) xe.push(`${nm} ${l.c}: απόδοση άλλαξε ${l.o} → ${m.o[1]}`) }
       const locked = legs.some(l => now >= l.ko);
@@ -245,7 +254,7 @@ async function run(){
         for (const l of legs) if (vet(l)) xe.push(`${nm} ${l.c}: το AI τον έχει αφαιρέσει`) }
       return `${nm}: 6 αγώνες${locked ? ', κλειδωμένο' : ''}` };
     const s1 = sysChk(X.sys, 'Σύστημα (όλοι)', false), s2 = sysChk(X.sysc, 'Σύστημα (κουπόνι)', true);
-    for (const [d, v] of Object.entries(X.day || {})) if (v){ if (!(v.o <= 3.00)) xe.push(`Χ ημέρας ${d}: απόδοση ${v.o}`); if (now < v.ko && vet(v)) xe.push(`Χ ημέρας ${d}: το AI τον έχει αφαιρέσει`) }
+    for (const [d, v] of Object.entries(X.day || {})) if (v){ if (!(v.px >= 31)) xe.push(`Χ ημέρας ${d}: πιθανότητα ${v.px}%`); if (now < v.ko && vet(v)) xe.push(`Χ ημέρας ${d}: το AI τον έχει αφαιρέσει`) }
     chk(!xe.length, `Χ: Χ της ημέρας και συστήματα 3-4-5-6 σωστά · ${s1} · ${s2}`, xe.join('\n'));
     { const aw = []; for (const r of (X.top || []).slice(0, 20)){ const m = (D.cp[r.d]?.matches || []).find(x => x.c === r.c); if (!m) continue;
         const mins = (new Date(r.d + 'T' + m.t + ':00+02:00') - Date.now()) / 6e4; if (mins > 0 && mins < 60 && !((V[r.d] || {})[String(r.c)])) aw.push(`${r.c} ${m.h}–${m.a} αρχίζει σε ${Math.round(mins)}′ χωρίς έλεγχο AI`) }

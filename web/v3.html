@@ -250,6 +250,7 @@ const lnLbl = (x, k, p, m) => (x === 'w' && p < .45 ? 'Χωρίς φαβορί �
 function xIn(d, m){const X = D.xs || {}, same = l => l && l.d === d && String(l.c) === String(m.c), T = [];
   if (same((X.day || {})[d]) || same((X.dayc || {})[d])) T.push('Χ της ημέρας');
   if ([X.sys, X.sysc].some(Sy => Sy && (Sy.legs || []).some(same))) T.push('Σύστημα Χ');
+  const A = (X.all || []).find(same); if (A && A.g) T.unshift('★'.repeat(A.g) + ' πιθανό Χ');
   return T.length ? T : null}
 function aiLines(d, m){const e = ((D.ai || {})[d] || {})[m.c]; return e && e.L ? e.L : null}
 function aiDis(d, m, x, k){const A = aiLines(d, m); return !!(A && A[x] && A[x][0] !== k)}
@@ -394,8 +395,8 @@ function renderGames(){
 const VAL_NOTE = '<br>💎 = αξία: η απόδοση πληρώνει περισσότερο απ\' όσο δείχνει η πιθανότητα (π.χ. 60% με απόδοση 1.80+), χωρίς διαφωνία του AI.';
 const LOCK_NOTE = '<br>🔒 Μόλις αρχίσει ένας αγώνας, η πρόταση μένει όπως ήταν στη σέντρα και φαίνεται εδώ μέχρι το τέλος, με ✓ ή ✗.';
 const eur = x => x.toLocaleString('el-GR', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' €';
-/* ===== Χ (ο μόνος τρόπος, server: xsys.py): βήμα 1 Χ ΟΠΑΠ 3.00 και κάτω σε όλο το κουπόνι, βήμα 2 βαθμός
-   (ισορροπία, απόδοση Χ, ισοπαλίες ομάδων, προϊστορία), βήμα 3 το AI αφαιρεί όσους έχουν σοβαρό λόγο εναντίον.
+/* ===== Χ (ο μόνος τρόπος, server: xsys.py): βήμα 1 όλα τα Χ όλου του κουπονιού με πιθανότητα 31%+ (★★★ 33%+, ★★ 31-33%),
+   βήμα 2 σειρά από το πιο πιθανό, βήμα 3 το AI αφαιρεί όσους έχουν σοβαρό λόγο εναντίον.
    «Χ της ημέρας» και δύο «Συστήματα Χ 3-4-5-6» (όλοι οι αγώνες / μόνο κουπόνι πρακτορείου) με τους 6 καλύτερους·
    μετά τη σέντρα μένουν για να φαίνεται τι έπιασαν. ===== */
 const XS_K = [3, 4, 5, 6];
@@ -409,7 +410,7 @@ function xRow(l, dl){const x = xLeg(l), m = (D.cp[l.d]?.matches || []).find(y =>
   const right = x.st === 'hit' ? '<b class="won" style="display:block">✓</b>' : x.st === 'miss' ? '<b class="lost" style="display:block">✗</b>' : x.st === 'void' ? `<span class="off">${esc(x.sc)}</span>` : '';
   return `<div class="row" ${m ? `data-open="${l.d}|${l.c}"` : ''}><div class="cd">${l.x ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${l.c}</b>`}${dl ? `<small style="display:block">${esc(dayLbl(l.d).replace(/ \d.*$/, ''))}</small>` : ''}<small style="display:block">${esc(l.t)}</small></div>
    <div><div class="tm">${esc(l.h)} – ${esc(l.a)}${x.sc && x.st !== 'void' ? ` <span class="${x.st === 'live' ? 'live' : 'ft'}">${esc(x.sc)}${x.st === 'live' ? '' : ' τελ.'}</span>` : ''}</div><div class="lg">${esc(l.l)}</div></div>
-   <div class="pk"><b>Χ</b><span>${f2(l.o)}</span>${right}</div></div>`}
+   <div class="pk"><b>${l.g ? '★'.repeat(l.g) + ' ' : ''}Χ${l.px ? ' ' + l.px + '%' : ''}</b><span>${f2(l.o)}</span>${right}</div></div>`}
 function sysRet(odds, k){let t = 0; for (const n of XS_K.filter(n => n >= k)) for (const c of combos(odds, n)) t += c.reduce((a, b) => a * b, 1); return t}   // επιστροφή ανά 1 € στήλη
 function xSysState(legs, getSt){   // σωστά, χαμένα, αν τελείωσε, επιστροφή ανά 1 € στήλη
   const st = legs.map(getSt), ok = st.filter(x => x === 'hit' || x === 'void').length, ko = st.filter(x => x === 'miss').length, done = st.every(x => x === 'hit' || x === 'void' || x === 'miss');
@@ -421,8 +422,12 @@ function xTabHtml(){
   const X = D.xs || {}, st = +ls.get('xStake', 0.1) || 0.1, now = Date.now() / 1000;
   const dX = S.onlyCp ? ((X.dayc || {})[S.day] || (((X.day || {})[S.day] || {}).x ? null : (X.day || {})[S.day])) : (X.day || {})[S.day];   // «Μόνο κουπόνι»: το Χ της ημέρας από το κουπόνι
   let H = `<h2 style="margin:6px 2px">Χ της ημέρας${S.onlyCp ? ' · μόνο κουπόνι' : ''}</h2>` + (dX ? `<div class="list">${xRow(dX)}</div>` : `<div class="empty">${D.xs ? 'Δεν υπάρχει Χ γι\' αυτή τη μέρα.' : 'Φόρτωση…'}</div>`);
-  if (!S.onlyCp) H += xSysBlock(X.sys, X.alt, 'sys', '🎯 Σύστημα Χ 3-4-5-6 · όλοι οι αγώνες', 'Δεν υπάρχουν ακόμη 6 Χ με απόδοση 3.00 και κάτω σε όλο το κουπόνι.', st, X.cols || 42);
-  H += xSysBlock(X.sysc, X.altc, 'sysc', '🎯 Σύστημα Χ 3-4-5-6 · μόνο κουπόνι πρακτορείου', 'Δεν υπάρχουν ακόμη 6 Χ με απόδοση 3.00 και κάτω στο κουπόνι του πρακτορείου.', st, X.cols || 42);
+  // όλα τα πιθανά Χ όλου του κουπονιού (όλες οι μέρες), από το πιο πιθανό — δεν χρειάζεται να αλλάζεις μέρα
+  const AL = (X.all || []).filter(l => !(S.onlyCp && l.x));
+  H += `<h2 style="margin:14px 2px 6px">🎯 Όλα τα πιθανά Χ (${AL.length}) · ${S.onlyCp ? 'μόνο κουπόνι' : 'όλο το κουπόνι'}</h2><div class="note">★★★ πιθανότητα Χ 33%+ (στα παλιά αποτελέσματα βγήκε ~34%) · ★★ 31–33% (~31%). Όλοι οι αγώνες μαζί βγάζουν Χ ~26%. Κανένα Χ δεν είναι σίγουρο.</div>`
+    + (AL.length ? `<div class="list">${AL.map(l => xRow(l, 1)).join('')}</div>` : `<div class="empty">${D.xs ? 'Δεν υπάρχει αυτή τη στιγμή Χ με πιθανότητα 31%+.' : 'Φόρτωση…'}</div>`);
+  if (!S.onlyCp) H += xSysBlock(X.sys, X.alt, 'sys', '🎯 Σύστημα Χ 3-4-5-6 · όλοι οι αγώνες', 'Δεν υπάρχουν ακόμη 6 Χ με πιθανότητα 31%+ σε όλο το κουπόνι.', st, X.cols || 42);
+  H += xSysBlock(X.sysc, X.altc, 'sysc', '🎯 Σύστημα Χ 3-4-5-6 · μόνο κουπόνι πρακτορείου', 'Δεν υπάρχουν ακόμη 6 Χ με πιθανότητα 31%+ στο κουπόνι του πρακτορείου.', st, X.cols || 42);
   return H}
 const XSYS_NM = {sys: '🎯 Σύστημα Χ 3-4-5-6', sysc: '🎯 Σύστημα Χ 3-4-5-6 (κουπόνι)'};
 function xSysBlock(Sy, alt, key, title, none, st, cols){
@@ -452,7 +457,7 @@ function xResHtml(){
     return Hs.length ? `${n3}/${Hs.length}<br><small>${eur(Hs.reduce((a, h) => a + h.ret, 0))} από ${eur(Hs.reduce((a, h) => a + h.cols, 0))}</small>` : '—'};
   let H = `<div class="note">Η μέτρηση του νέου τρόπου για τα Χ, από τις 23/12/2026. Τα στατιστικά κρατιούνται πάντα και για το κουπόνι του πρακτορείου και για τους αγώνες εκτός κουπονιού.</div>`;
   H += `<div class="sec" style="margin:0 0 8px"><h4>📊 Πόσα Χ βγήκαν</h4><table class="st" style="width:100%;text-align:center"><tr><th style="text-align:left"></th><th>🎫 Κουπόνι</th><th>🌍 Εκτός</th><th>Όλα</th></tr>
-    ${row('Χ της ημέρας', D1)}${row('Χ της ημέρας · μόνο κουπόνι', D2)}${row('Τα 3 καλύτερα Χ κάθε μέρας', CL.filter(v => v.ra && v.ra <= 3))}${row('Όλα τα υποψήφια Χ (απόδοση ≤ 3.00)', CL)}
+    ${row('Χ της ημέρας', D1)}${row('Χ της ημέρας · μόνο κουπόνι', D2)}${row('Τα 3 καλύτερα Χ κάθε μέρας', CL.filter(v => v.ra && v.ra <= 3))}${row('Όλα τα πιθανά Χ (31%+)', CL)}
     <tr><td style="text-align:left">Συστήματα 3-4-5-6 που έπιασαν 3+<br><small>επιστροφή για 1 € η στήλη</small></td><td>${sysR('cp')}</td><td colspan="2">όλοι: ${sysR('all')}</td></tr></table></div>`;
   const days = dayL(S.onlyCp ? 'dayc' : 'day');
   H += `<h2>Χ της ημέρας${S.onlyCp ? ' · μόνο κουπόνι' : ''}</h2>` + (days.length ? `<div class="list">${days.map(([d, v]) => xRow(v, 1)).join('')}</div>` : '<div class="empty">Δεν υπάρχουν ακόμη αποτελέσματα.</div>');
