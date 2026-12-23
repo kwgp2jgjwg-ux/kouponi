@@ -13,7 +13,7 @@ DAYS = 7   # πόσες μέρες μπροστά (σήμερα + 6): ίδιο �
 WWW = '/var/www/smartbet'; OUT = f'{WWW}/fsd'; os.makedirs(OUT, exist_ok=True)
 PER_LOOP = int(os.environ.get('SB_FS_PER_LOOP', '40'))
 ST_PER_LOOP = 20   # βαθμολογίες ανά κύκλο
-STV = 4            # έκδοση βαθμολογιών (2: εντός/εκτός από τις καρτέλες της σελίδας)
+STV = 5            # έκδοση βαθμολογιών (2: εντός/εκτός από τις καρτέλες της σελίδας)
 
 def prog(phase, i, n):
     """Πρόοδος του κύκλου (fsd/progress.json), για έλεγχο από έξω."""
@@ -304,16 +304,18 @@ def standings(pg, mid, v):
         k = 'm_' + mid; p = f'{STD}/{k}.json'
         c0 = load(p, {}) or {}
         if _fresh(p, 6) and c0.get('home') and c0.get('home') != c0.get('total') and c0.get('v') == STV: return {'k': k}
-        base = f'https://www.flashscore.com/match/{mid}/#/standings/table/'
-        tot = _st_rows(pg, base + 'overall'); T = _pick(tot['rows'], ids)
+        # η πραγματική διεύθυνση του αγώνα (/match/football/<ομάδα>/<ομάδα>/) και οι σελίδες βαθμολογίας της
+        pg.goto(f'https://www.flashscore.com/match/{mid}/', wait_until='domcontentloaded', timeout=25000)
+        mpath = pg.url.split('?')[0].split('#')[0].rstrip('/') + '/'
+        sturl = lambda tab: f'{mpath}standings/standings/{tab}/?mid={mid}'
+        tot = _st_rows(pg, sturl('overall')); T = _pick(tot['rows'], ids)
         if not T or not all(any(r[2] == i for r in T) for i in ids): return {}
         out = {'total': T, 'lg': tot.get('lg', ''), 'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'v': STV}
-        u = pg.url
+        out['u'] = mpath[-60:]
         for tab in ('home', 'away'):
             out[tab] = []
-            if '/standings/standings/overall/' not in u: continue
             try:   # η σελίδα δείχνει πρώτα τη συνολική και μετά αλλάζει: περιμένουμε να αλλάξουν οι αγώνες
-                pg.goto(u.replace('/standings/standings/overall/', f'/standings/standings/{tab}/'), wait_until='domcontentloaded', timeout=25000)
+                pg.goto(sturl(tab), wait_until='domcontentloaded', timeout=25000)
                 X = []
                 for _ in range(16):
                     pg.wait_for_timeout(700)
