@@ -155,6 +155,17 @@ async function run(){
       else { const O = f('odds')(d, r.m) || {}; if (O['1'] && O['Χ'] && O['2'] && !/^\d+\.\d\d · \d+\.\d\d · \d+\.\d\d$/.test(lite || '')) oe.push(`${d} ${r.m.c}: χωρίς πρόταση αλλά όχι αποδόσεις 1·Χ·2 (${lite})`) } }
     S.flt = sv;
     chk(!oe.length, `«Όλοι»: λιτή λίστα — μόνο τα ✅ (και 🎯 Χ), αλλιώς αποδόσεις 1·Χ·2 (${no} αγώνες)`, oe.slice(0, 20).join('\n')) }
+  { // Επιλεγμένη απόδοση (μέσα στο δελτίο): γεμάτο χρώμα και ευανάγνωστο κείμενο, σε σκούρο και φωτεινό
+    const ce = [], doc = W.document, wasDark = doc.documentElement.classList.contains('dark');
+    const box = doc.createElement('div'); box.className = 'odds'; box.innerHTML = '<button class="in">2<b>1.47</b></button><button>1<b>6.75</b></button>'; doc.body.appendChild(box);
+    const lum = c => { const v = (c.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(x => { x = +x / 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4) }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2] };
+    for (const dk of [true, false]){ doc.documentElement.classList.toggle('dark', dk);
+      const [bi, bo] = box.querySelectorAll('button'), cs = W.getComputedStyle(bi), co = W.getComputedStyle(bo), tb = W.getComputedStyle(bi.querySelector('b'));
+      const L1 = lum(cs.backgroundColor), L2 = lum(tb.color), cr = (Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05);
+      if (cs.backgroundColor === co.backgroundColor) ce.push(`${dk ? 'σκούρο' : 'φωτεινό'}: η επιλεγμένη απόδοση δεν ξεχωρίζει`);
+      if (cr < 4.5) ce.push(`${dk ? 'σκούρο' : 'φωτεινό'}: δυσανάγνωστο κείμενο (αντίθεση ${cr.toFixed(1)})`) }
+    doc.documentElement.classList.toggle('dark', wasDark); box.remove();
+    chk(!ce.length, 'Αποδόσεις στο φύλλο: η επιλεγμένη (στο δελτίο) ξεχωρίζει και διαβάζεται, σε σκούρο και φωτεινό', ce.join('\n')) }
   { const og = ['leanOf', 'aiNo', 'aiMark', 'resList', 'MK_NOTE', 'LEAN_K', 'critHtml'].filter(n => g(`typeof ${n}`) !== 'undefined');
     chk(!og.length, 'Δεν έχει μείνει τίποτα από τους παλιούς κανόνες («αν έπαιζες κάτι», παλιά κρίση λιστών AI)', og.join(', ')) }
   { const fe2 = [], fe3 = [];   // «Όλοι» σήμερα/αύριο χωρίς τελικά· «Τελικά» μόνο τελικά
