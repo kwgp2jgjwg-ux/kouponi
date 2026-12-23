@@ -138,7 +138,7 @@ async function run(){
   { // «Αν έπαιζες κάτι»: ποτέ κάτω από 1.30 και ίδιο με την καρτέλα «🔥 Νίκες»
     const le = []; let nl = 0; S.flt = 'win';
     for (const d of days){ S.day = d; const W = {}; for (const r of f('rowsFor')(d).R) (W[r.m.c] = W[r.m.c] || []).push(r);
-      for (const m of D.cp[d].matches || []){ const a = (D.sb[d] || {})[m.c]; if (!a || a.pick || f('started')(d, m)) continue; const ln = f('leanOf')(d, m); if (!ln) continue; nl++;
+      for (const m of D.cp[d].matches || []){ const a = (D.sb[d] || {})[m.c]; if (!a || (a.pick && a.verdict !== 'low') || f('started')(d, m)) continue; const ln = f('leanOf')(d, m); if (!ln) continue; nl++;
         if (ln.o && ln.o < 1.30) le.push(`${d} ${m.c} ${m.h}–${m.a}: «αν έπαιζες» ${ln.k} με ${ln.o}`);
         const w = (W[m.c] || []).sort((x, y) => y.p - x.p)[0]; if (w && w.k !== ln.k) le.push(`${d} ${m.c} ${m.h}–${m.a}: Νίκες ${w.k}, μέσα ${ln.k}`) } }
     S.flt = save.flt; chk(!le.length, `«Αν έπαιζες κάτι»: ποτέ κάτω από 1.30 και ίδιο με τις Νίκες (${nl})`, le.slice(0, 20).join('\n')) }
