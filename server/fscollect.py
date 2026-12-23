@@ -27,8 +27,30 @@ def save(p, v):
     json.dump(v, open(p + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(p + '.tmp', p)
 
 # ---------- αντιστοίχιση κουπονιού (ελληνικά ονόματα, Agones) ↔ Flashscore (αγγλικά) ----------
+def _pair_sim(r, m):
+    sh, sa = E.sim_mb(r['h'], m['h']), E.sim_mb(r['a'], m['a'])
+    if m.get('he'): sh, sa = max(sh, E.sim_mb(r['h'], m['he'])), max(sa, E.sim_mb(r['a'], m.get('ae') or ''))
+    return sh, sa
+
+def _accept(sh, sa, same_t):
+    """Και οι δύο ομάδες πρέπει να μοιάζουν από μόνες τους· η ίδια ώρα βοηθάει μόνο όταν τα ονόματα είναι ήδη κοντά."""
+    lo, tot = min(sh, sa), sh + sa
+    return lo >= 0.5 or (same_t and tot >= 1.2 and lo >= 0.4)
+
 def mapping(coupons, live_days, old):
-    out = dict(old)
+    """Κωδικός κουπονιού → αγώνας Flashscore. Κάθε κύκλο ξαναελέγχονται και οι παλιές αντιστοιχίσεις:
+    φεύγει όποια δείχνει αγώνα άλλης μέρας, όποια δεν περνά πια τον έλεγχο ονομάτων, και όταν δύο κωδικοί
+    της ίδιας μέρας δείχνουν τον ίδιο αγώνα μένει μόνο ο πιο όμοιος (π.χ. 26/12: αγώνες της Αγγλίας είχαν
+    δεθεί με αγώνες της 25/12 στην Γκάνα)."""
+    where = {r['id']: (d, r) for d, rows in live_days.items() for r in rows or []}
+    out = {}
+    for key, mid in old.items():
+        d, c = key.split('|', 1)
+        m = next((x for x in (coupons.get(d) or {}).get('matches') or [] if str(x['c']) == c), None)
+        w = where.get(mid)
+        if w and w[0] != d: continue                       # αγώνας άλλης μέρας
+        if w and m and not _accept(*_pair_sim(w[1], m), w[1].get('t') == m['t']): continue
+        out[key] = mid
     for d, c in coupons.items():
         rows = live_days.get(d) or []
         if not rows: continue
@@ -39,14 +61,29 @@ def mapping(coupons, live_days, old):
                 out[key] = out[f"{d}|{m['xc']}"]; continue
             best, second = None, 0
             for r in rows:
-                sh, sa = E.sim_mb(r['h'], m['h']), E.sim_mb(r['a'], m['a'])
-                if m.get('he'): sh, sa = max(sh, E.sim_mb(r['h'], m['he'])), max(sa, E.sim_mb(r['a'], m.get('ae') or ''))
-                v = min(sh, sa) + (0.15 if r.get('t') == m['t'] else (-0.3 if r.get('t') else 0)); tot = sh + sa
+                sh, sa = _pair_sim(r, m)
+                same_t = r.get('t') == m['t']
+                v = min(sh, sa) + (0.15 if same_t else (-0.3 if r.get('t') else 0)); tot = sh + sa
                 k = v + 0.5 * tot
-                if not best or k > best[0]: second = best[0] if best else second; best = (k, v, tot, r)
+                if not best or k > best[0]: second = best[0] if best else second; best = (k, sh, sa, same_t, r)
                 elif k > second: second = k
-            if best and (best[1] >= 0.5 or (best[2] >= 1.2 and best[1] >= 0.45)) and best[0] - second >= 0.1:
-                out[key] = best[3]['id']
+            if best and _accept(best[1], best[2], best[3]) and best[0] - second >= 0.1:
+                out[key] = best[4]['id']
+    # ένας αγώνας Flashscore ανά μέρα: αν τον δείχνουν δύο κωδικοί, μένει ο πιο όμοιος
+    # (ο κωδικός κουπονιού και ο «εκτός κουπονιού» κωδικός του ίδιου αγώνα, xc, μετράνε ως ένας)
+    byd = {}
+    for key, mid in out.items(): byd.setdefault((key[:10], mid), []).append(key)
+    for (d, mid), ks in byd.items():
+        if len(ks) < 2: continue
+        M = {f"{d}|{x['c']}": x for x in (coupons.get(d) or {}).get('matches') or []}
+        same = {f"{d}|{M[k]['xc']}" for k in ks if k in M and M[k].get('xc')}
+        real = [k for k in ks if k not in same]
+        if len(real) < 2: continue
+        w = where.get(mid)
+        sc = lambda k: min(_pair_sim(w[1], M[k])) if w and k in M else 0
+        keep = max(real, key=sc)
+        for k in real:
+            if k != keep: out.pop(k, None)
     return out
 
 # ---------- αγώνες του κουπονιού που λείπουν από το πρόγραμμα του Flashscore ----------
