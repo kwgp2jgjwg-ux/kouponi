@@ -346,7 +346,9 @@ def analyse(m, fd, now_ts, mk=None, g=None):
                 break
     ab = fd.get('absent') or {}
     res.update({'league': f'{cc}: {comp}', 'hf': st['hf'], 'af': st['af'],
-                'hhf': form_str(hl), 'aaf': form_str(al), 'h2h': [f"{a}-{b}" for a, b in h2hs],
+                'hhf': form_str(hl), 'aaf': form_str(al),
+                'fg': [[sum(r['gf'] for r in x), sum(r['ga'] for r in x)] for x in (f8h, hl, f8a, al)],   # γκολ υπέρ-κατά: 8 τελευταίοι, εντός, 8 τελευταίοι, εκτός
+                'h2h': [f"{a}-{b}" for a, b in h2hs],
                 'h2hl': [{'d': time.strftime('%d/%m/%Y', time.gmtime(x['ts'])), 'h': m['h'] if x['hid'] == hid else m['a'], 'a': m['a'] if x['hid'] == hid else m['h'],
                           's': f"{x['hg']}-{x['ag']}", 'c': x['comp'] or ''} for x in hs],
                 'h2hr': [sum(a > b for a, b in h2hs), sum(a == b for a, b in h2hs), sum(a < b for a, b in h2hs)],

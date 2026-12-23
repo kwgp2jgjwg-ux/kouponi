@@ -81,7 +81,8 @@ nav.tabs .bdg{position:absolute;top:4px;left:55%;background:var(--live);color:#f
 .odds button b{display:block;font-size:16px;color:var(--ink)}.odds button.in{background:var(--acc);border-color:var(--acc)}.odds button.in,.odds button.in b{color:#fff}
 .odds button.pick{outline:2px solid var(--hi)}
 .og{font-size:12px;color:var(--mut);margin:8px 0 4px;font-weight:700}
-.fr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}.fr:last-child{border:0}
+.fr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.fr .frl{font-size:12.5px;color:var(--mut);margin-bottom:3px}.fgl{font-size:13px;font-weight:600;color:var(--acc,#9fc0ff);white-space:nowrap}.fr:last-child{border:0}
 .f{display:inline-flex;gap:3px;flex:none}.f i{font-style:normal;width:21px;height:21px;border-radius:5px;display:inline-grid;place-items:center;font-size:12px;font-weight:800;color:#fff}
 .f .N{background:var(--w)}.f .I{background:var(--d)}.f .H{background:var(--l)}
 .hl{font-size:14px;padding:4px 0;border-bottom:1px dashed var(--line)}.hl:last-child{border:0}
@@ -549,8 +550,8 @@ function openMatch(d, c, keep){
   // 4. φόρμα · 5. προϊστορία · 6. απουσίες (Flashscore)
   if (a && a.hf != null){
     H.push(`<div class="sec"><h4>Φόρμα (πρωτάθλημα · πιο πρόσφατος αριστερά)</h4>
-      <div class="fr"><span>${esc(m.h)} · 8 τελευταίοι</span>${form(a.hf)}</div><div class="fr"><span>${esc(m.h)} · εντός</span>${form(a.hhf)}</div>
-      <div class="fr"><span>${esc(m.a)} · 8 τελευταίοι</span>${form(a.af)}</div><div class="fr"><span>${esc(m.a)} · εκτός</span>${form(a.aaf)}</div></div>`);
+      ${[[m.h + ' · 8 τελευταίοι', a.hf, 0], [m.h + ' · εντός', a.hhf, 1], [m.a + ' · 8 τελευταίοι', a.af, 2], [m.a + ' · εκτός', a.aaf, 3]].map(([t, f, i]) =>
+        `<div class="fr"><div><div class="frl">${esc(t)}</div>${form(f)}</div>${a.fg && a.fg[i] && (f || '').length ? `<span class="fgl">γκολ ${a.fg[i][0]}–${a.fg[i][1]}</span>` : ''}</div>`).join('')}</div>`);
     const h2 = a.h2h || [];
     H.push(`<div class="sec"><h4>Προϊστορία</h4>${h2.length ? `<div class="why" style="margin:0 0 6px">${h2.length} αγώνες: <b>${a.h2hr[0]}</b> νίκες ${esc(m.h)} · <b>${a.h2hr[1]}</b> ισοπαλίες · <b>${a.h2hr[2]}</b> νίκες ${esc(m.a)}</div>${h2venue(a, m)}${(a.h2hl && a.h2hl.length ? a.h2hl.map(x => `<div class="hl"><small style="color:var(--mut)">${esc(x.d)}</small> ${esc(x.h)} <b>${esc(x.s)}</b> ${esc(x.a)}</div>`) : h2.map(x => `<div class="hl">${esc(typeof x === 'string' ? x : x.join(' '))}</div>`)).join('')}` : '<div class="why">Δεν υπάρχουν αγώνες πρωταθλήματος μεταξύ τους τα τελευταία 6 χρόνια.</div>'}</div>`);
     const oh = (a.out||{}).home||[], oa = (a.out||{}).away||[], dh = (a.doubt||{}).home||[], da = (a.doubt||{}).away||[];

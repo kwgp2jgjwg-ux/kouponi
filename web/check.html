@@ -138,6 +138,12 @@ async function run(){
     chk(!ge.length, '💎 μόνο όταν το AI δεν διαφωνεί και η ανάλυση απέχει έως 15 μονάδες από την απόδοση', ge.join('\n')) }
   { const fr = []; for (const d of Object.keys(D.cp)) for (const m of D.cp[d].matches || []) if (/φιλικ|friendl/i.test((m.l || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) fr.push(`${d} ${m.c} ${m.h}–${m.a} (${m.l})`);
     chk(!fr.length, 'Κανένας φιλικός αγώνας στην εφαρμογή', fr.slice(0, 10).join('\n')) }
+  { const fe = []; let nf = 0; for (const d of days) for (const [c, a] of Object.entries(D.sb[d] || {})) if (a && a.hf != null){ nf++;
+      const ff = [a.hf, a.hhf, a.af, a.aaf]; if (!a.fg || a.fg.length !== 4) fe.push(`${d} ${c}: λείπουν τα γκολ στη φόρμα`);
+      else a.fg.forEach((g, i) => { const n = (ff[i] || '').length, w = (ff[i] || '').split('Ν').length - 1, l = (ff[i] || '').split('Η').length - 1;
+        if (!Array.isArray(g) || g.length !== 2 || g[0] < 0 || g[1] < 0) fe.push(`${d} ${c}: γκολ ${i}`);
+        else if (n && ((w === n && g[0] <= g[1]) || (l === n && g[0] >= g[1]))) fe.push(`${d} ${c}: γκολ ${g[0]}–${g[1]} δεν ταιριάζουν με τη φόρμα ${ff[i]}`) }) }
+    chk(!fe.length, `Φόρμα: γκολ υπέρ–κατά σε κάθε αγώνα με φόρμα (${nf})`, fe.slice(0, 15).join('\n')) }
   /* 5. Χ: ο νέος τρόπος (xsys.py) — βήμα 1 Χ ΟΠΑΠ ≤3.00, βήμα 2 βαθμός, βήμα 3 έλεγχος AI· τίποτα από τον παλιό κανόνα */
   { const X = await J('data/xsys.json?x=' + Date.now()) || {}, V = await J('data/xai.json?x=' + Date.now()) || {}, AR = await J('data/arch.json?x=' + Date.now()) || {}, AMK = await J('data/aimark.json?x=' + Date.now()) || {};
     const now = Date.now() / 1000, xe = [], old = [], vet = l => ((V[l.d] || {})[String(l.c)] || [0])[0] === 1;
