@@ -628,29 +628,50 @@ function ownStHtml(d, m, a){
   const row = (k, i) => { const T = k && (D.fst || {})[k], r = T && (T.total || []).find(x => x[2] === a.tids[i]);
     const nm = i ? m.a : m.h, bl = (a.basis ? a.basis[i] : '') || (T && T.lg ? T.lg.replace(/\s+-\s+(Round|Matchday)\b.*$/i, '') : '');
     return `<button class="rw" data-ownst="${i}" aria-expanded="${S.ownSt === i}" style="width:100%;background:none;border:0;border-top:1px solid var(--line);color:inherit;display:flex;justify-content:space-between;padding:7px 0;font:inherit;text-align:left"><span>${esc(nm)}</span><span>${r ? `<b>${r[0]}η</b> ${bl ? 'στο ' + esc(bl) + ' · ' : ''}${r[9]} β. σε ${r[3]}` : 'χωρίς βαθμολογία πρωταθλήματος'}${r ? ' ▾' : ''}</span></button>${S.ownSt === i && r ? stRowsHtml(T.total, [a.tids[i]], [nm]) : ''}`};
-  return `<div class="sec"><h4>Βαθμολογία</h4><div class="why" style="margin:0 0 6px;background:var(--card2,rgba(255,255,255,.06));border-radius:8px;padding:8px">🏆 <b>${esc(lg)}</b><br>${esc(kind)}: δεν υπάρχει βαθμολογία σε αυτόν τον αγώνα.${ci && ci.txt ? ' ' + esc(ci.txt) : ''} Τα σημεία ΟΠΑΠ μετράνε μόνο το κανονικό 90΄.</div>${(a.own || []).map(row).join('')}<div class="note" style="margin:6px 0 0">Πάτα μια ομάδα για τον πίνακα του πρωταθλήματός της.</div></div>`}
-function cupLine(d, m, a){
-  const ci = ((D.cup || {})[d] || {})[m.c];
-  if (ci && ci.txt) return `<b>Φάση και μορφή:</b> ${esc(ci.txt)} Τα σημεία ΟΠΑΠ μετράνε μόνο το κανονικό 90΄.`;
-  if (!a.cup) return '';
-  return `<b>Φάση και μορφή:</b> ${ci ? 'δεν επιβεβαιώθηκαν από επίσημη πηγή' : 'ελέγχονται (ενημερώνεται σε λίγα λεπτά)'}.${a.fmt ? ' ' + esc(a.fmt) : ''} Τα σημεία ΟΠΑΠ μετράνε μόνο το κανονικό 90΄.`}
-const MT_T = {final: '🏆 <b>Τελικός</b>, ένας αγώνας: η ανάλυση βγάζει λίγο λιγότερα γκολ, γιατί οι τελικοί είναι συνήθως πιο κλειστοί, και η πρόσφατη προϊστορία μετράει περισσότερο.',
-  cup: '🏆 <b>Κύπελλο:</b> κάθε ομάδα κρίνεται από το δικό της πρωτάθλημα, με διόρθωση για τη διαφορά κατηγορίας.',
-  leg1: '🏆 <b>1ος αγώνας</b> διπλών αγώνων.', leg2: '🏆 <b>Ρεβάνς</b>: μετράει και το σκορ του 1ου αγώνα.'};
-function why(m, a, d){const o = [];
-  if (MT_T[a.mt]) o.push(MT_T[a.mt] + (a.nt ? ' <b>Ουδέτερο γήπεδο:</b> δεν μετράει πλεονέκτημα έδρας.' : '') + (a.mt === 'leg2' && a.lead1 && Math.abs(a.lead1[0] - a.lead1[1]) >= 2 ? ' Η μία ομάδα προηγείται με 2+ γκολ, οπότε δεν προτείνονται Over, Γκολ-Γκολ και Χ.' : ''));
-  const cl = cupLine(d, m, a); if (cl) o.push(cl);
-  if (a.leg1 && !(((D.cup || {})[d] || {})[m.c] || {}).txt) o.push(`<b>Επαναληπτικός:</b> 1ος αγώνας ${esc(a.leg1.d)} ${esc(a.leg1.h)} <b>${esc(a.leg1.s)}</b> ${esc(a.leg1.a)}.`);
-  if (a.basis) o.push(a.basis[0] === a.basis[1] ? `Η φόρμα μετριέται στο πρωτάθλημα όπου παίζουν και οι δύο (${esc(a.basis[0])}).` : `<b>Διαφορετικά πρωταθλήματα:</b> η φόρμα κάθε ομάδας μετριέται στο δικό της: ${esc(m.h)} στο ${esc(a.basis[0])}, ${esc(m.a)} στο ${esc(a.basis[1])}.`);
-  if (a.tier) o.push(`Η ${esc(a.tier)} παίζει σε μεγαλύτερη κατηγορία, οπότε τα γκολ και οι νίκες της άλλης ομάδας στη μικρότερη κατηγορία μετράνε λιγότερο.`);
-  if (a.mix) o.push(`<b>Πιθανότητες:</b> 65% από τις αποδόσεις του ΟΠΑΠ και 35% από την ανάλυση.${a.pa ? ` Μόνο η ανάλυση έδινε: 1 ${Math.round(a.pa['1']*100)}% · Χ ${Math.round(a.pa['Χ']*100)}% · 2 ${Math.round(a.pa['2']*100)}% · Over 2.5 ${Math.round((a.pa['Over 2.5']||0)*100)}% · Γκολ-Γκολ ${Math.round((a.pa.GG||0)*100)}%.` : ''}`);
-  if (a.h2o) o.push(`🤝 Στις προηγούμενες αναμετρήσεις τους βγήκε Over 2.5 στο 60%+.`);
-  if (a.sg) o.push(`🛡️ Σίγουρα: ${esc(PK[a.sg[0]] || a.sg[0])} ${Math.round(a.sg[1]*100)}% με απόδοση ${f2(a.sg[2])} (χάνεται περίπου 1 στις 6).`);
-  if (a.lh != null) o.push(`Αναμενόμενα γκολ: ${esc(m.h)} <b>${a.lh}</b> – <b>${a.la}</b> ${esc(m.a)} (σύνολο ${(a.lh+a.la).toFixed(1)}).`);
-  if (a.tops && a.tops.length) o.push(`Πιθανότερα σκορ: ${a.tops.map(esc).join(', ')}.`);
-  const w = s => (String(s||'').match(/Ν/g)||[]).length;
-  if (a.hf) o.push(`${esc(m.h)}: ${w(a.hf)}/${String(a.hf).length} νίκες${a.basis ? '' : ' στο πρωτάθλημα'}, ${w(a.hhf)}/${String(a.hhf||'').length} εντός. ${esc(m.a)}: ${w(a.af)}/${String(a.af).length} νίκες, ${w(a.aaf)}/${String(a.aaf||'').length} εκτός.`);
-  return o.join(' ')}
+  return `<div class="sec"><h4>Βαθμολογία</h4><div class="why" style="margin:0 0 6px">Η θέση κάθε ομάδας στο πρωτάθλημά της:</div>${(a.own || []).map(row).join('')}<div class="note" style="margin:6px 0 0">Πάτα μια ομάδα για τον πίνακα του πρωταθλήματός της.</div></div>`}
+// Ανάλυση αγώνα (23/12): τι ισχύει, φόρμα, μεταξύ τους, γκολ, συμπέρασμα — χωρίς «πώς υπολογίζεται» και χωρίς επαναλήψεις
+const DRAW_S = {et_pens: 'στην ισοπαλία παράταση και πέναλτι', pens: 'στην ισοπαλία κατευθείαν πέναλτι', agg_et_pens: 'μετράει το σύνολο των δύο αγώνων, μετά παράταση και πέναλτι', agg_pens: 'μετράει το σύνολο των δύο αγώνων, μετά πέναλτι', replay: 'στην ισοπαλία ξαναπαίζεται'};
+function why(m, a, d){const L = [], ci = ((D.cup || {})[d] || {})[m.c], r = frz(d, m), P = r.P || probs(a) || {}, O = r.FO || odds(d, m), pc = x => Math.round((x || 0) * 100) + '%';
+  const w = s => (String(s || '').match(/Ν/g) || []).length, n = s => String(s || '').length, fg = a.fg || [];
+  // 1. Τι αγώνας είναι (μία φορά)
+  const cupish = a.cup || ['cup', 'final', 'leg1', 'leg2'].includes(a.mt);
+  if (cupish){
+    const ph = ci && ci.confirmed && ci.phase ? shortPhase(ci.phase) : '';
+    const fm = a.mt === 'final' ? 'τελικός' : a.mt === 'leg1' ? '1ος αγώνας (διπλοί αγώνες)' : a.mt === 'leg2' ? 'ρεβάνς' : 'νοκ άουτ';
+    const ex = [fm, a.mt === 'leg2' && a.leg1 ? `1ος αγώνας ${esc(a.leg1.h)} ${esc(a.leg1.s)} ${esc(a.leg1.a)}` : '', ci && ci.confirmed && DRAW_S[ci.draw] ? DRAW_S[ci.draw] : '', a.nt ? 'ουδέτερο γήπεδο' : '', 'ο ΟΠΑΠ μετράει μόνο το 90΄'].filter(Boolean);
+    L.push(`🏆 <b>${esc(m.l)}${ph ? ' · ' + esc(ph) : ''}</b> · ${ex.join(' · ')}`);
+    if (a.mt === 'leg2' && a.lead1 && Math.abs(a.lead1[0] - a.lead1[1]) >= 2) L.push('Η μία ομάδα προηγείται με 2+ γκολ από τον 1ο αγώνα, οπότε δεν προτείνονται Over, Γκολ-Γκολ και Χ.');
+  } else {
+    const T = a.stk && (D.fst || {})[a.stk], pos = i => {const x = T && (T.total || []).find(y => y[2] === (a.tids || [])[i]); return x ? `${x[0]}ος (${x[9]} β.)` : ''};
+    const p0 = pos(0), p1 = pos(1);
+    if (p0 && p1) L.push(`📊 <b>${esc(m.h)}</b> ${p0} – <b>${esc(m.a)}</b> ${p1}${a.nt ? ' · ουδέτερο γήπεδο' : ''}`);
+  }
+  // 2. Φόρμα και των δύο
+  const diff = a.basis && a.basis[0] !== a.basis[1];
+  const team = (i) => {const nm = i ? m.a : m.h, f8 = i ? a.af : a.hf, fv = i ? a.aaf : a.hhf, g8 = fg[i] || [], gv = fg[i + 2] || [];
+    const lg = diff ? ` (${esc(a.basis[i])}${a.tier && a.tier !== nm ? ', μικρότερη κατηγορία' : ''})` : '';
+    if (!n(f8)) return '';
+    return `• <b>${esc(nm)}</b>${lg}: ${w(f8)} νίκες στους ${n(f8)}${g8.length ? `, γκολ ${g8[0]}-${g8[1]}` : ''}. ${i ? 'Εκτός έδρας' : 'Στην έδρα'}: ${w(fv)} νίκες στους ${n(fv)}${gv.length ? `, γκολ ${gv[0]}-${gv[1]}` : ''}.`};
+  const f0 = team(0), f1 = team(1); if (f0 || f1) L.push('<b>Φόρμα</b><br>' + [f0, f1].filter(Boolean).join('<br>'));
+  // 3. Μεταξύ τους
+  const h2 = a.h2h || [], hr = a.h2hr || [];
+  if (h2.length >= 2){ const gl = h2.map(x => x.split('-').reduce((s, v) => s + (+v || 0), 0)), lo = gl.filter(g => g <= 1).length, ov = gl.filter(g => g >= 3).length;
+    L.push(`<b>Μεταξύ τους:</b> ${h2.length} αγώνες · ${hr[0] || 0} νίκες ${esc(m.h)}, ${hr[1] || 0} ισοπαλίες, ${hr[2] || 0} ${esc(m.a)} · ${ov > h2.length / 2 ? `πολλά γκολ (Over σε ${ov} από ${h2.length})` : lo > h2.length / 2 ? `λίγα γκολ (${lo} από ${h2.length} με 0 ή 1 γκολ)` : `μέσος όρος ${(gl.reduce((x, y) => x + y, 0) / h2.length).toFixed(1).replace('.', ',')} γκολ`}`) }
+  // 4. Γκολ
+  if (P['Over 2.5'] != null && a.lh != null){ const t = a.lh + a.la, lo = Math.floor(t), hi = Math.ceil(t);
+    L.push(`<b>Γκολ:</b> αναμένονται περίπου ${lo === hi || t - lo < .2 ? lo : t - lo > .8 ? hi : lo + '-' + hi} (Over 2.5: ${pc(P['Over 2.5'])}, Γκολ-Γκολ: ${pc(P.GG)})`) }
+  // 5. Συμπέρασμα
+  let c;
+  if (r.k && !r.low) c = `Παίζεται <b>${esc(PK[r.k] || r.k)}</b> (${pc(r.p)}${r.o ? ', απόδοση ' + f2(r.o) : ''}).`;
+  else if (r.k && r.low) c = `Το πιο πιθανό είναι ${esc(PK[r.k] || r.k)} (${pc(r.p)}), αλλά με απόδοση ${f2(r.o)} κάτω από 1,30. <b>Δεν προτείνεται κάτι.</b>`;
+  else { const fk = (P['1'] || 0) >= (P['2'] || 0) ? '1' : '2', fp = P[fk] || 0, fn = fk === '1' ? m.h : m.a, dk = fk === '1' ? '1Χ' : 'Χ2';
+    c = fp >= .45 ? `Φαβορί: ${esc(fn)} (νίκη ${pc(fp)}), αλλά όχι αρκετά καθαρά για πρόταση (χρειάζεται 60%).` : 'Ανοιχτός αγώνας, χωρίς καθαρό φαβορί.';
+    if ((P[dk] || 0) >= .75 && O[dk] && O[dk] < MIN_ODD) c += ` Το ${dk} είναι πιο σίγουρο (${pc(P[dk])}), αλλά η απόδοση ${f2(O[dk])} είναι πολύ χαμηλή.`;
+    c += ' <b>Δεν προτείνεται κάτι.</b>' }
+  if (a.sg) c += ` 🛡️ Στα «Σίγουρα»: ${esc(PK[a.sg[0]] || a.sg[0])} ${pc(a.sg[1])} με ${f2(a.sg[2])}.`;
+  if (a.h2o && P['Over 2.5'] >= .62) c += ' 🤝 Το Over στηρίζεται και από τις προηγούμενες αναμετρήσεις.';
+  L.push('<b>Συμπέρασμα:</b> ' + c);
+  return L.join('<br><br>')}
 function closeSheet(){$('sheet').classList.remove('on'); document.body.style.overflow = ''; S.open = null}
 
 /* ===== Δελτία ===== */
