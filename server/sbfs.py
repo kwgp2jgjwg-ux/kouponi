@@ -10,6 +10,7 @@ import json, os, re, sys, time
 from datetime import datetime, timedelta, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sbcore as C
+import fsguard as G
 
 DAYS = 7   # πόσες μέρες μπροστά (σήμερα + 6): ίδιο με την επέκταση του υπολογιστή
 WWW = '/var/www/smartbet'
@@ -544,6 +545,7 @@ def run(now=None):
     if CP.get(yd):  # χθεσινοί αγώνες που τελείωσαν μετά τα μεσάνυχτα
         try: archive(yd, CP[yd], (load(f'{WWW}/data/sb_{yd}.json', {}) or {}).get('m') or {}, M, now)
         except Exception as e: print('arch', e)
+    FKEYS = set()
     for i in range(DAYS):  # σήμερα και οι 6 επόμενες μέρες: όλο το κουπόνι του ΟΠΑΠ (βγαίνει έως και μία εβδομάδα μπροστά)
         d = (ath.date() + timedelta(days=i)).isoformat()
         c = CP.get(d)
@@ -557,12 +559,22 @@ def run(now=None):
             mid = M.get(f"{d}|{m['c']}") or (None if g else MX.get(f"{d}|{m['c']}"))
             fd = load(f'{WWW}/fsd/{mid}.json') if mid else None
             ko = datetime.fromisoformat(f"{d}T{m['t']}:00+02:00").timestamp()
+            bad = G.check(fd, d, m) if fd else None
+            if bad:   # η σελίδα Flashscore είναι άλλου αγώνα (άλλη μέρα ή άλλες ομάδες): ποτέ ανάλυση με ξένα στοιχεία
+                fd = None; mid = None
+                if not g: R[str(m['c'])] = {'verdict': 'pending', 'why': 'τα στοιχεία Flashscore ξαναψάχνονται'}
             if fd:
                 R[str(m['c'])] = analyse(m, fd, ko, MK.get(str(m['c'])), g)
                 if fd.get('proxy'): R[str(m['c'])].pop('out', None); R[str(m['c'])].pop('doubt', None)   # απουσίες άλλου αγώνα: δεν ισχύουν
+                st = fd.get('st') or {}; rr = R[str(m['c'])]
+                if not fd.get('proxy') and len(fd.get('teams') or []) == 2:
+                    rr['tids'] = [t[1] for t in fd['teams']]
+                    if st.get('k'): rr['stk'] = st['k']; FKEYS.add(st['k'])
+                    elif st.get('own'): rr['own'] = st['own']; FKEYS.update(k for k in st['own'] if k)
             elif g:  # δεν υπάρχει στο Flashscore: ανάλυση από τη σελίδα του αγώνα στο Agones (+ βαθμολογία του)
                 r = analyse(m, fd_from_ag(g, d), ko, MK.get(str(m['c'])), g)
                 r['src'] = 'ag'; r.pop('out', None); r.pop('doubt', None); R[str(m['c'])] = r
+            elif str(m['c']) in R: pass
             else:
                 R[str(m['c'])] = {'verdict': 'pending', 'why': 'δεν υπάρχει στο Flashscore' if not mid else ('άρχισε πριν μαζευτούν στοιχεία' if ko <= now.timestamp() else 'τα στοιχεία Flashscore μαζεύονται τώρα')}
             if g and g.get('u'): R[str(m['c'])]['agu'] = g['u']   # για ζωντανό σκορ από το Agones
@@ -576,6 +588,14 @@ def run(now=None):
         p = f'{WWW}/data/sb_{d}.json'
         json.dump(doc, open(p + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(p + '.tmp', p)
         out[d] = {k: sum(1 for v in R.values() if v.get('verdict') == k) for k in ('play', 'low', 'avoid', 'pending')}
+    try:   # βαθμολογίες Flashscore που χρειάζονται οι αγώνες των 7 ημερών, σε ένα αρχείο για την εφαρμογή
+        FST = {}
+        for k in sorted(FKEYS):
+            t = load(f'{WWW}/fsd/st/{k}.json')
+            if t and t.get('total'): FST[k] = t
+        p = f'{WWW}/data/fst.json'
+        json.dump(FST, open(p + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(p + '.tmp', p)
+    except Exception as e: print('fst', e)
     try:   # Χ της ημέρας και Σύστημα Χ (ο μόνος τρόπος για Χ)
         import xsys; out['x'] = xsys.build(now)
     except Exception as e: print('xsys', e)

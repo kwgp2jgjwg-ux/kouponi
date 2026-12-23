@@ -42,11 +42,11 @@ SENT = []; SUBSUM = []
 def meta_write():
     json.dump({'at': time.strftime('%Y-%m-%dT%H:%M:%S'), 'subs': SUBSUM, 'sent': SENT}, open(f'{WWW}/notify_meta.json.tmp', 'w', encoding='utf-8'), ensure_ascii=False)
     os.replace(f'{WWW}/notify_meta.json.tmp', f'{WWW}/notify_meta.json')   # οι τελευταίες αποστολές (χωρίς στοιχεία συσκευών), για έλεγχο στο notify_meta.json
-def send(sub, title, body, tag, dead):
+def send(sub, title, body, tag, dead, url=None):
     # Urgency: high → η Google/Apple τις παραδίδουν αμέσως και όταν το κινητό είναι αφημένο (Doze), όχι στο επόμενο «ξύπνημα»
     res = 'ok'
     try:
-        webpush(subscription_info=sub['sub'], data=json.dumps({'title': title, 'body': body, 'tag': tag}, ensure_ascii=False),
+        webpush(subscription_info=sub['sub'], data=json.dumps({'title': title, 'body': body, 'tag': tag, **({'url': url} if url else {})}, ensure_ascii=False),
                 vapid_private_key=KEY, vapid_claims={'sub': 'mailto:smartbet@users.noreply.github.com'}, ttl=1800,
                 headers={'Urgency': 'high'})
     except WebPushException as e:
@@ -270,7 +270,7 @@ def loop():
                 body = (f"{len(P)} προτάσεις σήμερα. " if P else '') + ' · '.join(f"{MS[c]['h']}–{MS[c]['a']} {PK.get(a['pick'], a['pick'])} {round(100 * p)}%" for p, c, a in P[:3])
                 if DL.get('legs'): body += f" · 🎯 Δελτίο ημέρας: {len(DL['legs'])} επιλογές, απόδοση {DL['odd']:.2f}"
                 for sid, sub in subs.items():
-                    if (sub.get('prefs') or {}).get('morning', True): send(sub, '☀️ Καλημέρα από το SmartBet', body, 'morning', dead)
+                    if (sub.get('prefs') or {}).get('morning', True): send(sub, '☀️ Καλημέρα από το SmartBet', body, 'morning', dead, f'?v=play&d={today}')
             morning = today
         elif first: morning = today if ath.hour >= 10 else morning
     except Exception as e: print('morning', e)

@@ -197,10 +197,12 @@ async function load(first){
   if (live) D.live = live; if (map) D.map = map; if (ag){ D.ag = ag; D.agIx = null }; if (ex) D.ex = ex; if (arch) D.arch = arch; if (ai) D.ai = {...ai, ...Object.fromEntries(Object.entries(D.ai || {}).map(([d, v]) => [d, {...(ai[d] || {}), ...v}]))}; if (air) D.air = air; if (ailes) D.ailes = ailes; if (cupi) D.cup = cupi; if (amk) D.am = amk; if (dly) D.daily = dly; if (aifav) D.aifav = {...aifav, ...(D.aifavMine || {})};
   await Promise.all(Object.keys(D.cp).filter(d => d >= ymd(-1)).map(async d => { const j = await getJ('data/sb_'+d+'.json'); if (j) D.sb[d] = j.m || {} }));
   { const xs = await getJ('data/xsys.json'); if (xs) D.xs = xs }
+  { const fst = await getJ('data/fst.json'); if (fst) D.fst = fst }
   if (Date.now() - D.fxAt > 30*60000){D.fxAt = Date.now(); Promise.all([getJ('data/fx.json'), D.of ? D.of : getJ('old_favs.json')]).then(([f, o]) => {if (f) D.fx = f; if (o) D.of = o; if (S.flt === 'fav' && S.tab === 'games') renderGames()})}
   if (first && S.favs.length && ls.get('favPost', '') !== ymd(0)) postFavs();
   if (first) getJ('data/bundle.json').then(b => { if (b){ D.st = ((b.docs||{})['standings/current']||{}).L || {}; if ($('sheet').classList.contains('on')) openMatch(S.open.d, S.open.c, true) } });
-  const ds = days(); if (!S.day || !ds.includes(S.day)) S.day = ds.includes(ymd(0)) ? ymd(0) : (ds.find(d => d >= ymd(0)) || ds[ds.length-1]);
+  const ds = days(); if (S.goDay && ds.includes(S.goDay)){ S.day = S.goDay; S.goDay = null }
+  if (!S.day || !ds.includes(S.day)) S.day = ds.includes(ymd(0)) ? ymd(0) : (ds.find(d => d >= ymd(0)) || ds[ds.length-1]);
   $('upd').innerHTML = D.upd ? 'ΟΠΑΠ ' + String(D.upd).slice(11, 16) + '<br>live ' + (D.live.updated ? String(D.live.updated).slice(11, 16) : '—') : '';
   render(); if ($('sheet').classList.contains('on') && S.open) openMatch(S.open.d, S.open.c, true);
 }
@@ -525,6 +527,7 @@ function postFavs(){let dev = ls.get('dev', ''); if (!dev){dev = Math.random().t
 const form = s => `<span class="f">${[...(s||'')].slice(0,8).map(c => `<i class="${c==='Ν'?'N':c==='Ι'?'I':'H'}">${c}</i>`).join('')}</span>`;
 function openMatch(d, c, keep){
   const m = (D.cp[d]?.matches || []).find(x => String(x.c) === String(c)); if (!m) return;
+  if (!keep) S.ownSt = null;
   S.open = {d, c}; const r = pick(d, m), a = r.a, P = probs(a), O = odds(d, m), l = live(d, m), inS = k => S.slip.some(x => x.d === d && x.c === m.c && x.k === k);
   const H = [];
   // 1. κεφαλίδα
@@ -557,9 +560,11 @@ function openMatch(d, c, keep){
     const oh = (a.out||{}).home||[], oa = (a.out||{}).away||[], dh = (a.doubt||{}).home||[], da = (a.doubt||{}).away||[];
     if (a.out) H.push(`<div class="sec"><h4>Απουσίες</h4><div class="fr"><span>${esc(m.h)}</span><span>${oh.length ? esc(oh.join(', ')) : 'καμία'}${dh.length ? ' · αμφίβολοι: '+esc(dh.join(', ')) : ''}</span></div><div class="fr"><span>${esc(m.a)}</span><span>${oa.length ? esc(oa.join(', ')) : 'καμία'}${da.length ? ' · αμφίβολοι: '+esc(da.join(', ')) : ''}</span></div></div>`);
   }
-  // 7. βαθμολογία
-  const XS = D.ex && D.ex.st && D.ex.st[m.l];
-  if (XS && XS.total){
+  // 7. βαθμολογία: πίνακας της διοργάνωσης (Flashscore)· σε κύπελλο/άλλη διοργάνωση, τι ισχύει και η θέση κάθε ομάδας στο πρωτάθλημά της
+  const XS = D.ex && D.ex.st && D.ex.st[m.l], FT = a && a.stk && (D.fst || {})[a.stk];
+  if (FT){ H.push(stTable(FT, a, m, 'Βαθμολογία', true)) }
+  else if (a && a.own && a.tids){ H.push(ownStHtml(d, m, a)) }
+  else if (XS && XS.total){
     const tab = S.stTab || 'total', rows = XS[tab] || [];
     H.push(`<div class="sec"><h4>Βαθμολογία</h4><div class="chips" style="padding-top:0">${[['total','Συνολική'],['home','Εντός'],['away','Εκτός']].map(([k,l]) => `<button data-st="${k}" aria-pressed="${tab===k}">${l}</button>`).join('')}</div>
       <table class="st"><tr><th>#</th><th>Ομάδα</th><th>Αγ</th><th>Ν-Ι-Η</th><th>Γκολ</th><th>Β</th></tr>${rows.map(t => `<tr class="${t[1]===m.h||t[1]===m.a?'me':''}"><td>${t[0]}</td><td>${esc(t[1])}</td><td>${t[2]}</td><td>${t[4]}-${t[5]}-${t[6]}</td><td>${t[7]}-${t[8]}</td><td><b>${t[3]}</b></td></tr>`).join('')}</table></div>`);
@@ -578,6 +583,20 @@ function openMatch(d, c, keep){
   if (ch.length || fc.length) H.push(`<div class="sec"><h4>Στατιστικά</h4>${ch.map(e => `<div class="fact">${e.who ? esc(e.who)+' — ' : ''}${esc(e.l)}: <b>${Math.round(e.pct)}%</b> (${e.c}/${e.n}) · ${e.rk}η θέση</div>`).join('')}${fc.map(f => `<div class="fact">${esc(f.t)} <b>[${esc(String(f.p).replace('X','Χ'))}]</b></div>`).join('')}</div>`);
   const pn = $('pn'), y = keep ? pn.scrollTop : 0; pn.innerHTML = H.join(''); pn.scrollTop = y; $('sheet').classList.add('on'); document.body.style.overflow = 'hidden';
 }
+/* Βαθμολογίες Flashscore: γραμμή = [θέση, όνομα, id, αγ, Ν, Ι, Η, γκ+, γκ-, βαθμοί] */
+function stRowsHtml(rows, tids, nm){return `<table class="st"><tr><th>#</th><th>Ομάδα</th><th>Αγ</th><th>Ν-Ι-Η</th><th>Γκολ</th><th>Β</th></tr>${rows.map(r => { const i = tids.indexOf(r[2]);
+  return `<tr class="${i >= 0 ? 'me' : ''}"><td>${r[0]}</td><td>${esc(i >= 0 && nm[i] ? nm[i] : r[1])}</td><td>${r[3]}</td><td>${r[4]}-${r[5]}-${r[6]}</td><td>${r[7]}-${r[8]}</td><td><b>${r[9]}</b></td></tr>`}).join('')}</table>`}
+function stTable(T, a, m, title, tabs){
+  const tab = tabs && (T[S.stTab] || []).length ? (S.stTab || 'total') : 'total', rows = T[tab] || T.total;
+  const ch = tabs && (T.home || []).length ? `<div class="chips" style="padding-top:0">${[['total','Συνολική'],['home','Εντός'],['away','Εκτός']].map(([k,l]) => `<button data-st="${k}" aria-pressed="${tab===k}">${l}</button>`).join('')}</div>` : '';
+  return `<div class="sec"><h4>${esc(title)}${title === 'Βαθμολογία' ? ' · ' + esc(m.l.replace(/^[^:]*:\s*/, '')) : ''}</h4>${ch}${stRowsHtml(rows, a.tids || [], [m.h, m.a])}</div>`}
+function ownStHtml(d, m, a){
+  const kind = a.mt === 'final' ? 'Τελικός, ένας αγώνας' : a.mt === 'leg1' ? '1ος αγώνας νοκ άουτ (διπλοί αγώνες)' : a.mt === 'leg2' ? 'Ρεβάνς νοκ άουτ: μετράει και ο 1ος αγώνας' : a.mt === 'cup' ? 'Νοκ άουτ, ένας αγώνας' : 'Διοργάνωση χωρίς βαθμολογία';
+  const ci = ((D.cup || {})[d] || {})[m.c], lg = m.l;
+  const row = (k, i) => { const T = k && (D.fst || {})[k], r = T && (T.total || []).find(x => x[2] === a.tids[i]);
+    const nm = i ? m.a : m.h, bl = a.basis ? a.basis[i] : '';
+    return `<button class="rw" data-ownst="${i}" aria-expanded="${S.ownSt === i}" style="width:100%;background:none;border:0;border-top:1px solid var(--line);color:inherit;display:flex;justify-content:space-between;padding:7px 0;font:inherit;text-align:left"><span>${esc(nm)}</span><span>${r ? `<b>${r[0]}η</b> ${bl ? 'στο ' + esc(bl) + ' · ' : ''}${r[9]} β. σε ${r[3]}` : 'χωρίς βαθμολογία πρωταθλήματος'}${r ? ' ▾' : ''}</span></button>${S.ownSt === i && r ? stRowsHtml(T.total, [a.tids[i]], [nm]) : ''}`};
+  return `<div class="sec"><h4>Βαθμολογία</h4><div class="why" style="margin:0 0 6px;background:var(--card2,rgba(255,255,255,.06));border-radius:8px;padding:8px">🏆 <b>${esc(lg)}</b><br>${esc(kind)}: δεν υπάρχει βαθμολογία σε αυτόν τον αγώνα.${ci && ci.txt ? ' ' + esc(ci.txt) : ''} Τα σημεία ΟΠΑΠ μετράνε μόνο το κανονικό 90΄.</div>${(a.own || []).map(row).join('')}<div class="note" style="margin:6px 0 0">Πάτα μια ομάδα για τον πίνακα του πρωταθλήματός της.</div></div>`}
 function cupLine(d, m, a){
   const ci = ((D.cup || {})[d] || {})[m.c];
   if (ci && ci.txt) return `<b>Φάση και μορφή:</b> ${esc(ci.txt)} Τα σημεία ΟΠΑΠ μετράνε μόνο το κανονικό 90΄.`;
@@ -1016,6 +1035,7 @@ document.addEventListener('click', e => {
   if (b.dataset.favimp){fetch('old_favs.json', {cache:'no-cache'}).then(r => r.json()).then(j => {const have = new Set(S.favs.map(nrm)); const add = (j.names||[]).filter(n => !have.has(nrm(n))); S.favs = [...S.favs, ...add]; ls.set('favs', S.favs); ls.set('favImp', true); pushSync(); postFavs(); toast(`Προστέθηκαν οι ${j.teams} ομάδες`); render()}).catch(() => toast('Δεν φορτώθηκαν, δοκίμασε ξανά')); return}
   if (b.dataset.fav){const n = b.dataset.fav; S.favs = fav(n) ? S.favs.filter(x => nrm(x) !== nrm(n)) : [...S.favs, n]; ls.set('favs', S.favs); pushSync(); postFavs(); openMatch(S.open.d, S.open.c, true); return render()}
   if (b.dataset.st){S.stTab = b.dataset.st; return openMatch(S.open.d, S.open.c, true)}
+  if (b.dataset.ownst != null){const i = +b.dataset.ownst; S.ownSt = S.ownSt === i ? null : i; return openMatch(S.open.d, S.open.c, true)}
   if (b.dataset.add){addSel(S.open.d, S.open.c, b.dataset.add); return openMatch(S.open.d, S.open.c, true)}
   if (b.dataset.rm){S.slip.splice(+b.dataset.rm, 1); ls.set('slip', S.slip); return render()}
   if (b.dataset.del){if (confirm('Διαγραφή του δελτίου;')){S.slips.splice(+b.dataset.del, 1); ls.set('slips', S.slips); pushSync(); render()} return}
@@ -1102,6 +1122,15 @@ $('gform').addEventListener('submit', async e => {e.preventDefault(); const v = 
   catch(e){$('gerr').textContent = 'Δεν υπάρχει σύνδεση. Δοκίμασε ξανά.'}
   $('gbtn').disabled = false});
 gateCheck(); if (!GATE.chk) swReg();
+/* Ειδοποίηση → συγκεκριμένο παράθυρο (π.χ. η πρωινή ανοίγει τις Προτάσεις της ημέρας) */
+const GO_V = ['play'];
+function goTo(u){ try{ const q = new URL(u, location.href).searchParams, v = q.get('v'), d = q.get('d');
+  if (!GO_V.includes(v)) return false;
+  if (S.open) closeSheet();
+  S.tab = 'games'; ls.set('tab', 'games'); S.flt = v; if (d && D.cp[d]) S.day = d; else if (d) S.goDay = d;
+  scrollTo(0, 0); render(); return true }catch(e){ return false } }
+{ const q = new URLSearchParams(location.search); if (GO_V.includes(q.get('v'))){ S.tab = 'games'; S.flt = q.get('v'); S.goDay = q.get('d'); history.replaceState(null, '', location.pathname) } }
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.open) goTo(e.data.open) });
 load(true); setInterval(() => {if (!document.hidden) load()}, 60000);
 // ζωντανά σκορ κάθε 15'' (μόνο το live.json)
 setInterval(async () => {if (document.hidden || !['games', 'slip', 'lad'].includes(S.tab)) return; const l = await getJ('live.json'); if (!l || l.updated === (D.live || {}).updated) return;

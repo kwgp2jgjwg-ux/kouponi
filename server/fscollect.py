@@ -7,6 +7,7 @@ import json, os, re, sys, time, traceback
 from datetime import datetime, timedelta, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engine as E
+import fsguard as G
 
 DAYS = 7   # πόσες μέρες μπροστά (σήμερα + 6): ίδιο με την επέκταση του υπολογιστή
 WWW = '/var/www/smartbet'; OUT = f'{WWW}/fsd'; os.makedirs(OUT, exist_ok=True)
@@ -27,24 +28,22 @@ def save(p, v):
     json.dump(v, open(p + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(p + '.tmp', p)
 
 # ---------- αντιστοίχιση κουπονιού (ελληνικά ονόματα, Agones) ↔ Flashscore (αγγλικά) ----------
-def _pair_sim(r, m):
-    sh, sa = E.sim_mb(r['h'], m['h']), E.sim_mb(r['a'], m['a'])
-    if m.get('he'): sh, sa = max(sh, E.sim_mb(r['h'], m['he'])), max(sa, E.sim_mb(r['a'], m.get('ae') or ''))
-    return sh, sa
+def _pair_sim(r, m): return G._sim(r['h'], r['a'], m)
 
 def _accept(sh, sa, same_t):
-    """Και οι δύο ομάδες πρέπει να μοιάζουν από μόνες τους· η ίδια ώρα βοηθάει μόνο όταν τα ονόματα είναι ήδη κοντά."""
-    lo, tot = min(sh, sa), sh + sa
-    return lo >= 0.5 or (same_t and tot >= 1.2 and lo >= 0.4)
+    """Και οι δύο ομάδες πρέπει να μοιάζουν από μόνες τους (ίδιος κανόνας με τον έλεγχο της σελίδας, fsguard)· η ώρα δεν μετράει."""
+    return G.names_ok(sh, sa)
 
-def mapping(coupons, live_days, old):
+def mapping(coupons, live_days, old, bad=None):
     """Κωδικός κουπονιού → αγώνας Flashscore. Κάθε κύκλο ξαναελέγχονται και οι παλιές αντιστοιχίσεις:
     φεύγει όποια δείχνει αγώνα άλλης μέρας, όποια δεν περνά πια τον έλεγχο ονομάτων, και όταν δύο κωδικοί
     της ίδιας μέρας δείχνουν τον ίδιο αγώνα μένει μόνο ο πιο όμοιος (π.χ. 26/12: αγώνες της Αγγλίας είχαν
     δεθεί με αγώνες της 25/12 στην Γκάνα)."""
     where = {r['id']: (d, r) for d, rows in live_days.items() for r in rows or []}
+    bad = bad or {}
     out = {}
     for key, mid in old.items():
+        if mid in (bad.get(key) or []): continue           # η σελίδα του έδειξε άλλον αγώνα (fsguard)
         d, c = key.split('|', 1)
         m = next((x for x in (coupons.get(d) or {}).get('matches') or [] if str(x['c']) == c), None)
         w = where.get(mid)
@@ -61,6 +60,7 @@ def mapping(coupons, live_days, old):
                 out[key] = out[f"{d}|{m['xc']}"]; continue
             best, second = None, 0
             for r in rows:
+                if r['id'] in (bad.get(key) or []): continue
                 sh, sa = _pair_sim(r, m)
                 same_t = r.get('t') == m['t']
                 v = min(sh, sa) + (0.15 if same_t else (-0.3 if r.get('t') else 0)); tot = sh + sa
@@ -204,7 +204,9 @@ JS_ABSENT = r"""() => {
  }
  const bc = document.querySelector('nav[aria-label="Breadcrumbs"]');
  const art = document.querySelector('article');
- return {absent: out, bc: bc ? [...bc.querySelectorAll('a')].map(a => a.textContent.trim()).filter(Boolean).join(' > ') : '', preview: art ? art.innerText.slice(0, 5000) : ''};
+ const teams = []; for (const a of document.querySelectorAll('main a[href*="/team/"]')) { const m = (a.getAttribute('href') || '').match(/\/team\/([^/]+)\/([^/]+)\//); if (m && !teams.some(t => t[1] === m[2])) teams.push([m[1], m[2]]); if (teams.length === 2) break; }
+ const tabs = [...document.querySelectorAll('[role="tab"]')].map(t => t.textContent.trim());
+ return {absent: out, bc: bc ? [...bc.querySelectorAll('a')].map(a => a.textContent.trim()).filter(Boolean).join(' > ') : '', preview: art ? art.innerText.slice(0, 5000) : '', teams, tabs};
 }"""
 
 def scrape(pg, mid):
@@ -230,17 +232,99 @@ def scrape(pg, mid):
     if 'hh' not in got: raise RuntimeError('χωρίς προϊστορία')
     secs = parse_hh(got['hh'])
     return {'mid': mid, 'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'title': title[:120], 'bc': info.get('bc', ''),
-            'hh': secs, 'absent': info.get('absent', {}), 'preview': info.get('preview', '')}
+            'hh': secs, 'absent': info.get('absent', {}), 'preview': info.get('preview', ''),
+            'teams': info.get('teams') or [], 'has_st': 'Standings' in (info.get('tabs') or [])}
+
+
+# ---------- βαθμολογίες (Flashscore) ----------
+# Αγώνας πρωταθλήματος/ομίλου: ο πίνακας της διοργάνωσης (συνολική, εντός, εκτός).
+# Κύπελλο/τελικός/άλλη διοργάνωση χωρίς πίνακα: ο πίνακας του πρωταθλήματος κάθε ομάδας (από τη σελίδα της ομάδας).
+STD = f'{OUT}/st'; os.makedirs(STD, exist_ok=True)
+JS_ST = r"""() => {
+ const seen = new Set(), rows = [];
+ for (const a of document.querySelectorAll('main a[href*="/team/"]')) {
+  if (!a.textContent.trim()) continue;
+  let r = a;
+  for (let i = 0; i < 6 && r; i++) { r = r.parentElement; if (r && /^\s*\d+\.\s*\n/.test(r.innerText || '') && /\n\s*\d+:\d+\s*\n/.test(r.innerText || '')) break; }
+  if (!r || seen.has(r) || !/^\s*\d+\.\s*\n/.test(r.innerText || '')) continue; seen.add(r);
+  const t = r.innerText.split('\n').map(s => s.trim()).filter(Boolean), gi = t.findIndex(x => /^\d+:\d+$/.test(x));
+  if (gi < 5 || gi + 2 >= t.length) continue;
+  const m = (a.getAttribute('href') || '').match(/\/team\/([^/]+)\/([^/]+)/), g = t[gi].split(':').map(Number);
+  rows.push([parseInt(t[0]), a.textContent.trim(), m ? m[2] : '', +t[gi-4], +t[gi-3], +t[gi-2], +t[gi-1], g[0], g[1], +t[gi+2]]);
+ }
+ let lg = ''; const L = [...document.querySelectorAll('main a[href^="/football/"]')].map(a => [a.getAttribute('href'), a.textContent.trim()]).filter(x => x[1] && x[0].split('/').filter(Boolean).length === 3);
+ if (L.length) lg = L[L.length - 1][1];
+ return {rows, lg};
+}"""
+
+def _st_rows(pg, url):
+    pg.goto(url, wait_until='domcontentloaded', timeout=45000)
+    res = {'rows': [], 'lg': ''}
+    for _ in range(15):
+        pg.wait_for_timeout(800)
+        try: res = pg.evaluate(JS_ST) or res
+        except Exception: pass
+        if len(res.get('rows') or []) >= 2: break
+    return res
+
+def _groups(rows):
+    """Χωρίζει πολλούς πίνακες της ίδιας σελίδας (όμιλοι): κάθε φορά που η θέση ξαναρχίζει από 1."""
+    G, cur = [], []
+    for r in rows:
+        if cur and r[0] <= cur[-1][0]: G.append(cur); cur = []
+        cur.append(r)
+    if cur: G.append(cur)
+    return G
+
+def _pick(rows, ids):
+    for g in _groups(rows):
+        if any(r[2] in ids for r in g): return g
+    return None
+
+def _fresh(p, hours):
+    return os.path.exists(p) and time.time() - os.path.getmtime(p) < hours * 3600
+
+def standings(pg, mid, v):
+    """Γράφει τους πίνακες στο fsd/st/ και επιστρέφει τι ισχύει για τον αγώνα: {'k': κλειδί πίνακα} ή {'own': [κλειδί ανά ομάδα]}."""
+    ids = [t[1] for t in v.get('teams') or []]
+    if len(ids) != 2: return {}
+    if v.get('has_st'):
+        k = 'm_' + mid; p = f'{STD}/{k}.json'
+        if _fresh(p, 6): return {'k': k}
+        base = f'https://www.flashscore.com/match/{mid}/#/standings/table/'
+        tot = _st_rows(pg, base + 'overall'); T = _pick(tot['rows'], ids)
+        if not T or not all(any(r[2] == i for r in T) for i in ids): return {}
+        out = {'total': T, 'lg': tot.get('lg', ''), 'at': ath_now().strftime('%Y-%m-%dT%H:%M')}
+        u = pg.url
+        for tab in ('home', 'away'):
+            try:
+                x = _st_rows(pg, u.replace('/overall/', f'/{tab}/') if '/overall/' in u else base + tab)
+                out[tab] = _pick(x['rows'], ids) or []
+            except Exception: out[tab] = []
+        save(p, out); return {'k': k}
+    own = []
+    for slug, tid in v.get('teams') or []:
+        k = 't_' + tid; p = f'{STD}/{k}.json'
+        if not _fresh(p, 12):
+            try:
+                x = _st_rows(pg, f'https://www.flashscore.com/team/{slug}/{tid}/standings/')
+                T = _pick(x['rows'], [tid])
+                if T: save(p, {'total': T, 'lg': x.get('lg', ''), 'tid': tid, 'at': ath_now().strftime('%Y-%m-%dT%H:%M')})
+            except Exception: pass
+        own.append(k if os.path.exists(p) else None)
+    return {'own': own}
 
 def due(d, m, mid, now):
     p = f'{OUT}/{mid}.json'
     if not os.path.exists(p): return 0  # πρώτα όσα δεν έχουν τίποτα
-    if ' > ' not in ((load(p, {}) or {}).get('bc') or ''): return 0  # παλιά μορφή διοργάνωσης
+    fd0 = load(p, {}) or {}
+    if ' > ' not in (fd0.get('bc') or ''): return 0  # παλιά μορφή διοργάνωσης
     ko = datetime.fromisoformat(f"{d}T{m['t']}:00")
     age = (time.time() - os.path.getmtime(p)) / 3600
     left = (ko - now).total_seconds() / 3600
     if left < -0.2: return None  # ξεκίνησε: δεν ξανανοίγουμε
     if left < 3 and age > 1: return 1  # απουσίες κοντά στην έναρξη
+    if 'st' not in fd0: return 2       # χωρίς βαθμολογία ακόμη (νέα στοιχεία, 23/12)
     if age > 12: return 2
     return None
 
@@ -255,7 +339,8 @@ def loop():
             CP = sbfs.coupons_merged(B)
             coupons = {d: CP[d] for d in days if CP.get(d)}
             live = (load(f'{WWW}/live.json', {}) or {}).get('days') or {}
-            M = mapping(coupons, live, load(f'{OUT}/map.json', {}) or {})
+            BAD = {k: v for k, v in (load(f'{OUT}/badmap.json', {}) or {}).items() if k[:10] >= days[0]}
+            M = mapping(coupons, live, load(f'{OUT}/map.json', {}) or {}, BAD)
             M = {k: v for k, v in M.items() if k[:10] >= days[0]}
             save(f'{OUT}/map.json', M)
             todo = []
@@ -308,10 +393,21 @@ def loop():
                             PX[k] = {'tried': time.time(), 'note': note, 'v': PXV}; errs.append(f'{k}: {note}')
                         save(PROXY, PX)
                     save(PROXY, PX)
+                    CM = {f"{d}|{m['c']}": m for d, cc in coupons.items() for m in cc.get('matches') or []}
                     for pr, d, eu, t, c, mid in todo[:PER_LOOP]:
                         try:
                             v = scrape(pg, mid); v['date'] = d; v['code'] = c
-                            save(f'{OUT}/{mid}.json', v); done += 1
+                            if f"{d}|{c}" in PX and PX[f"{d}|{c}"].get('mid') == mid: v['proxy'] = 1
+                            why = G.check(v, d, CM.get(f"{d}|{c}") or {'h': '', 'a': ''})
+                            if why:   # η σελίδα είναι άλλου αγώνα: δεν κρατιέται, και ο αγώνας αυτός δεν ξαναδένεται εδώ
+                                k = f"{d}|{c}"; BAD.setdefault(k, []).append(mid); save(f'{OUT}/badmap.json', BAD)
+                                if M.get(k) == mid: M.pop(k); save(f'{OUT}/map.json', M)
+                                if (PX.get(k) or {}).get('mid') == mid: PX.pop(k); save(PROXY, PX)
+                                errs.append(f'{k}|{mid}: απορρίφθηκε, {why}')
+                            else:
+                                try: v['st'] = standings(pg, mid, v)
+                                except Exception as e: v['st'] = {}; errs.append(f'{d}|{c}|{mid}: βαθμολογία {str(e)[:80]}')
+                                save(f'{OUT}/{mid}.json', v); done += 1
                         except Exception as e:
                             errs.append(f'{d}|{c}|{mid}: {str(e)[:120]}')
                         time.sleep(3)
