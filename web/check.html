@@ -210,9 +210,10 @@ async function run(){
       else miss.push(g) }
     chk(!be.length, `Βαθμολογίες (σήμερα, αύριο): ${nt} με πίνακα διοργάνωσης, ${no} κύπελλα/άλλες διοργανώσεις με τη θέση κάθε ομάδας στο πρωτάθλημά της`, be.slice(0, 15).join('\n'));
     if (miss.length) add('warn', `Βαθμολογίες: ${miss.length} αγώνες δεν έχουν ακόμη βαθμολογία Flashscore (μαζεύονται)`, miss.slice(0, 20).join('\n')) }
-  { const PR = await J('fsd/pairs.json?x=' + Date.now()) || [], me = [], seen = {}; let n = 0;
+  { const PR = await J('fsd/pairs.json?x=' + Date.now()) || [], PXJ = await J('fsd/proxy.json?x=' + Date.now()) || {}, me = [], seen = {}; let n = 0;
     for (const [d, c, , gr, mid, title] of PR){ if (!mid) continue; n++;
-      const t = (title || '').match(/(\d\d)\/(\d\d)\/(\d{4})/); if (t && `${t[3]}-${t[2]}-${t[1]}` !== d) me.push(`${d} ${c} ${gr} ↔ ${title} (άλλη μέρα)`);
+      const t = (title || '').match(/(\d\d)\/(\d\d)\/(\d{4})/), px = (PXJ[d + '|' + c] || {}).mid === mid;   // αντικαταστάτης (ίδιες ομάδες, ίδια έδρα): επιτρέπεται άλλη μέρα
+      if (t && !px && `${t[3]}-${t[2]}-${t[1]}` !== d) me.push(`${d} ${c} ${gr} ↔ ${title} (άλλη μέρα)`);
       const m = (D.cp[d]?.matches || []).find(x => x.c === c), k = d + '|' + mid;
       (seen[k] = seen[k] || []).push({c, xc: m && m.xc, gr}) }
     for (const [k, L] of Object.entries(seen)) if (L.length > 1){ const xs = new Set(L.map(x => x.xc).filter(Boolean)), real = L.filter(x => !xs.has(x.c));

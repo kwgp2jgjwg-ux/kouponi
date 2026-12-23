@@ -460,7 +460,9 @@ def loop():
                 PX2, BAD2, ch2 = load(PROXY, {}) or {}, load(f'{OUT}/badmap.json', {}) or {}, False
                 for k, mid in list(M.items()):
                     v = load(f'{OUT}/{mid}.json', {}) or {}
-                    if not v.get('title') or k not in CM2 or (PX2.get(k) or {}).get('mid') == mid: continue
+                    if (PX2.get(k) or {}).get('mid') == mid:   # αντικαταστάτης (ίδιες ομάδες, άλλη μέρα): μόνο στο proxy.json, ποτέ στα ζωντανά σκορ
+                        M.pop(k); ch2 = True; continue
+                    if not v.get('title') or k not in CM2: continue
                     why = G.check({**v, 'proxy': 0}, k[:10], CM2[k])
                     if why:
                         BAD2.setdefault(k, []).append(mid); M.pop(k); ch2 = True; print('fsguard: απορρίφθηκε', k, mid, why)
