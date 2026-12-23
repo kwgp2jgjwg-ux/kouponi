@@ -455,6 +455,17 @@ def loop():
                             errs.append(f'{d}|{mid}: βαθμολογία {str(e)[:100]}')
                         prog('βαθμολογίες', nst, min(len(stq), ST_PER_LOOP))
                     b.close()
+            try:   # κωδικός δεμένος με σελίδα που κατέβηκε για άλλον κωδικό (π.χ. ίδιος αγώνας σε άλλη μέρα του κουπονιού): ίδιος έλεγχος fsguard
+                CM2 = {f"{d}|{m['c']}": m for d, cc in coupons.items() for m in cc.get('matches') or []}
+                PX2, BAD2, ch2 = load(PROXY, {}) or {}, load(f'{OUT}/badmap.json', {}) or {}, False
+                for k, mid in list(M.items()):
+                    v = load(f'{OUT}/{mid}.json', {}) or {}
+                    if not v.get('title') or k not in CM2 or (PX2.get(k) or {}).get('mid') == mid: continue
+                    why = G.check({**v, 'proxy': 0}, k[:10], CM2[k])
+                    if why:
+                        BAD2.setdefault(k, []).append(mid); M.pop(k); ch2 = True; print('fsguard: απορρίφθηκε', k, mid, why)
+                if ch2: save(f'{OUT}/badmap.json', BAD2); save(f'{OUT}/map.json', M)
+            except Exception as e: print('fsguard map', e)
             have = sum(1 for k, v in M.items() if os.path.exists(f'{OUT}/{v}.json'))
             pairs = []  # για έλεγχο: ελληνικά ονόματα του κουπονιού ↔ τίτλος της σελίδας του Flashscore
             for d, c in coupons.items():

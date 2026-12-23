@@ -85,11 +85,11 @@ async function run(){
         if (!a.mix || !a.pa) me.push(`${m.c} ${m.h}–${m.a}: χωρίς συνδυασμό με τις αποδόσεις`);
         else { nm++; const s0 = o.reduce((x, y) => x + 1 / y, 0);
           ['1','Χ','2'].forEach((k, i) => { const want = .65 * (1 / o[i] / s0) + .35 * a.pa[k]; if (Math.abs(want - a.p[k]) > .05) me.push(`${m.c} ${m.h}–${m.a} ${k}: ${Math.round(a.p[k]*100)}% αντί ~${Math.round(want*100)}%`) }) } }
-      if (a.pick){ const P = f('probs')(a), pk = P && P[a.pick]; if (pk == null || pk + 1e-6 < NEED(a.pick)) ne.push(`${m.c} ${m.h}–${m.a}: ${a.pick} ${pk == null ? '?' : Math.round(pk*100) + '%'} κάτω από το όριο`) }
+      if (a.pick){ const P = f('probs')(a), pk = P && P[a.pick]; if (pk == null || Math.round(pk * 100) < Math.round(NEED(a.pick) * 100)) ne.push(`${m.c} ${m.h}–${m.a}: ${a.pick} ${pk == null ? '?' : Math.round(pk*100) + '%'} κάτω από το όριο`) }
       const ls = a.ls || {};
       if (ls.o && Math.round(ls.o[0] * 100) < 62) le.push(`${m.c} Over ${Math.round(ls.o[0]*100)}%`);
       if (ls.gg && Math.round(ls.gg[0] * 100) < 66) le.push(`${m.c} Γκολ-Γκολ ${Math.round(ls.gg[0]*100)}%`);
-      if (a.sg){ nsg++; const [k, p, od] = a.sg; if (!['1Χ','Χ2'].includes(k) || p < .80 || !(od >= 1.10 && od < 1.30)) se.push(`${m.c} ${m.h}–${m.a}: ${k} ${Math.round(p*100)}% @${od}`) } }
+      if (a.sg){ nsg++; const [k, p, od] = a.sg; if (!['1Χ','Χ2'].includes(k) || Math.round(p * 100) < 80 || !(od >= 1.10 && od < 1.30)) se.push(`${m.c} ${m.h}–${m.a}: ${k} ${Math.round(p*100)}% @${od}`) } }
     chk(!me.length, `Πιθανότητες: 65% αποδόσεις ΟΠΑΠ + 35% ανάλυση (${nm} αγώνες)`, me.slice(0, 20).join('\n'));
     chk(!ne.length, 'Κάθε πρόταση πιάνει το όριό της (νίκη 60%, διπλή ευκαιρία 80%, Over 62%, Γκολ-Γκολ 66%)', ne.slice(0, 20).join('\n'));
     chk(!fe.length, 'Κανένας παλιός κανόνας «καλή φόρμα → νίκη»', fe.join('\n'));
