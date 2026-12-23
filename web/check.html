@@ -137,6 +137,15 @@ async function run(){
       const L = f('linesOf')(f('frz')(d, m)) || {};
       for (const x of ['w', 'd', 'o', 'g']) if (e.L[x] && (!L[x] || L[x].k !== e.L[x][0] || L[x].p !== e.L[x][1] || L[x].ok !== !!e.L[x][3])) fe.push(`${d} ${m.c} ${x}: άλλαξε μετά τη σέντρα`) }
     chk(!fe.length, `Οι αγώνες που άρχισαν κρατούν τις 4 γραμμές της σέντρας (${nfz})`, fe.slice(0, 20).join('\n')) }
+  { const xe = []; let nx = 0;
+    for (const d of days) for (const m of D.cp[d].matches || []){ const inX = !!f('xIn')(d, m); if (inX) nx++;
+      f('openMatch')(d, m.c, true); const t = W.document.getElementById('sheet').innerText, has = /Χ της ημέρας|Σύστημα Χ/.test(t);
+      if (inX !== has) xe.push(`${d} ${m.c} ${m.h}–${m.a}: στα Χ ${inX ? 'ναι' : 'όχι'}, στο φύλλο ${has ? 'ναι' : 'όχι'}`);
+      const ch = f('lnChips')(f('frz')(d, m)), hc = /🎯 Χ |[✓✗] Χ \d/.test(ch);
+      if (f('linesOf')(f('frz')(d, m)) && inX !== hc) xe.push(`${d} ${m.c}: στα Χ ${inX ? 'ναι' : 'όχι'}, στη γραμμή αγώνα ${hc ? 'ναι' : 'όχι'}`);
+      const L = f('linesOf')(f('frz')(d, m)); if (L && L.w && L.w.p < .45 && !t.includes('Χωρίς φαβορί')) xe.push(`${d} ${m.c}: νίκη ${Math.round(L.w.p*100)}% χωρίς «Χωρίς φαβορί»`) }
+    try{ f('closeSheet')() }catch(e){}
+    chk(!xe.length, `Χ μέσα στον αγώνα: κάθε αγώνας της καρτέλας Χ (${nx}) το γράφει στο φύλλο και στη γραμμή του · νίκη κάτω από 45% = «Χωρίς φαβορί»`, xe.slice(0, 20).join('\n')) }
   { const og = ['leanOf', 'aiNo', 'aiMark', 'resList', 'MK_NOTE', 'LEAN_K', 'critHtml'].filter(n => g(`typeof ${n}`) !== 'undefined');
     chk(!og.length, 'Δεν έχει μείνει τίποτα από τους παλιούς κανόνες («αν έπαιζες κάτι», παλιά κρίση λιστών AI)', og.join(', ')) }
   { const fe2 = [], fe3 = [];   // «Όλοι» σήμερα/αύριο χωρίς τελικά· «Τελικά» μόνο τελικά

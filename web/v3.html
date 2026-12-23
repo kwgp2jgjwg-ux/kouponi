@@ -244,6 +244,13 @@ function linesOf(r){const e = (r.fz && (((D.arch || {})[r.d] || {})[r.m.c] || {}
   for (const x of LX){const v = e[x]; if (v) o[x] = {x, k: v[0], p: v[1], o: O[v[0]] || v[2] || null, ok: !!v[3], sg: !!v[4]}} return o}
 const lnName = (k, m) => k === '1' ? m.h : k === '2' ? m.a : PK[k] || k;
 const lnTag = v => v.ok ? '✅' : '🟡';
+// γραμμή Νίκη κάτω από 45%: «Χωρίς φαβορί · <ομάδα>» (δεν είναι Άσσος/Διπλό, απλώς η λίγο πιο πιθανή ομάδα)
+const lnLbl = (x, k, p, m) => (x === 'w' && p < .45 ? 'Χωρίς φαβορί · ' : '') + lnName(k, m);
+// ο αγώνας στα Χ: Χ της ημέρας (όλοι / κουπόνι) και Συστήματα Χ — ό,τι δείχνει η καρτέλα Χ
+function xIn(d, m){const X = D.xs || {}, same = l => l && l.d === d && String(l.c) === String(m.c), T = [];
+  if (same((X.day || {})[d]) || same((X.dayc || {})[d])) T.push('Χ της ημέρας');
+  if ([X.sys, X.sysc].some(Sy => Sy && (Sy.legs || []).some(same))) T.push('Σύστημα Χ');
+  return T.length ? T : null}
 function aiLines(d, m){const e = ((D.ai || {})[d] || {})[m.c]; return e && e.L ? e.L : null}
 function aiDis(d, m, x, k){const A = aiLines(d, m); return !!(A && A[x] && A[x][0] !== k)}
 // ✓/✗ μιας ✅ γραμμής λίστας (null αν δεν τελείωσε ή αν είναι 🟡)
@@ -364,11 +371,11 @@ function finMark(r){const l = live(r.d, r.m); if (!r.x || !l || l.st !== 'fin' |
 // οι 4 γραμμές σε μικρά κουτάκια (✅ πράσινο, 🟡 γκρι) και η γραμμή του AI· στα τελικά ✓/✗
 function lnChips(r){const L = linesOf(r); if (!L) return ''; const l = live(r.d, r.m), fin = l && l.st === 'fin' && l.hg != null, A = aiLines(r.d, r.m);
   const mk = k => fin ? (settle(k, l.hg, l.ag) ? '✓' : '✗') : '';
-  return `<div class="lch">${LX.filter(x => L[x]).map(x => {const v = L[x]; return `<span class="${v.ok ? 'y' : ''}">${fin ? mk(v.k) : lnTag(v)} ${esc(lnName(v.k, r.m))} ${Math.round(v.p * 100)}%${v.o ? ' · ' + f2(v.o) : ''}</span>`}).join('')}</div>`
-    + (A ? `<div class="lai">🤖 AI: ${LX.filter(x => A[x]).map(x => `${fin ? mk(A[x][0]) + ' ' : ''}${esc(lnName(A[x][0], r.m))} ${A[x][1]}%`).join(' · ')}</div>` : '')}
+  return `<div class="lch">${LX.filter(x => L[x]).map(x => {const v = L[x]; return `<span class="${v.ok ? 'y' : ''}">${fin ? mk(v.k) : lnTag(v)} ${esc(lnLbl(x, v.k, v.p, r.m))} ${Math.round(v.p * 100)}%${v.o ? ' · ' + f2(v.o) : ''}</span>`}).join('')}${xIn(r.d, r.m) ? (P => `<span class="y">${fin ? mk('Χ') : '🎯'} Χ ${Math.round((P['Χ'] || 0) * 100)}%${(r.FO || odds(r.d, r.m))['Χ'] ? ' · ' + f2((r.FO || odds(r.d, r.m))['Χ']) : ''}</span>`)(r.P || probs(r.a) || {}) : ''}</div>`
+    + (A ? `<div class="lai">🤖 AI: ${LX.filter(x => A[x]).map(x => `${fin ? mk(A[x][0]) + ' ' : ''}${esc(lnLbl(x, A[x][0], A[x][1] / 100, r.m))} ${A[x][1]}%`).join(' · ')}</div>` : '')}
 function rowHtml(r){const m = r.m, d = r.d, lv = live(d, m), v = r.ln;
   const right = lv && OFF[lv.st] ? '<div class="pk"><span>δεν παίζεται</span></div>'
-    : v ? `<div class="pk${v.ok ? '' : ' low'}"><b>${esc(lnName(v.k, m))}${r.h2o ? ' 🤝' : ''}</b><span class="pp ${v.ok ? pclass(v.p) : 'lo'}">${Math.round(v.p*100)}%</span> <span>${v.o ? f2(v.o) : ''}</span> ${lnTag(v)}${v.sg ? '🛡️' : ''}${v.ok ? valB(v.p, v.o, aiDis(d, m, r.x, v.k)) : ''}</div>`
+    : v ? `<div class="pk${v.ok ? '' : ' low'}"><b>${esc(lnLbl(r.x, v.k, v.p, m))}${r.h2o ? ' 🤝' : ''}</b><span class="pp ${v.ok ? pclass(v.p) : 'lo'}">${Math.round(v.p*100)}%</span> <span>${v.o ? f2(v.o) : ''}</span> ${lnTag(v)}${v.sg ? '🛡️' : ''}${v.ok ? valB(v.p, v.o, aiDis(d, m, r.x, v.k)) : ''}</div>`
     : linesOf(r) ? '<div></div>' : `<div class="pk"><span>${esc(noPick(r))}</span></div>`;
   const right2 = right.replace(/<\/div>$/, finMark(r) + '</div>'), dl = S.flt === 'my' && d !== S.day ? `<small>${esc(dayLbl(d))}</small>` : '';
   return `<div class="row" data-open="${d}|${m.c}"><div class="cd">${isX(m) ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${m.c}</b>`}${dl}<small>${esc(m.t)}</small><div class="ic">${bellBtn(d, m)}${pinBtn(d, m)}</div></div>
@@ -557,10 +564,10 @@ function openMatch(d, c, keep){
   if (a && a.lh != null){
     const keys = ['1','Χ','2','1Χ','Χ2','Over 1.5','Over 2.5','GG'];
     const LL = linesOf(frz(d, m)), sel = k => LL && LX.some(x => LL[x] && LL[x].k === k);
-    H.push(`<div class="sec"><h4>📊 SmartBet</h4><div class="leg">${LEG}</div>${LL ? LX.filter(x => LL[x]).map(x => {const v = LL[x]; return `<div class="ln"><span class="t">${LNM[x]}</span><span><b>${esc(lnName(v.k, m))} ${Math.round(v.p*100)}%</b>${v.o ? ' · ' + f2(v.o) : ''}${v.sg ? '<small>🛡️ πολύ σίγουρο</small>' : ''}</span><span class="tg ${v.ok ? 'y' : 'n'}">${lnTag(v)}</span></div>`}).join('') : ''}${a.nopick ? `<div class="why">${esc(a.nopick)}</div>` : ''}
+    H.push(`<div class="sec"><h4>📊 SmartBet</h4><div class="leg">${LEG}</div>${LL ? LX.filter(x => LL[x]).map(x => {const v = LL[x]; return `<div class="ln"><span class="t">${LNM[x]}</span><span><b>${esc(lnLbl(x, v.k, v.p, m))} ${Math.round(v.p*100)}%</b>${v.o ? ' · ' + f2(v.o) : ''}${v.sg ? '<small>🛡️ πολύ σίγουρο</small>' : ''}</span><span class="tg ${v.ok ? 'y' : 'n'}">${lnTag(v)}</span></div>`}).join('') : ''}${(XI => XI ? `<div class="ln"><span class="t">Χ</span><span><b>Ισοπαλία ${Math.round((P['Χ'] || 0)*100)}%</b>${O['Χ'] ? ' · ' + f2(O['Χ']) : ''}<small>${XI.join(' · ')}</small></span><span class="tg y">🎯</span></div>` : '')(xIn(d, m))}${a.nopick ? `<div class="why">${esc(a.nopick)}</div>` : ''}
      <div class="why" style="margin:10px 0 4px;font-size:12.5px">Πιθανότητα να βγει κάθε σημείο (αποδόσεις ΟΠΑΠ + ανάλυση):</div><div class="bars">${keys.map(k => `<div class="${sel(k)?'sel':''}">${k.replace('Over','O')}<b>${Math.round((P[k]||0)*100)}%</b></div>`).join('')}</div>
      <div class="why">${why(m, a, d)}</div></div>`);
-  } else H.push(`<div class="sec"><h4>📊 SmartBet</h4><div class="why">${esc(whyTxt(a && a.why) || 'Δεν βρέθηκαν ακόμη στοιχεία για αυτόν τον αγώνα.')}</div></div>`);
+  } else H.push(`<div class="sec"><h4>📊 SmartBet</h4><div class="why">${esc(whyTxt(a && a.why) || 'Δεν βρέθηκαν ακόμη στοιχεία για αυτόν τον αγώνα.')}</div>${(XI => XI ? `<div class="ln"><span class="t">Χ</span><span><b>Ισοπαλία${P && P['Χ'] ? ' ' + Math.round(P['Χ']*100) + '%' : ''}</b>${O['Χ'] ? ' · ' + f2(O['Χ']) : ''}<small>${XI.join(' · ')}</small></span><span class="tg y">🎯</span></div>` : '')(xIn(d, m))}</div>`);
   H.push(aiMatchBox(d, m, a, l, O));
   // live στατιστικά (όταν το μεγάλο φαβορί δεν κερδίζει)
   const LS = l && l.st !== 'fin' && ((D.live || {}).lst || {})[D.map[d + '|' + m.c]];
@@ -631,7 +638,9 @@ function why(m, a, d){const L = [], ci = ((D.cup || {})[d] || {})[m.c], r = frz(
   }
   const X = linesOf(r); if (!X) return L.join('<br><br>');
   const c = [];
-  if (X.w) c.push(X.w.p >= .45 ? `Φαβορί: <b>${esc(lnName(X.w.k, m))}</b> (νίκη ${pc(X.w.p)}).` : `Χωρίς καθαρό φαβορί (${esc(lnName(X.w.k, m))} ${pc(X.w.p)}).`);
+  const PP = r.P || probs(a) || {}, OO = r.FO || odds(d, m), XI = xIn(d, m);
+  if (X.w) c.push(X.w.p >= .45 ? `Φαβορί: <b>${esc(lnName(X.w.k, m))}</b> (νίκη ${pc(X.w.p)}).` : `Ανοιχτός αγώνας (1 ${pc(PP['1'])} · Χ ${pc(PP['Χ'])} · 2 ${pc(PP['2'])}).`);
+  if (XI) c.push(`🎯 ${XI.join(' · ')}: από τα πιο πιθανά Χ του κουπονιού${OO['Χ'] ? ', με απόδοση ' + f2(OO['Χ']) : ''}.`);
   if (X.d) c.push(`Πιο πιθανό το ${esc(X.d.k)} με ${pc(X.d.p)}.`);
   if (X.o) c.push(X.o.p >= .58 ? `Στα γκολ γέρνει στο ${esc(X.o.k)} (${pc(X.o.p)}).` : `Στα γκολ τα στοιχεία μοιράζονται (${esc(X.o.k)} ${pc(X.o.p)}).`);
   if (X.g) c.push(`${esc(lnName(X.g.k, m))} ${pc(X.g.p)}.`);
@@ -787,7 +796,7 @@ function aiMatchBox(d, m, a, l, O){
   if (e){const sc = aiScore(d, m), X = linesOf(frz(d, m)) || {}, ag = [], dg = [];
     for (const x of LX) if (e.L[x] && X[x]) (e.L[x][0] === X[x].k ? ag : dg).push(x);
     return `<div class="sec"><h4>🤖 Γνώμη AI</h4>${LX.filter(x => e.L[x]).map(x => {const v = e.L[x], o = O[v[0]], ok = sc ? settle(v[0], sc[0], sc[1]) : null;
-      return `<div class="ln"><span class="t">${LNM[x]}</span><span><b>${esc(lnName(v[0], m))} ${v[1]}%</b>${o ? ' · ' + f2(o) : ''}${ok === null ? '' : ok ? ' <b class="won">✓</b>' : ' <b class="lost">✗</b>'}</span><span class="tg ${v[2] ? 'y' : 'n'}">${v[2] ? '✅' : '🟡'}</span></div>`}).join('')}
+      return `<div class="ln"><span class="t">${LNM[x]}</span><span><b>${esc(lnLbl(x, v[0], v[1] / 100, m))} ${v[1]}%</b>${o ? ' · ' + f2(o) : ''}${ok === null ? '' : ok ? ' <b class="won">✓</b>' : ' <b class="lost">✗</b>'}</span><span class="tg ${v[2] ? 'y' : 'n'}">${v[2] ? '✅' : '🟡'}</span></div>`}).join('')}
       ${ag.length || dg.length ? `<div class="agr">${ag.length ? 'Συμφωνεί με SmartBet: ' + ag.map(x => LNM[x]).join(', ') : ''}${ag.length && dg.length ? ' · ' : ''}${dg.length ? 'Διαφωνεί: ' + dg.map(x => `${LNM[x]} (${esc(lnName(e.L[x][0], m))})`).join(', ') : ''}</div>` : ''}</div>`}
   if (!a || a.lh == null) return '';
   if (l && l.st !== 'sched' || started(d, m)) return '';
