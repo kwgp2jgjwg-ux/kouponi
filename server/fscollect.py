@@ -12,7 +12,8 @@ import fsguard as G
 DAYS = 7   # πόσες μέρες μπροστά (σήμερα + 6): ίδιο με την επέκταση του υπολογιστή
 WWW = '/var/www/smartbet'; OUT = f'{WWW}/fsd'; os.makedirs(OUT, exist_ok=True)
 PER_LOOP = int(os.environ.get('SB_FS_PER_LOOP', '40'))
-ST_PER_LOOP = 12   # βαθμολογίες ανά κύκλο
+ST_PER_LOOP = 20   # βαθμολογίες ανά κύκλο
+STV = 2            # έκδοση βαθμολογιών (2: εντός/εκτός από τις καρτέλες της σελίδας)
 
 def prog(phase, i, n):
     """Πρόοδος του κύκλου (fsd/progress.json), για έλεγχο από έξω."""
@@ -301,17 +302,24 @@ def standings(pg, mid, v):
     if len(ids) != 2: return {}
     if v.get('has_st'):
         k = 'm_' + mid; p = f'{STD}/{k}.json'
-        if _fresh(p, 6): return {'k': k}
+        c0 = load(p, {}) or {}
+        if _fresh(p, 6) and c0.get('home') != c0.get('total'): return {'k': k}
         base = f'https://www.flashscore.com/match/{mid}/#/standings/table/'
         tot = _st_rows(pg, base + 'overall'); T = _pick(tot['rows'], ids)
         if not T or not all(any(r[2] == i for r in T) for i in ids): return {}
         out = {'total': T, 'lg': tot.get('lg', ''), 'at': ath_now().strftime('%Y-%m-%dT%H:%M')}
-        u = pg.url
-        for tab in ('home', 'away'):
-            try:
-                x = _st_rows(pg, u.replace('/overall/', f'/{tab}/') if '/overall/' in u else base + tab)
-                out[tab] = _pick(x['rows'], ids) or []
-            except Exception: out[tab] = []
+        for tab, nm in (('home', 'Home'), ('away', 'Away')):
+            out[tab] = []
+            try:   # καρτέλα «Home»/«Away» μέσα στη σελίδα (το Flashscore δεν την ανοίγει από τη διεύθυνση)
+                pg.get_by_role('tab', name=nm, exact=True).first.click(timeout=8000)
+                X = []
+                for _ in range(12):
+                    pg.wait_for_timeout(700)
+                    X = _pick((pg.evaluate(JS_ST) or {}).get('rows') or [], ids) or []
+                    if X and [r[3] for r in X] != [r[3] for r in T]: break
+                # εντός/εκτός: λιγότεροι αγώνες από τη συνολική, αλλιώς δεν άλλαξε ο πίνακας
+                if X and sum(r[3] for r in X) < sum(r[3] for r in T): out[tab] = X
+            except Exception: pass
         save(p, out); return {'k': k}
     own = []
     for slug, tid in v.get('teams') or []:
@@ -418,7 +426,7 @@ def loop():
                                 errs.append(f'{k}|{mid}: απορρίφθηκε, {why}')
                             else:
                                 old = load(f'{OUT}/{mid}.json', {}) or {}
-                                if 'st' in old: v['st'] = old['st']; v['st_at'] = old.get('st_at')
+                                if 'st' in old: v['st'] = old['st']; v['st_at'] = old.get('st_at'); v['stv'] = old.get('stv')
                                 save(f'{OUT}/{mid}.json', v); done += 1
                             prog(f'στοιχεία {d}|{c}', done, len(todo[:PER_LOOP]))
                         except Exception as e:
@@ -433,13 +441,13 @@ def loop():
                             fd = load(f'{OUT}/{mid}.json', {}) or {}
                             if not fd.get('hh'): continue
                             at = fd.get('st_at') or ''
-                            if 'st' not in fd or not at or (now - datetime.fromisoformat(at)).total_seconds() > 12 * 3600:
+                            if 'st' not in fd or fd.get('stv') != STV or not at or (now - datetime.fromisoformat(at)).total_seconds() > 12 * 3600:
                                 stq.append((0 if 'st' not in fd else 1, d, m['t'], mid))
                     stq.sort(); nst = 0
                     for _, d, t, mid in stq[:ST_PER_LOOP]:
                         try:
                             fd = load(f'{OUT}/{mid}.json', {}) or {}
-                            fd['st'] = standings(pg, mid, fd); fd['st_at'] = ath_now().strftime('%Y-%m-%dT%H:%M'); save(f'{OUT}/{mid}.json', fd); nst += 1
+                            fd['st'] = standings(pg, mid, fd); fd['st_at'] = ath_now().strftime('%Y-%m-%dT%H:%M'); fd['stv'] = STV; save(f'{OUT}/{mid}.json', fd); nst += 1
                         except Exception as e:
                             errs.append(f'{d}|{mid}: βαθμολογία {str(e)[:100]}')
                         prog('βαθμολογίες', nst, min(len(stq), ST_PER_LOOP))

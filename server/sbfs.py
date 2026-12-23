@@ -527,6 +527,13 @@ def archive(d, c, R, M, now, MK=None):
     A = {k: v for k, v in A.items() if k >= keep and v}
     json.dump(A, open(ARCH + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(ARCH + '.tmp', ARCH)
 
+def stkey(k):
+    """Κλειδί πίνακα ανά περιεχόμενο: αγώνες του ίδιου πρωταθλήματος μοιράζονται τον ίδιο πίνακα στο data/fst.json."""
+    if not k.startswith('m_'): return k
+    t = load(f'{WWW}/fsd/st/{k}.json') or {}
+    import hashlib
+    return 'p_' + hashlib.sha1(json.dumps([t.get('total'), t.get('home'), t.get('away')]).encode()).hexdigest()[:12]
+
 def run(now=None):
     B = (load(f'{WWW}/data/bundle.json', {}) or {}).get('docs') or {}
     M = load(f'{WWW}/fsd/map.json', {}) or {}
@@ -569,7 +576,7 @@ def run(now=None):
                 st = fd.get('st') or {}; rr = R[str(m['c'])]
                 if not fd.get('proxy') and len(fd.get('teams') or []) == 2:
                     rr['tids'] = [t[1] for t in fd['teams']]
-                    if st.get('k'): rr['stk'] = st['k']; FKEYS.add(st['k'])
+                    if st.get('k'): rr['stk'] = stkey(st['k']); FKEYS.add(st['k'])
                     elif st.get('own'): rr['own'] = st['own']; FKEYS.update(k for k in st['own'] if k)
             elif g:  # δεν υπάρχει στο Flashscore: ανάλυση από τη σελίδα του αγώνα στο Agones (+ βαθμολογία του)
                 r = analyse(m, fd_from_ag(g, d), ko, MK.get(str(m['c'])), g)
@@ -592,7 +599,7 @@ def run(now=None):
         FST = {}
         for k in sorted(FKEYS):
             t = load(f'{WWW}/fsd/st/{k}.json')
-            if t and t.get('total'): FST[k] = t
+            if t and t.get('total'): FST[stkey(k)] = t   # ίδιος πίνακας (π.χ. όλο το πρωτάθλημα) μία φορά
         p = f'{WWW}/data/fst.json'
         json.dump(FST, open(p + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(p + '.tmp', p)
     except Exception as e: print('fst', e)

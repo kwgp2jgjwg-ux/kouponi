@@ -594,7 +594,7 @@ function ownStHtml(d, m, a){
   const kind = a.mt === 'final' ? 'Τελικός, ένας αγώνας' : a.mt === 'leg1' ? '1ος αγώνας νοκ άουτ (διπλοί αγώνες)' : a.mt === 'leg2' ? 'Ρεβάνς νοκ άουτ: μετράει και ο 1ος αγώνας' : a.mt === 'cup' ? 'Νοκ άουτ, ένας αγώνας' : 'Διοργάνωση χωρίς βαθμολογία';
   const ci = ((D.cup || {})[d] || {})[m.c], lg = m.l;
   const row = (k, i) => { const T = k && (D.fst || {})[k], r = T && (T.total || []).find(x => x[2] === a.tids[i]);
-    const nm = i ? m.a : m.h, bl = a.basis ? a.basis[i] : '';
+    const nm = i ? m.a : m.h, bl = (a.basis ? a.basis[i] : '') || (T && T.lg ? T.lg.replace(/\s+-\s+(Round|Matchday)\b.*$/i, '') : '');
     return `<button class="rw" data-ownst="${i}" aria-expanded="${S.ownSt === i}" style="width:100%;background:none;border:0;border-top:1px solid var(--line);color:inherit;display:flex;justify-content:space-between;padding:7px 0;font:inherit;text-align:left"><span>${esc(nm)}</span><span>${r ? `<b>${r[0]}η</b> ${bl ? 'στο ' + esc(bl) + ' · ' : ''}${r[9]} β. σε ${r[3]}` : 'χωρίς βαθμολογία πρωταθλήματος'}${r ? ' ▾' : ''}</span></button>${S.ownSt === i && r ? stRowsHtml(T.total, [a.tids[i]], [nm]) : ''}`};
   return `<div class="sec"><h4>Βαθμολογία</h4><div class="why" style="margin:0 0 6px;background:var(--card2,rgba(255,255,255,.06));border-radius:8px;padding:8px">🏆 <b>${esc(lg)}</b><br>${esc(kind)}: δεν υπάρχει βαθμολογία σε αυτόν τον αγώνα.${ci && ci.txt ? ' ' + esc(ci.txt) : ''} Τα σημεία ΟΠΑΠ μετράνε μόνο το κανονικό 90΄.</div>${(a.own || []).map(row).join('')}<div class="note" style="margin:6px 0 0">Πάτα μια ομάδα για τον πίνακα του πρωταθλήματός της.</div></div>`}
 function cupLine(d, m, a){
