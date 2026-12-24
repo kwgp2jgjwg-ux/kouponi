@@ -324,6 +324,6 @@ if __name__ == '__main__':
             if rq and time.time() >= rq.get('at', 0) + 30:
                 os.remove(f'{LIB}/push_test_req.json')
                 sub = (load(SUBS, {}) or {}).get(rq.get('sid'))
-                if sub: send(sub, '✅ Δοκιμή SmartBet', 'Οι ειδοποιήσεις έρχονται και με κλειστή οθόνη.', 'test', set())
+                if sub: send(sub, '✅ Δοκιμή SmartBet', 'Πάτα εδώ: πρέπει να ανοίξουν οι ✅ Προτάσεις, όπως με την πρωινή ειδοποίηση.', 'test', set(), '?v=play')
         except Exception as e: print('test', e)
         time.sleep(1)

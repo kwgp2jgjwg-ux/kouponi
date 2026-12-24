@@ -1220,7 +1220,13 @@ function goTo(u){ try{ const q = new URL(u, location.href).searchParams, v = q.g
   S.tab = 'games'; ls.set('tab', 'games'); S.flt = v; if (d && D.cp[d]) S.day = d; else if (d) S.goDay = d;
   scrollTo(0, 0); render(); return true }catch(e){ return false } }
 { const q = new URLSearchParams(location.search); if (GO_V.includes(q.get('v'))){ S.tab = 'games'; S.flt = q.get('v'); S.goDay = q.get('d'); history.replaceState(null, '', location.pathname) } }
-if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.open) goTo(e.data.open) });
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.open){ goTo(e.data.open); goDrop() } });
+// ο προορισμός της ειδοποίησης που πατήθηκε, όπως τον άφησε το sw.js (ισχύει 2 λεπτά, μία φορά)
+const goDrop = async () => { try{ await (await caches.open('sb-go')).delete('./__go') }catch(e){} };
+async function goCheck(){ try{ if (!('caches' in window) || document.hidden) return; const c = await caches.open('sb-go'), r = await c.match('./__go'); if (!r) return;
+  const j = await r.json(); await c.delete('./__go'); if (Date.now() - j.t < 120000) goTo(j.u) }catch(e){} }
+const goSoon = () => [0, 400, 1500, 3500].forEach(ms => setTimeout(goCheck, ms));
+goSoon(); window.addEventListener('pageshow', goSoon); window.addEventListener('focus', goSoon); document.addEventListener('visibilitychange', () => {if (!document.hidden) goSoon()});
 load(true); setInterval(() => {if (!document.hidden) load()}, 60000);
 // ζωντανά σκορ κάθε 15'' (μόνο το live.json)
 setInterval(async () => {if (document.hidden || !['games', 'slip', 'lad'].includes(S.tab)) return; const l = await getJ('live.json'); if (!l || l.updated === (D.live || {}).updated) return;

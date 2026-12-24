@@ -9,7 +9,10 @@ self.addEventListener('notificationclick', e => {
   e.notification.close();
   // με «url» (π.χ. η πρωινή ειδοποίηση): ανοίγει κατευθείαν εκείνο το παράθυρο, και όταν η εφαρμογή είναι ήδη ανοιχτή
   const u = (e.notification.data && e.notification.data.url) || '';
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(L => {
+  // Το iPhone μπορεί να έχει την εφαρμογή παγωμένη ή κλειστή και να χαθεί το μήνυμα ή η διεύθυνση: ο προορισμός γράφεται πρώτα εδώ
+  // και η εφαρμογή τον διαβάζει μόλις φανεί (goCheck στο v3.html)
+  const keep = u ? caches.open('sb-go').then(c => c.put('./__go', new Response(JSON.stringify({ u, t: Date.now() })))).catch(() => {}) : Promise.resolve();
+  e.waitUntil(keep.then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true })).then(L => {
     for (const c of L) { if ('focus' in c) { if (u) c.postMessage({ open: u }); return c.focus(); } }
     return self.clients.openWindow(u ? './' + u.replace(/^\.?\//, '') : './');
   }));
