@@ -1227,6 +1227,15 @@ async function goCheck(){ try{ if (!('caches' in window) || document.hidden) ret
   const j = await r.json(); await c.delete('./__go'); if (Date.now() - j.t < 120000) goTo(j.u) }catch(e){} }
 const goSoon = () => [0, 400, 1500, 3500].forEach(ms => setTimeout(goCheck, ms));
 goSoon(); window.addEventListener('pageshow', goSoon); window.addEventListener('focus', goSoon); document.addEventListener('visibilitychange', () => {if (!document.hidden) goSoon()});
+/* Παλιά έκδοση ανοιχτή στο κινητό: το iPhone κρατά την εφαρμογή στη μνήμη για μέρες. Όταν ανέβει νέα, ξαναφορτώνει μόνη της
+   (όχι την ώρα που γράφεις ή έχεις ανοιχτό αγώνα ή φωτογραφία δελτίου· τότε στην επόμενη ευκαιρία) */
+const APPV = '__APPV__';
+async function verCheck(){ try{ if (document.hidden || GATE.chk || APPV.startsWith('__')) return; const j = await getJ('ver.json?' + Date.now()); if (!j || !j.v || j.v === APPV) return;
+  if (S.open || S.scan || S.bell && S.bell.d || /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return;
+  if (sessionStorage.getItem('sb-upd') === j.v) return; sessionStorage.setItem('sb-upd', j.v);
+  sessionStorage.setItem('sb-at', JSON.stringify({f: S.flt, d: S.day})); location.reload() }catch(e){} }
+try{ const a = JSON.parse(sessionStorage.getItem('sb-at') || 'null'); sessionStorage.removeItem('sb-at'); if (a && S.flt === 'all'){ S.flt = a.f || 'all'; if (a.d) S.goDay = a.d } }catch(e){}
+verCheck(); setInterval(verCheck, 60000); window.addEventListener('pageshow', verCheck); document.addEventListener('visibilitychange', verCheck);
 load(true); setInterval(() => {if (!document.hidden) load()}, 60000);
 // ζωντανά σκορ κάθε 15'' (μόνο το live.json)
 setInterval(async () => {if (document.hidden || !['games', 'slip', 'lad'].includes(S.tab)) return; const l = await getJ('live.json'); if (!l || l.updated === (D.live || {}).updated) return;

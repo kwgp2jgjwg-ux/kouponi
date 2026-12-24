@@ -13,11 +13,16 @@ install -o sbapp -g sbapp -m 0644 "$DIR/web/manifest.json" /var/www/smartbet/man
 install -o sbapp -g sbapp -m 0644 "$DIR/web/proto.html" /var/www/smartbet/proto.html
 install -o sbapp -g sbapp -m 0644 "$DIR/web/stats_proto.html" /var/www/smartbet/stats_proto.html
 install -o sbapp -g sbapp -m 0644 "$DIR/web/stats_proto.html" /var/www/smartbet/stats.html
-install -o sbapp -g sbapp -m 0644 "$DIR/web/v3.html" /var/www/smartbet/v3.html
+# αριθμός έκδοσης μέσα στη σελίδα και στο ver.json: η ανοιχτή εφαρμογή καταλαβαίνει ότι είναι παλιά και ξαναφορτώνει
+APPV=$(sha256sum "$DIR/web/v3.html" | cut -c1-12)
+APPT=$(mktemp); sed "s/__APPV__/$APPV/" "$DIR/web/v3.html" > "$APPT"
+install -o sbapp -g sbapp -m 0644 "$APPT" /var/www/smartbet/v3.html
 install -o sbapp -g sbapp -m 0644 "$DIR/web/check.html" /var/www/smartbet/check.html
 install -o sbapp -g sbapp -m 0644 "$DIR/web/admin.html" /var/www/smartbet/admin.html
 rm -f /var/www/smartbet/colors.html /var/www/smartbet/xaudit.html /var/www/smartbet/preview.html
-install -o sbapp -g sbapp -m 0644 "$DIR/web/v3.html" /var/www/smartbet/index.html
+install -o sbapp -g sbapp -m 0644 "$APPT" /var/www/smartbet/index.html
+echo "{\"v\": \"$APPV\"}" > "$APPT"
+install -o sbapp -g sbapp -m 0644 "$APPT" /var/www/smartbet/ver.json; rm -f "$APPT"
 install -o sbapp -g sbapp -m 0644 "$DIR/web/old_favs.json" /var/www/smartbet/old_favs.json
 rm -f /var/www/smartbet/scantest.html
 install -o sbapp -g sbapp -m 0644 "$DIR/web/app.html" /var/www/smartbet/old.html
