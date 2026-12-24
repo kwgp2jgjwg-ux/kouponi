@@ -26,7 +26,7 @@ main{max-width:760px;margin:0 auto;padding:8px 10px calc(90px + env(safe-area-in
 .tools{display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
 .tools input[type=search]{flex:1 1 200px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:15px;background:#fff}
 .tog{flex:none;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);white-space:nowrap}.tog input{width:18px;height:18px;accent-color:var(--acc2)}
-.bk{font-size:13px;color:var(--mut);margin-top:4px}.bk b{color:var(--acc)}html.dark .bk b{color:var(--acc2)}.bkx{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:4px 0 8px}.bkx div{border:1px solid var(--line);border-radius:10px;text-align:center;padding:5px 2px;font-size:12.5px;color:var(--mut)}.bkx b{display:block;font-size:17px;color:var(--ink)}.bkx .b{border-color:var(--acc2);background:var(--sel)}.bkx .b b{color:var(--acc)}html.dark .bkx .b b{color:var(--acc2)}.row.plr{grid-template-columns:auto minmax(0,1fr)}.pls{display:grid;grid-template-columns:86px minmax(0,1fr);gap:7px 6px;margin-top:7px;font-size:14.5px}.pls>span{font-size:12.5px;color:var(--mut);padding-top:2px}.pls .bk{margin:1px 0 3px}.pls .pg{color:var(--okt)}.pls .mu,.plr .mu{color:var(--mut);font-size:13.5px}.alt{color:var(--leant)}html.dark .alt{color:var(--hi)}.row .cd small.alt{display:block;font-size:12px;line-height:1.15;white-space:normal;text-align:center}.note{font-size:12.5px;color:var(--mut);margin:4px 4px 8px}
+:root{--op:#0b5c8a;--b3:#8a5500;--opb:#e0f1fb;--b3b:#fff0c7}html.dark{--op:#7cc4ff;--b3:#ffcf5a;--opb:#7cc4ff1f;--b3b:#ffcf5a1f}.bk{display:flex;flex-wrap:wrap;gap:0 12px;font-size:14px;margin-top:4px}.bk span{white-space:nowrap}.op{color:var(--op)}.b3{color:var(--b3)}.bkx{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:4px 0 8px}.bkx div{border:1px solid var(--line);border-radius:10px;text-align:center;padding:5px 2px;font-size:12.5px;color:var(--mut)}.bkx b{display:block;font-size:17px;color:var(--ink)}.bkx .op,.bkx .op b{color:var(--op)}.bkx .b3,.bkx .b3 b{color:var(--b3)}.bkx .op.b{border-color:var(--op);background:var(--opb)}.bkx .b3.b{border-color:var(--b3);background:var(--b3b)}.row.plr{grid-template-columns:auto minmax(0,1fr)}.pls{display:grid;grid-template-columns:86px minmax(0,1fr);gap:7px 6px;margin-top:7px;font-size:14.5px}.pls>span{font-size:12.5px;color:var(--mut);padding-top:2px}.pls .bk{margin:1px 0 5px}.pls .pg{color:var(--okt)}.pls .mu,.plr .mu{color:var(--mut);font-size:13.5px}.alt{color:var(--leant)}html.dark .alt{color:var(--hi)}.row .cd small.alt{display:block;font-size:12px;line-height:1.15;white-space:normal;text-align:center}.note{font-size:12.5px;color:var(--mut);margin:4px 4px 8px}
 .list .lsec{font-size:13px;font-weight:700;color:var(--mut);padding:12px 12px 6px;border-bottom:1px solid var(--line);background:var(--bg)}
 .sumb{display:inline-block;margin:2px 4px 8px;padding:5px 12px;border-radius:10px;background:var(--okb);color:var(--okt);font-size:13.5px}
 .chev{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--line);color:var(--mut);font-size:12px}
@@ -251,12 +251,13 @@ const LEG1 = '✅ Πρόταση: αρκετά σίγουρο και με από
 function linesOf(r){const e = (r.fz && (((D.arch || {})[r.d] || {})[r.m.c] || {}).L) || (r.a || {}).L; if (!e) return null; const O = r.FO || odds(r.d, r.m), o = {};
   for (const x of LX){const v = e[x]; if (v) o[x] = {x, k: v[0], p: v[1], o: O[v[0]] || v[2] || null, ok: !!v[3], sg: !!v[4]}} return o}
 const lnName = (k, m) => k === '1' ? m.h : k === '2' ? m.a : PK[k] || k;
-// bet365 δίπλα στην απόδοση του ΟΠΑΠ, μόνο σε ✅ αγώνα που δεν άρχισε (24/12)· δεν αλλάζει πρόταση ή ποσοστό
+// Χρώματα: ΟΠΑΠ γαλάζιο, bet365 κίτρινο, ▲ στην καλύτερη. bet365 δίπλα στην απόδοση του ΟΠΑΠ, μόνο σε ✅ αγώνα που δεν άρχισε (24/12)· δεν αλλάζει πρόταση ή ποσοστό
 function b3Of(d, m, k){const e = ((D.b3 || {})[d] || {})[m.c], o = e && e.o && e.o[k]; return o && !started(d, m) ? {o, at: e.at} : null}
-function b3Row(d, m, k, op){const b = b3Of(d, m, k); if (!b || !op) return ''; const w = (n, x, hi) => hi ? `<b>${n} ${f2(x)}</b>` : `${n} ${f2(x)}`;
-  return `<div class="bk">${w('ΟΠΑΠ', op, op > b.o)} · ${w('bet365', b.o, b.o > op)}</div>`}
-function b3Box(d, m, k, op){const b = b3Of(d, m, k); if (!b || !op) return ''; const w = (n, x, hi) => `<div class="${hi ? 'b' : ''}">${n}${hi ? ' ▲' : ''}<b>${f2(x)}</b></div>`;
-  return `<div class="bkx">${w('ΟΠΑΠ', op, op > b.o)}${w('bet365', b.o, b.o > op)}</div>`}
+function b3Row(d, m, k, op){const b = b3Of(d, m, k); if (!b || !op) return ''; const w = (n, c, x, hi) => `<span class="${c}">${hi ? `<b>${n} ${f2(x)} ▲</b>` : `${n} ${f2(x)}`}</span>`;
+  return `<div class="bk">${w('ΟΠΑΠ', 'op', op, op > b.o)}${w('bet365', 'b3', b.o, b.o > op)}</div>`}
+const odRow = (d, m, k, op) => b3Row(d, m, k, op) || (op ? `<div class="bk"><span class="op">ΟΠΑΠ ${f2(op)}</span></div>` : '');   // κάθε σημείο με τη δική του απόδοση
+function b3Box(d, m, k, op){const b = b3Of(d, m, k); if (!b || !op) return ''; const w = (n, c, x, hi) => `<div class="${c}${hi ? ' b' : ''}">${n}${hi ? ' ▲' : ''}<b>${f2(x)}</b></div>`;
+  return `<div class="bkx">${w('ΟΠΑΠ', 'op', op, op > b.o)}${w('bet365', 'b3', b.o, b.o > op)}</div>`}
 function b3Note(d, m, L){const x = LX.find(x => L && L[x] && L[x].ok && b3Of(d, m, L[x].k)), at = x && b3Of(d, m, L[x].k).at; if (!x) return '';
   return `<div class="lg" style="margin-top:8px">Απόδοση bet365${at ? (at.slice(0, 10) === ymd(0) ? ' στις ' : ' στις ' + +at.slice(8, 10) + '/' + +at.slice(5, 7) + ', ') + at.slice(11, 16) : ''}. Δες την τελική πριν παίξεις.</div>`}
 const lnTag = v => v.ok ? '✅' : '🟡';
@@ -274,7 +275,7 @@ function aiLines(d, m){const e = aiOf(d, m); return e && e.L && !e.wait ? e.L : 
 const aiOk = (d, m) => {const A = aiLines(d, m); return A ? LX.filter(x => A[x] && A[x][2]).map(x => ({x, k: A[x][0], p: A[x][1] / 100})) : []};
 function aiWhy(d, m){const e = aiOf(d, m);   // τι γράφει όταν δεν έχει πρόταση
   if (e && e.na) return 'δεν έχει στοιχεία'; if (aiLines(d, m)) return 'δεν προτείνει κάτι';
-  return started(d, m) ? 'δεν έδωσε γνώμη' : d <= ymd(1) ? 'η γνώμη βγαίνει σε λίγο' : 'η γνώμη βγαίνει μία μέρα πριν'}
+  return started(d, m) ? 'δεν έδωσε γνώμη' : d <= ymd(1) ? 'δεν έχει βγάλει γνώμη ακόμη' : 'η γνώμη βγαίνει μία μέρα πριν'}
 function aiDis(d, m, x, k){const A = aiLines(d, m); return !!(A && A[x] && A[x][0] !== k)}
 // ✓/✗ μιας ✅ γραμμής λίστας (null αν δεν τελείωσε ή αν είναι 🟡)
 function hitOf(r){const l = live(r.d, r.m); if (!l || l.st !== 'fin' || l.hg == null) return null;
@@ -412,19 +413,18 @@ function lnLite(r){const L = linesOf(r), l = live(r.d, r.m), fin = l && l.st ===
 function playRow(r){const m = r.m, d = r.d, l = live(d, m), fin = l && l.st === 'fin' && l.hg != null, off = l && OFF[l.st], O = r.FO || odds(d, m) || {};
   const mk = k => fin ? (settle(k, l.hg, l.ag) ? '<b class="won">✓</b>' : '<b class="lost">✗</b>') : '✅';
   const it = v => `${mk(v.k)} <b class="pg">${esc(v.x === 'w' ? 'Νίκη ' + lnName(v.k, m) : lnName(v.k, m))} ${Math.round(v.p * 100)}%</b>`;
-  const sb = r.ps.length ? r.ps.map(v => `<div>${it(v)}${v.x === 'o' && r.h2o ? ' 🤝' : ''}${v.sg ? ' 🛡️' : ''}${valB(v.p, v.o, aiDis(d, m, v.x, v.k))}</div>${b3Row(d, m, v.k, v.o) || (v.o ? `<div class="bk">ΟΠΑΠ ${f2(v.o)}</div>` : '')}`).join('') : '<div class="mu">δεν προτείνει κάτι</div>';
-  const same = v => r.ps.some(p => p.k === v.k);
-  const ai = r.pa.length ? r.pa.map(v => `<div>${it(v)}</div>${same(v) ? '' : b3Row(d, m, v.k, O[v.k]) || (O[v.k] ? `<div class="bk">ΟΠΑΠ ${f2(O[v.k])}</div>` : '')}`).join('') : `<div class="mu">${aiWhy(d, m)}</div>`;
+  const sb = r.ps.length ? r.ps.map(v => `<div>${it(v)}${v.x === 'o' && r.h2o ? ' 🤝' : ''}${v.sg ? ' 🛡️' : ''}${valB(v.p, v.o, aiDis(d, m, v.x, v.k))}</div>${odRow(d, m, v.k, v.o)}`).join('') : '<div class="mu">δεν προτείνει κάτι</div>';
+  const ai = r.pa.length ? r.pa.map(v => `<div>${it(v)}</div>${odRow(d, m, v.k, O[v.k])}`).join('') : `<div class="mu">${aiWhy(d, m)}</div>`;
   return `<div class="row plr" data-open="${d}|${m.c}"><div class="cd">${isX(m) ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${m.c}</b>`}<small>${esc(m.t)}</small>${altT(d, m) ? `<small class="alt">ίσως ${altT(d, m)}</small>` : ''}<div class="ic">${bellBtn(d, m)}${pinBtn(d, m)}</div></div>
    <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}${(r.a || {}).nt ? ' · ουδέτερο γήπεδο' : ''}</div>${off ? '<div class="mu" style="margin-top:4px">δεν παίζεται</div>' : ''}
    <div class="pls"><span>📊 SmartBet</span><div>${sb}</div><span>🤖 AI</span><div>${ai}</div></div></div></div>`}
 function rowHtml(r){if (r.ps) return playRow(r); const m = r.m, d = r.d, lv = live(d, m), v = r.ln;
   const right = lv && OFF[lv.st] ? '<div class="pk"><span>δεν παίζεται</span></div>'
-    : v ? `<div class="pk${v.ok ? '' : ' low'}"><b>${esc(lnLbl(r.x, v.k, v.p, m))}${r.h2o ? ' 🤝' : ''}</b><span class="pp ${v.ok ? pclass(v.p) : 'lo'}">${Math.round(v.p*100)}%</span> <span>${v.o ? f2(v.o) : ''}</span> ${lnTag(v)}${v.sg ? '🛡️' : ''}${v.ok ? valB(v.p, v.o, aiDis(d, m, r.x, v.k)) : ''}</div>`
+    : v ? `<div class="pk${v.ok ? '' : ' low'}"><b>${esc(lnLbl(r.x, v.k, v.p, m))}${r.h2o ? ' 🤝' : ''}</b><span class="pp ${v.ok ? pclass(v.p) : 'lo'}">${Math.round(v.p*100)}%</span> ${v.ok || !v.o ? '' : `<span>${f2(v.o)}</span> `}${lnTag(v)}${v.sg ? '🛡️' : ''}${v.ok ? valB(v.p, v.o, aiDis(d, m, r.x, v.k)) : ''}</div>`
     : linesOf(r) ? '<div></div>' : `<div class="pk"><span>${esc(noPick(r))}</span></div>`;
   const right2 = right.replace(/<\/div>$/, finMark(r) + '</div>'), dl = S.flt === 'my' && d !== S.day ? `<small>${esc(dayLbl(d))}</small>` : '';
   return `<div class="row" data-open="${d}|${m.c}"><div class="cd">${isX(m) ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${m.c}</b>`}${dl}<small>${esc(m.t)}</small>${altT(d, m) ? `<small class="alt">ίσως ${altT(d, m)}</small>` : ''}<div class="ic">${bellBtn(d, m)}${pinBtn(d, m)}</div></div>
-   <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}${(((D.cup || {})[d] || {})[m.c] || {}).confirmed && D.cup[d][m.c].phase ? ' · <b>' + esc(shortPhase(D.cup[d][m.c].phase)) + '</b>' : ''}${(r.a || {}).nt ? ' · ουδέτερο γήπεδο' : ''}</div>${v ? (v.ok ? b3Row(d, m, v.k, v.o) : '') : S.flt === 'all' ? lnLite(r) : lnChips(r)}</div>${right2}</div>`}
+   <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}${(((D.cup || {})[d] || {})[m.c] || {}).confirmed && D.cup[d][m.c].phase ? ' · <b>' + esc(shortPhase(D.cup[d][m.c].phase)) + '</b>' : ''}${(r.a || {}).nt ? ' · ουδέτερο γήπεδο' : ''}</div>${v ? (v.ok ? odRow(d, m, v.k, v.o) : '') : S.flt === 'all' ? lnLite(r) : lnChips(r)}</div>${right2}</div>`}
 function renderGames(){
   const {R, note, sum} = rowsFor(S.day);
   $('main').innerHTML = `<div class="chips flt">${FLT.map(([k,l]) => `<button data-flt="${k}" aria-pressed="${S.flt===k}">${l}</button>`).join('')}</div>
