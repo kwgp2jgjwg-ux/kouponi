@@ -234,14 +234,14 @@ function oddsOf(mo, x){const o = {};
   return o}
 // μία πρόταση ανά αγώνα: αυτή της ανάλυσης· κάτω από την ελάχιστη απόδοση (νίκη 1.20, τα άλλα 1.30) δεν προτείνεται
 function pick(d, m){const a = (D.sb[d]||{})[m.c]; if (!a || !a.pick) return {a, k:null}; const P = probs(a), o = odds(d, m)[a.pick] || a.odd || null;
-  return {a, k:a.pick, p:P ? P[a.pick] : a.pp, o, low: (o && o < minOf(a.pick)) || a.verdict === 'low', play: a.verdict === 'play' && !(o && o < minOf(a.pick))}}
+  return {a, k:a.pick, p:P ? P[a.pick] : a.pp, o, low: (!a.lk && o && o < minOf(a.pick)) || a.verdict === 'low', play: a.verdict === 'play' && (!!a.lk || !(o && o < minOf(a.pick)))}}   // lk: κλειδωμένη, δεν τη βγάζει η αλλαγή απόδοσης
 // Μετά τη σέντρα ο αγώνας μένει στις λίστες «κλειδωμένος»: πρόταση, πιθανότητες, λίστες και αποδόσεις όπως ήταν πριν την έναρξη (αρχείο απολογισμού)
 function frz(d, m){const e = ((D.arch || {})[d] || {})[m.c], cur = (D.sb[d] || {})[m.c];
   if (!e || !e.P || !started(d, m)) return {d, m, ...pick(d, m), P: probs(cur)};
   const a = {...(cur || {}), p: e.P, ls: e.ls || {}, pick: e.k || null, verdict: e.v, nt: e.nt || 0, sg: e.sg || null, h2o: e.h2o || 0}, P = probs(a), FO = oddsOf(e.mo || m.o, e.mk || {});
   if (!e.k) return {d, m, a, P, FO, k: null, fz: 1};
   const o = FO[e.k] || e.o || null;
-  return {d, m, a, P, FO, fz: 1, k: e.k, p: P[e.k] != null ? P[e.k] : e.p, o, low: (o && o < minOf(e.k)) || e.v === 'low', play: e.v === 'play' && !(o && o < minOf(e.k))}}
+  return {d, m, a, P, FO, fz: 1, k: e.k, p: P[e.k] != null ? P[e.k] : e.p, o, low: (!e.lk && o && o < minOf(e.k)) || e.v === 'low', play: e.v === 'play' && (!!e.lk || !(o && o < minOf(e.k)))}}
 // ===== Οι 4 γραμμές κάθε αγώνα (server: L) — ίδιες παντού: φύλλο, λίστες, προτάσεις, τελικά, δελτίο =====
 // L[x] = [επιλογή, πιθανότητα, απόδοση ΟΠΑΠ, ✅, 🛡️]· x = w νίκη, d διπλή, o Over/Under 2.5, g Γκολ-Γκολ. Μετά τη σέντρα: όπως ήταν (αρχείο).
 const LX = ['w', 'd', 'o', 'g'], LNM = {w: 'Νίκη', d: 'Διπλή', o: 'Over/Under', g: 'Γκολ-Γκολ'};
@@ -445,7 +445,7 @@ function renderGames(){
 }
 
 const VAL_NOTE = '<br>💎 = αξία: η απόδοση πληρώνει περισσότερο απ\' όσο δείχνει η πιθανότητα (π.χ. 60% με απόδοση 1.80+), χωρίς διαφωνία του AI.';
-const LOCK_NOTE = '<br>🔒 Μόλις αρχίσει ένας αγώνας, η πρόταση μένει όπως ήταν στη σέντρα και φαίνεται εδώ μέχρι το τέλος, με ✓ ή ✗.';
+const LOCK_NOTE = '<br>🔒 Οι προτάσεις κλειδώνουν στις 11:00 της ημέρας του αγώνα (για όσους παίζονται πριν τις 11:00, στις 22:00 το προηγούμενο βράδυ). Μετά αλλάζει μόνο η απόδοση. Μένουν εδώ μέχρι το τέλος, με ✓ ή ✗.';
 const eur = x => x.toLocaleString('el-GR', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' €';
 /* ===== Χ (ο μόνος τρόπος, server: xsys.py): βήμα 1 όλα τα Χ όλου του κουπονιού με πιθανότητα 30%+ (★★★ 33%+, ★★ 31-33%, ★ 30-31%),
    βήμα 2 σειρά από το πιο πιθανό, βήμα 3 το AI αφαιρεί όσους έχουν σοβαρό λόγο εναντίον.
@@ -920,7 +920,7 @@ function resDedup(L){const out = [];   // κρατάει πρώτα αυτόν �
 function resSB(){const O = {};
   for (const [d, E] of Object.entries(D.arch || {})){if (d < RES_FROM) continue; const L = [];
     for (const [c, e] of Object.entries(E)){if (!e.L || !e.s || e.off) continue; const x = !!(e.x || +c >= 100000);
-      const P = LX.filter(k => e.L[k] && e.L[k][3] && !(e.L[k][2] && e.L[k][2] < LMIN[k])).map(k => ({x: k, k: e.L[k][0], lb: lnLbl(k, e.L[k][0], e.L[k][1], e), ok: settle(e.L[k][0], e.s[0], e.s[1])}));
+      const P = LX.filter(k => e.L[k] && e.L[k][3] && (e.lk || !(e.L[k][2] && e.L[k][2] < LMIN[k]))).map(k => ({x: k, k: e.L[k][0], lb: lnLbl(k, e.L[k][0], e.L[k][1], e), ok: settle(e.L[k][0], e.s[0], e.s[1])}));
       if (P.length) L.push({d, c, t: e.t || '', h: e.h, a: e.a, x, sc: e.s, P})}
     if (L.length) O[d] = resDedup(L)}
   return O}

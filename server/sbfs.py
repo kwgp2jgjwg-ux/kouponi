@@ -557,6 +557,7 @@ def archive(d, c, R, M, now, MK=None):
             if a.get('sg'): e['sg'] = a['sg']   # 🛡️ (διπλή ευκαιρία 80%+, απόδοση 1.10-1.29)
             if a.get('L'): e['L'] = a['L']   # οι 4 γραμμές, κλειδωμένες στη σέντρα
             if a.get('h2o'): e['h2o'] = 1
+            if a.get('lk'): e['lk'] = a['lk']   # πότε κλείδωσε η πρόταση
             if a.get('gm'): e['gm'] = 1   # 🟡 «Πιθανό» Γκολ-Γκολ στη σέντρα: για να μετρηθεί πώς πήγαν
             if a.get('ls'): e['ls'] = a['ls']   # λίστες Over 2.5 / Γκολ-Γκολ (από τις ✅ γραμμές)
             if a.get('p'): e['P'] = a['p']
@@ -598,6 +599,25 @@ def stkey(k):
     import hashlib
     return 'p_' + hashlib.sha1(json.dumps([t.get('total'), t.get('home'), t.get('away')]).encode()).hexdigest()[:12]
 
+LKF = ('p', 'pa', 'mix', 'L', 'sg', 'ls', 'gm', 'pick', 'pp', 'odd', 'tops', 'fav', 'verdict', 'nopick', 'lh', 'la', 'top', 'h2o', 'lead1', 'mt', 'season')
+def lock(d, c, R, bad, ath):
+    """Κλείδωμα προτάσεων (24/12): μετά την ώρα του (cplmerge.lock_at) ο αγώνας κρατά ποσοστά, γραμμές και ✅ όπως ήταν στον τελευταίο υπολογισμό πριν.
+    Αλλάζουν μόνο η απόδοση (από το κουπόνι) και οι πληροφορίες (απουσίες, φόρμα). Αγώνας που μπήκε αργότερα κλειδώνει στην πρώτη του ανάλυση.
+    Εξαίρεση: αν βρεθεί ότι τα στοιχεία ήταν άλλου αγώνα (bad), ξαναβγαίνει."""
+    import cplmerge
+    prev = (load(f'{WWW}/data/sb_{d}.json', {}) or {}).get('m') or {}; now = ath.replace(tzinfo=None)
+    for m in c.get('matches') or []:
+        k = str(m['c']); at = cplmerge.lock_at(d, m['t'])
+        if now < at or k in bad: continue
+        p = prev.get(k) or prev.get(str(m.get('xc') or '')) or {}; r = R.get(k) or {}
+        if p.get('L') and p.get('p'):
+            if not r.get('L') and r.get('verdict') == 'pending': R[k] = r = dict(p)
+            for f in LKF:
+                r.pop(f, None)
+                if f in p: r[f] = p[f]
+            r['lk'] = p.get('lk') or at.strftime('%Y-%m-%dT%H:%M')
+        elif r.get('L'): r['lk'] = now.strftime('%Y-%m-%dT%H:%M')
+
 def run(now=None):
     B = (load(f'{WWW}/data/bundle.json', {}) or {}).get('docs') or {}
     M = load(f'{WWW}/fsd/map.json', {}) or {}
@@ -622,7 +642,7 @@ def run(now=None):
         c = CP.get(d)
         if not c: continue
         MK = (MKS.get(d) or {}).get('m') or (B.get(f'markets/{d}') or {}).get('m') or {}
-        R = {}; CUR['d'] = d
+        R = {}; CUR['d'] = d; WRONG = set()
         for m in c.get('matches') or []:
             # σειρά πηγών: 1) ο ίδιος ο αγώνας στο Flashscore 2) η σελίδα του ίδιου αγώνα στο Agones
             # 3) άλλος αγώνας των ίδιων ομάδων στο Flashscore (μόνο φόρμα/προϊστορία)
@@ -632,7 +652,7 @@ def run(now=None):
             ko = datetime.fromisoformat(f"{d}T{m['t']}:00+02:00").timestamp()
             bad = G.check(fd, d, m) if fd else None
             if bad:   # η σελίδα Flashscore είναι άλλου αγώνα (άλλη μέρα ή άλλες ομάδες): ποτέ ανάλυση με ξένα στοιχεία
-                fd = None; mid = None
+                fd = None; mid = None; WRONG.add(str(m['c']))
                 if not g: R[str(m['c'])] = {'verdict': 'pending', 'why': 'τα στοιχεία Flashscore ξαναψάχνονται'}
             if fd:
                 R[str(m['c'])] = analyse(m, fd, ko, MK.get(str(m['c'])), g)
@@ -649,6 +669,8 @@ def run(now=None):
             else:
                 R[str(m['c'])] = {'verdict': 'pending', 'why': 'δεν υπάρχει στο Flashscore' if not mid else ('άρχισε πριν μαζευτούν στοιχεία' if ko <= now.timestamp() else 'τα στοιχεία Flashscore μαζεύονται τώρα')}
             if g and g.get('u'): R[str(m['c'])]['agu'] = g['u']   # για ζωντανό σκορ από το Agones
+        try: lock(d, c, R, WRONG, ath)
+        except Exception as e: print('lock', d, e)
         DOS = {k: v.pop('_ai') for k, v in R.items() if isinstance(v, dict) and '_ai' in v}
         try:
             json.dump(DOS, open(f'/var/lib/smartbet/dos_{d}.json.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))

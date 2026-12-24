@@ -73,7 +73,7 @@ async function run(){
   /* 3. Κανόνες επιλογών */
   const bad13 = [], badDC = [], badOdds = [];
   for (const d of days) for (const m of D.cp[d].matches || []){ const p = f('pick')(d, m), a = p.a; if (!a || !a.pick) continue; const P = f('probs')(a);
-    if (p.play && p.o && p.o < MINK(p.k)) bad13.push(m.c + ' ' + m.h + ' ' + p.k + ' ' + p.o);
+    if (!a.lk && p.play && p.o && p.o < MINK(p.k)) bad13.push(m.c + ' ' + m.h + ' ' + p.k + ' ' + p.o);
     if (['1Χ','Χ2','12'].includes(a.pick) && P && Math.max(P['1'], P['2']) >= .70) badDC.push(m.c + ' ' + m.h + '–' + m.a + ' ' + a.pick + ' (νίκη ' + Math.round(Math.max(P['1'],P['2'])*100) + '%)') }
   chk(!bad13.length, 'Καμία πρόταση κάτω από την ελάχιστη απόδοση (νίκη 1.20, τα άλλα 1.30)', bad13.join('\n'));
   chk(!badDC.length, 'Καθαρό φαβορί (70%+) παίρνει νίκη, όχι διπλή ευκαιρία', badDC.join('\n'));
@@ -83,7 +83,7 @@ async function run(){
     for (const d of days) for (const m of D.cp[d].matches || []){ const a = (D.sb[d] || {})[m.c]; if (!a || !a.p || f('started')(d, m)) continue;
       if (a.fav) fe.push(`${m.c} ${m.h}–${m.a}: παλιός κανόνας «δυνατό φαβορί»`);
       const o = m.o || [];
-      if (o.length === 3 && o.every(x => x > 1) && a.verdict !== 'pending' && !a.nopick){
+      if (!a.lk && o.length === 3 && o.every(x => x > 1) && a.verdict !== 'pending' && !a.nopick){
         if (!a.mix || !a.pa) me.push(`${m.c} ${m.h}–${m.a}: χωρίς συνδυασμό με τις αποδόσεις`);
         else { nm++; const s0 = o.reduce((x, y) => x + 1 / y, 0);
           ['1','Χ','2'].forEach((k, i) => { const want = .65 * (1 / o[i] / s0) + .35 * a.pa[k]; if (Math.abs(want - a.p[k]) > .05) me.push(`${m.c} ${m.h}–${m.a} ${k}: ${Math.round(a.p[k]*100)}% αντί ~${Math.round(want*100)}%`) }) } }
@@ -116,7 +116,7 @@ async function run(){
           for (const x of ['w', 'd', 'o', 'g']){ const v = L[x]; if (!v){ le.push(`${m.c}: λείπει η γραμμή ${x}`); continue }
             if (v.k !== want[x]) le.push(`${m.c} ${x}: ${v.k} αντί για ${want[x]}`);
             const o = EST(O, v.k);
-            if (v.ok && (Math.round(v.p * 100) < NEEDX[x] || !o || o < MINX[x])) le.push(`${m.c} ${x}: ✅ ${v.k} ${Math.round(v.p*100)}% @${o} χωρίς να περνά τον κανόνα`);
+            if (v.ok && (Math.round(v.p * 100) < NEEDX[x] || (!a.lk && (!o || o < MINX[x])))) le.push(`${m.c} ${x}: ✅ ${v.k} ${Math.round(v.p*100)}% @${o} χωρίς να περνά τον κανόνα`);
             if (v.ok) nOk++;
             if (v.sg && !(x === 'd' && Math.round(v.p * 100) >= 80)) le.push(`${m.c}: 🛡️ σε λάθος γραμμή`) }
           // κύρια πρόταση (δελτίο, ειδοποίηση) = η πρώτη ✅ (νίκη → γκολ → διπλή)
@@ -213,6 +213,14 @@ async function run(){
       if (t !== want) ae.push(`${d} ${m.c}: ${t} ≠ ${want}`); if (!t) continue; al.push(`${d} ${m.c} ${m.h}–${m.a}: ΟΠΑΠ ${m.t}, ίσως ${t}`);
       const r = {d, m}; try{ if (!f('rowHtml')(r).includes('ίσως ' + t)) ae.push(`${d} ${m.c}: λείπει από τη λίστα`) }catch(e){ ae.push(d + ' ' + m.c + ': ' + e.message) } }
     chk(!ae.length, `Ώρα έναρξης: του ΟΠΑΠ, με «ίσως» όπου το ζωντανό πρόγραμμα λέει άλλη (${al.length})`, ae.concat(al).slice(0, 20).join('\n')) }
+  { // 🔒 κλείδωμα προτάσεων: 11:00 της ημέρας (πριν τις 11:00: 22:00 το προηγούμενο βράδυ)
+    const ke = [], iso = z => ymdOf(z) + 'T' + String(z.getHours()).padStart(2, '0') + ':' + String(z.getMinutes()).padStart(2, '0'); let nk = 0;
+    function ymdOf(z){ return z.getFullYear() + '-' + String(z.getMonth() + 1).padStart(2, '0') + '-' + String(z.getDate()).padStart(2, '0') }
+    const N = new Date(new Date().toLocaleString('en-US', {timeZone: 'Europe/Athens'}));
+    for (const d of f('days')()) if (d >= f('ymd')(0)) for (const m of D.cp[d].matches || []){ const a = (D.sb[d] || {})[m.c]; if (!a || !a.L) continue;
+      const w = new Date(d + 'T00:00:00'); w.setHours(m.t >= '11:00' ? 11 : -2); const late = (N - w) / 60000;
+      if (a.lk) nk++; if (late > 45 && !a.lk) ke.push(`${d} ${m.c} ${m.t}: δεν κλείδωσε`); if (late < -1 && a.lk) ke.push(`${d} ${m.c} ${m.t}: κλείδωσε νωρίς (${a.lk})`) }
+    chk(!ke.length, `Κλείδωμα προτάσεων στις 11:00 της ημέρας: ${nk} κλειδωμένοι αγώνες`, ke.slice(0, 20).join('\n')); }
   { // ↑↓ αλλαγή απόδοσης ΟΠΑΠ από την πρώτη τιμή
     const ze = []; let nz = 0, nm = 0;
     for (const d of f('days')()) if (d >= f('ymd')(0)) for (const m of D.cp[d].matches || []){ const O = f('odds')(d, m), e = ((D.o0 || {})[d] || {})[m.c]; if (O['1'] && !e && !f('started')(d, m)) ze.push(`${d} ${m.c}: δεν κρατήθηκε η πρώτη απόδοση`); if (!e) continue; nz++;
@@ -224,7 +232,7 @@ async function run(){
     for (const d of Object.keys(D.cp).filter(d => d >= f('ymd(0)'))) for (const m of D.cp[d].matches || []){ const L = f('linesOf')({d, m, a: (D.sb[d] || {})[m.c]}) || {};
       for (const x of ['w', 'd', 'o', 'g']){ const v = L[x], b = v && f('b3Of')(d, m, v.k), h = v ? f('b3Row')(d, m, v.k, v.o) : ''; if (v && v.ok && !f('started')(d, m) && d <= f('ymd(1)')) b ? nb++ : no++;
         if (!b) { if (h) be.push(`${d} ${m.c}: δείχνει bet365 χωρίς στοιχείο`); continue }
-        if (v.o && Math.abs(1 / b.o - 1 / v.o) > .12) be.push(`${d} ${m.c} ${m.h}–${m.a} ${v.k}: ΟΠΑΠ ${v.o}, bet365 ${b.o} (πολύ μακριά: ίσως άλλος αγώνας)`);
+        if (v.o && Math.abs(1 / b.o - 1 / v.o) > .12 && !f('opMv')(d, m, v.k, v.o)) be.push(`${d} ${m.c} ${m.h}–${m.a} ${v.k}: ΟΠΑΠ ${v.o}, bet365 ${b.o} (πολύ μακριά: ίσως άλλος αγώνας)`);
         if (v.o && b.o !== v.o && !(h.includes('<b>' + (b.o > v.o ? 'bet365' : 'ΟΠΑΠ')))) be.push(`${d} ${m.c} ${v.k}: δεν ξεχωρίζει η καλύτερη`) } }
     chk(!be.length, `bet365 δίπλα στα ✅: ${nb} με απόδοση, ${no} χωρίς (σήμερα και αύριο)`, be.join('\n')) }
   { const FL = f('FLT').map(x => x[0]); chk(!FL.includes('dc') && FL.join() === 'all,play,win,goals,x,fav,live,my,fin', 'Καρτέλες: χωρίς «🛡️ Διπλές», οι υπόλοιπες όπως ήταν', FL.join(', ')) }

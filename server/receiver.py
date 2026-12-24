@@ -1200,7 +1200,6 @@ def daily_build():
     began = lambda S: bool(S and S.get('legs') and any(now.replace(tzinfo=None) >= datetime.strptime(f"{d} {l['t']}", '%Y-%m-%d %H:%M') for l in S['legs']))
     # ξεκίνησε ήδη κάποια επιλογή: το δελτίο μένει όπως ήταν (για να κριθεί) — χωριστά για «όλοι» και «μόνο κουπόνι»
     lock_all, lock_cp = began(old), began(old.get('cp'))
-    if lock_all and lock_cp: return
     try:
         CPL = json.load(open('/var/www/smartbet/data/cpl.json', encoding='utf-8')) or {}
         R = (json.load(open(f'/var/www/smartbet/data/sb_{d}.json', encoding='utf-8')) or {}).get('m') or {}
@@ -1209,6 +1208,11 @@ def daily_build():
     MK = ((CPL.get('markets') or {}).get(d) or {}).get('m') or {}
     try: OPS = {str(x.get('id')): str(x.get('st') or '').upper() for x in ((json.load(open(OPAP, encoding='utf-8')) or {}).get('days') or {}).get(d, {}).get('matches') or []}
     except Exception: OPS = {}
+    # από τις 11:00 (κλείδωμα προτάσεων, 24/12) το δελτίο δεν αλλάζει· μόνο αν ακυρώθηκε ή έφυγε από το κουπόνι κάποια επιλογή του
+    if now.hour >= 11:
+        fixed = lambda S: bool(S and S.get('legs') and all(str(l['c']) in MS and OPS.get(str(MS[str(l['c'])].get('oid')), '') != 'CANCELLED' for l in S['legs']))
+        lock_all, lock_cp = lock_all or fixed(old), lock_cp or fixed(old.get('cp'))
+    if lock_all and lock_cp: return
     def odd(c, k):
         m = MS.get(c) or {}; x = MK.get(c) or {}; o = m.get('o') or []
         if k in ('1', 'Χ', '2') and len(o) == 3: return o[('1', 'Χ', '2').index(k)]
@@ -1256,6 +1260,7 @@ def ai_reok():
     Και στις κριμένες του νέου τρόπου, για να μη μετράει ποτέ στον απολογισμό ✅ κάτω από 1.30."""
     try: CP = (json.load(open('/var/www/smartbet/data/cpl.json', encoding='utf-8')) or {}).get('coupons') or {}
     except Exception: return
+    import cplmerge
     have = {(d, str(m.get('c'))) for d, v in CP.items() for m in (v or {}).get('matches') or []}
     with AI_LOCK:
         try: ALL = json.load(open(AI_OUT, encoding='utf-8')) or {}
@@ -1264,9 +1269,12 @@ def ai_reok():
         for d, day in ALL.items():
             for c, e in (day or {}).items():
                 if not isinstance(e, dict) or e.get('v') != AIV or not isinstance(e.get('L'), dict) or (d, str(c)) not in have: continue   # αγώνας που δεν είναι πια στο κουπόνι: μένει όπως κρίθηκε
+                try: locked = ath_now().replace(tzinfo=None) >= cplmerge.lock_at(d, e.get('t') or '12:00')
+                except Exception: locked = False
                 for x, v in e['L'].items():
                     if not (isinstance(v, list) and len(v) >= 3) or x not in AI4_NEED: continue
                     o = opap_odd(d, c, v[0]); ok = 1 if v[1] >= AI4_NEED[x] and o and o >= AI4_ODD[x] else 0
+                    if v[2] != ok and locked and v[2] in (0, 1): continue   # κλειδωμένη πρόταση: δεν αλλάζει επειδή άλλαξε η απόδοση
                     if v[2] != ok: v[2] = ok; ch += 1
                 top = sorted((AI4_ORDER[x], -v[1], x) for x, v in e['L'].items() if isinstance(v, list) and len(v) >= 3 and v[2])
                 if top and e.get('st') == 1 and not e.get('wait') and not e.get('nonews') and ath_now().replace(tzinfo=None) < datetime.strptime(f"{d} {e.get('t') or '00:00'}", '%Y-%m-%d %H:%M'): e['wait'] = 1; ch += 1

@@ -136,6 +136,13 @@ def build():
     except Exception as e: print('odds0', e)
     return doc
 
+def lock_at(d, t):
+    """Πότε κλειδώνουν οι προτάσεις ενός αγώνα (24/12): στις 11:00 της ημέρας του, μαζί με το δελτίο ημέρας και την πρωινή ειδοποίηση·
+    όσοι παίζονται πριν τις 11:00, στις 22:00 της προηγούμενης. Ώρα Ελλάδας, χωρίς ζώνη."""
+    from datetime import datetime, timedelta
+    x = datetime.strptime(d, '%Y-%m-%d')
+    return x + timedelta(hours=11) if str(t) >= '11:00' else x - timedelta(hours=2)
+
 ODDS0 = f'{WWW}/data/odds0.json'
 SEED0 = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data', 'odds0_seed.json')
 def first_odds(coupons, markets):
