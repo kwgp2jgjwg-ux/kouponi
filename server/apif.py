@@ -115,7 +115,7 @@ def feed():
                         if x in X and k not in X: X[k] = X.pop(x)
                     if str(m['xc']) in O.get(d, {}) and c not in O[d]: O[d][c] = O[d].pop(str(m['xc']))
                 if ko(d, m) <= 0.05: continue
-                e = ((AI.get(d) or {}).get(c)) or {}; ok = _lines_ok((SB.get(c) or {}).get('L')); any_ok = ok or (not e.get('wait') and any(v[2] for v in (e.get('L') or {}).values()))
+                e = ((AI.get(d) or {}).get(c)) or {}; ok = _lines_ok((SB.get(c) or {}).get('L')); any_ok = ok or any(v[2] for v in (e.get('L') or {}).values())
                 OK[d] += any_ok; todo.append((d, m, k, ok, any_ok))
         W = []
         for d, m, k, ok, any_ok in todo:

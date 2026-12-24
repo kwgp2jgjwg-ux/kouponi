@@ -274,9 +274,9 @@ function xIn(d, m){const X = D.xs || {}, same = l => l && l.d === d && String(l.
   if ([X.sys, X.sysc].some(Sy => Sy && (Sy.legs || []).some(same))) T.push('Σύστημα Χ');
   const A = (X.all || []).find(same); if (A && A.g) T.unshift('★'.repeat(A.g) + ' πιθανό Χ');
   return T.length ? T : null}
-const AIV = 6;   // γνώμη AI μόνο με δικά του στοιχεία, αυτόματα (24/12)
+const AIV = 7;   // γνώμη AI μόνο με δικά του στοιχεία, αυτόματα (24/12)
 function aiOf(d, m){const e = ((D.ai || {})[d] || {})[m.c]; return e && e.v === AIV ? e : null}
-function aiLines(d, m){const e = aiOf(d, m); return e && e.L && !e.wait ? e.L : null}   // wait: κοντεύει ✅ και ψάχνει ακόμη απουσίες
+function aiLines(d, m){const e = aiOf(d, m); return e && e.L ? e.L : null}
 const aiOk = (d, m) => {const A = aiLines(d, m); return A ? LX.filter(x => A[x] && A[x][2]).map(x => ({x, k: A[x][0], p: A[x][1] / 100})) : []};
 function aiWhy(d, m){const e = aiOf(d, m);   // τι γράφει όταν δεν έχει πρόταση
   if (e && e.na) return 'δεν έχει στοιχεία'; if (aiLines(d, m)) return 'δεν προτείνει κάτι';
@@ -811,7 +811,7 @@ function renderLad(){ladTick(); const L = S.lad, H = [];
       S.ladB = sel.length && so >= L.minO ? {g: sel, o: so, p: sp} : null;
       const ak = sel.map(key).sort().join(';'), AI = S.ladAI && S.ladAI.key === ak ? S.ladAI : null, AR = AI && AI.res;
       H.push(`<h2>Βήμα ${L.steps.length + 1}: το δελτίο σου</h2><div class="sec" style="margin:0">${sel.length ? sel.map(c => {const v = AR && AR.legs.find(x => String(x.c) === String(c.m.c));
-          return `<div class="sl"><div><b>${c.m.c}</b> ${esc(c.m.h)} – ${esc(c.m.a)}<div class="lg">${esc(dayLbl(c.d))} ${esc(c.m.t)} · <b>${esc(PK[c.k] || c.k)}</b> · μοντέλο ${Math.round(c.p * 100)}%</div>${v ? `<div class="lg" style="white-space:normal;overflow:visible;text-overflow:clip;color:${v.keep ? 'var(--acc)' : '#b45309'}">🤖 ${v.keep ? '✅ το κρατάει' : '⚠️ ρίσκο'} · ${v.pc}% · ${esc(v.why)}</div>${v.news ? `<div class="lg" style="white-space:normal;margin-top:2px">📰 ${esc(v.news)}</div>` : ''}` : ''}</div><b>${f2(c.o)}</b><button class="rm" data-ladpick="${key(c)}">✕</button></div>`}).join('')
+          return `<div class="sl"><div><b>${c.m.c}</b> ${esc(c.m.h)} – ${esc(c.m.a)}<div class="lg">${esc(dayLbl(c.d))} ${esc(c.m.t)} · <b>${esc(PK[c.k] || c.k)}</b> · μοντέλο ${Math.round(c.p * 100)}%</div>${v && v.na ? '<div class="lg">🤖 δεν έχει στοιχεία γι\' αυτόν τον αγώνα ακόμη</div>' : v ? `<div class="lg" style="white-space:normal;overflow:visible;text-overflow:clip;color:${v.keep ? 'var(--acc)' : '#b45309'}">🤖 ${v.keep ? '✅ το κρατάει' : '⚠️ ρίσκο'} · ${v.pc}% · ${esc(v.why)}</div>` : ''}</div><b>${f2(c.o)}</b><button class="rm" data-ladpick="${key(c)}">✕</button></div>`}).join('')
           + `<div class="kv" style="margin-top:8px"><span>Ποσό (όλο)</span><b>${f2(L.bank)} €</b></div><div class="kv"><span>Απόδοση</span><b>${f2(so)}</b></div><div class="kv"><span>Αν βγει</span><b>${f2(L.bank * so)} €</b></div>`
           + (so >= L.minO ? `<div class="why">Πιθανότητα να βγει αυτό το δελτίο: <b>${Math.round(sp * 100)}%</b>. Πιθανότητα να φτάσεις τα ${f2(L.target)} € από εδώ, αν όλα τα βήματα είναι σαν αυτό: <b>${Math.round(Math.pow(sp, n2) * 100)}%</b>.</div>` : `<div class="why">Η απόδοση πρέπει να φτάσει τουλάχιστον ${f2(L.minO)}: πρόσθεσε κι άλλη επιλογή από κάτω.</div>`)
           : '<div class="why" style="margin-top:0">Διάλεξε επιλογές από τη λίστα από κάτω.</div>'}
@@ -852,12 +852,12 @@ function aiMatchBox(d, m, a, l, O){const e = aiOf(d, m), T = h => `<div class="s
   if (!aiLines(d, m)){
     if (e && e.na) return T(P('Δεν έχω γνώμη. ' + esc(e.why || 'Δεν υπάρχουν αρκετά στοιχεία.')));
     if (l && l.st !== 'sched' || started(d, m)) return '';
-    return T(P(e && e.wait ? '⏳ Κοντεύει να βγει πρόταση. Το AI ψάχνει ποιοι παίζουν και ποιοι λείπουν.' : d <= ymd(1) ? 'Η γνώμη βγαίνει μόνη της μέχρι να αρχίσει ο αγώνας.' : 'Η γνώμη βγαίνει μόνη της μία μέρα πριν τον αγώνα.'))}
+    return T(P(d <= ymd(1) ? 'Η γνώμη βγαίνει μόνη της μέχρι να αρχίσει ο αγώνας.' : 'Η γνώμη βγαίνει μόνη της μία μέρα πριν τον αγώνα.'))}
   const sc = aiScore(d, m), X = linesOf(frz(d, m)) || {}, ag = [], dg = [];
   for (const x of LX) if (e.L[x] && X[x]) (e.L[x][0] === X[x].k ? ag : dg).push(x);
   return T(LX.filter(x => e.L[x]).map(x => {const v = e.L[x], o = O[v[0]], ok = sc ? settle(v[0], sc[0], sc[1]) : null;
       return `<div class="ln"><span class="t">${LNM[x]}</span><span><b>${esc(lnLbl(x, v[0], v[1] / 100, m))} ${v[1]}%</b>${o ? ' · ' + f2(o) : ''}${ok === null ? '' : ok ? ' <b class="won">✓</b>' : ' <b class="lost">✗</b>'}</span><span class="tg ${v[2] ? 'y' : 'n'}">${v[2] ? '✅' : '🟡'}</span></div>`}).join('')
-    + (e.why ? `<div class="why"><b>Γιατί:</b> ${esc(e.why)}${e.nonews ? ' (Δεν πρόλαβε να ψάξει για απουσίες.)' : ''}</div>` : '')
+    + (e.why ? `<div class="why"><b>Γιατί:</b> ${esc(e.why)}</div>` : '')
     + (ag.length || dg.length ? `<div class="agr">${ag.length ? 'Συμφωνεί με SmartBet: ' + ag.map(x => LNM[x]).join(', ') : ''}${ag.length && dg.length ? ' · ' : ''}${dg.length ? 'Διαφωνεί: ' + dg.map(x => `${LNM[x]} (${esc(lnName(e.L[x][0], m))})`).join(', ') : ''}</div>` : ''))}
 function aiScore(d, m){const r = ((D.air || {})[d] || {})[m.c]; if (r) return r; const l = live(d, m); return l && l.st === 'fin' ? [l.hg, l.ag] : null}
 /* ===== AI: τι παίζουμε από τις ομάδες μου ===== */
@@ -871,11 +871,11 @@ function favAiBox(d){
   let H = `<div class="sec" style="margin:0 0 10px"><h4>🤖 Τι παίζουμε από τις ομάδες μου</h4>${err}`;
   if (!F){
     if (!up.length) return '';
-    return H + `<div class="why" style="margin-top:0">Το AI κοιτάζει μαζί τους ${up.length} αγώνες των ομάδων σου (${esc(dayLbl(d))}) και σου λέει ποιους να παίξεις, ποιοι είναι παγίδες, και σου φτιάχνει ένα μικρό δελτίο. Κρίνει από τα στοιχεία και τα επιβεβαιωμένα νέα των ομάδων, χωρίς αποδόσεις.</div>${btn('🤖 Ρώτα το AI')}</div>`}
+    return H + `<div class="why" style="margin-top:0">Το AI κοιτάζει μαζί τους ${up.length} αγώνες των ομάδων σου (${esc(dayLbl(d))}) και σου λέει ποιους να παίξεις, ποιοι είναι παγίδες, και σου φτιάχνει ένα μικρό δελτίο. Κρίνει μόνο από τα δικά του στατιστικά στοιχεία.</div>${btn('🤖 Ρώτα το AI')}</div>`}
   const row = e => {const m = mOf(e.c), o = m ? odds(d, m)[e.k] : null, sc = m ? aiScore(d, m) : ((D.air || {})[d] || {})[e.c], ok = sc ? settle(e.k, sc[0], sc[1]) : null;
-    return `<div class="fr" ${m ? `data-open="${d}|${e.c}"` : ''} style="display:block;cursor:pointer;padding:7px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px"><span>${+e.c >= 100000 ? '<small>εκτός</small>' : '<b>' + e.c + '</b>'} ${esc(e.t)} · ${esc(e.h)} – ${esc(e.a)}</span><span style="white-space:nowrap"><b>${esc(PK[e.k] || e.k)}</b> <span class="pp ${pclass(e.pc / 100)}" style="display:inline-block;border-radius:8px;padding:1px 6px;color:#fff;background:var(--acc);font-weight:800;font-size:12.5px">${e.pc}%</span> ${o ? f2(o) : '—'}</span></div><small style="color:var(--mut)">${esc(e.why)}${e.news ? '<br>📰 ' + esc(e.news) : ''}${o && o < minOf(e.k) ? ' · <b>κάτω από ' + f2(minOf(e.k)) + ', δεν προτείνεται</b>' : ''}${ok === null ? '' : ok ? ' · <b class="won">✓ βγήκε</b>' : ' · <b class="lost">✗ δεν βγήκε</b>'}</small></div>`};
+    return `<div class="fr" ${m ? `data-open="${d}|${e.c}"` : ''} style="display:block;cursor:pointer;padding:7px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px"><span>${+e.c >= 100000 ? '<small>εκτός</small>' : '<b>' + e.c + '</b>'} ${esc(e.t)} · ${esc(e.h)} – ${esc(e.a)}</span><span style="white-space:nowrap"><b>${esc(PK[e.k] || e.k)}</b> <span class="pp ${pclass(e.pc / 100)}" style="display:inline-block;border-radius:8px;padding:1px 6px;color:#fff;background:var(--acc);font-weight:800;font-size:12.5px">${e.pc}%</span> ${o ? f2(o) : '—'}</span></div><small style="color:var(--mut)">${esc(e.why)}${o && o < minOf(e.k) ? ' · <b>κάτω από ' + f2(minOf(e.k)) + ', δεν προτείνεται</b>' : ''}${ok === null ? '' : ok ? ' · <b class="won">✓ βγήκε</b>' : ' · <b class="lost">✗ δεν βγήκε</b>'}</small></div>`};
   H += `<h4 style="margin-top:4px">✅ Παίξ' το</h4>` + (F.play.length ? F.play.map(row).join('') : '<div class="why" style="margin-top:0">Κανένας αγώνας δεν είναι αρκετά καθαρός.</div>');
-  if (F.trap.length) H += `<h4 style="margin-top:12px">⚠️ Παγίδες</h4>` + F.trap.map(e => `<div class="fr" ${mOf(e.c) ? `data-open="${d}|${e.c}"` : ''} style="display:block;cursor:pointer;padding:7px 0;border-bottom:1px solid var(--line)"><span>${+e.c >= 100000 ? '<small>εκτός</small>' : '<b>' + e.c + '</b>'} ${esc(e.t)} · ${esc(e.h)} – ${esc(e.a)}</span><br><small style="color:var(--mut)">${esc(e.why)}${e.news ? '<br>📰 ' + esc(e.news) : ''}</small></div>`).join('');
+  if (F.trap.length) H += `<h4 style="margin-top:12px">⚠️ Παγίδες</h4>` + F.trap.map(e => `<div class="fr" ${mOf(e.c) ? `data-open="${d}|${e.c}"` : ''} style="display:block;cursor:pointer;padding:7px 0;border-bottom:1px solid var(--line)"><span>${+e.c >= 100000 ? '<small>εκτός</small>' : '<b>' + e.c + '</b>'} ${esc(e.t)} · ${esc(e.h)} – ${esc(e.a)}</span><br><small style="color:var(--mut)">${esc(e.why)}</small></div>`).join('');
   const all = favAiLegs(d, true), legs = favAiLegs(d);
   // ό,τι δεν μπορεί να παιχτεί καθόλου (άρχισε ή χωρίς απόδοση ΟΠΑΠ)
   const drop = (F.play || []).map(e => e.c).filter(c => !all.some(l => String(l.c) === String(c))).map(c => {const e = F.play.find(x => String(x.c) === String(c)), m = mOf(c);
@@ -926,7 +926,7 @@ function resSB(){const O = {};
   return O}
 function resAI(){const O = {};
   for (const [d, E] of Object.entries(D.ai || {})){if (d < RES_FROM) continue; const L = [];
-    for (const [c, e] of Object.entries(E)){if (!e || e.v !== AIV || !e.L || e.wait) continue; const m = (D.cp[d]?.matches || []).find(y => String(y.c) === c);
+    for (const [c, e] of Object.entries(E)){if (!e || e.v !== AIV || !e.L) continue; const m = (D.cp[d]?.matches || []).find(y => String(y.c) === c);
       const sc = ((D.air || {})[d] || {})[c] || (m ? aiScore(d, m) : null); if (!sc) continue;
       const P = LX.filter(k => e.L[k] && e.L[k][2]).map(k => ({x: k, k: e.L[k][0], lb: lnLbl(k, e.L[k][0], e.L[k][1] / 100, e), ok: settle(e.L[k][0], sc[0], sc[1])}));
       if (P.length) L.push({d, c, t: e.t || '', h: e.h, a: e.a, x: +c >= 100000 || !!(m && isX(m)), sc, P})}
