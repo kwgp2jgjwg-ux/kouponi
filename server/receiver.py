@@ -813,6 +813,12 @@ class H(BaseHTTPRequestHandler):
                     try: C, dd = cost_get(); msg['cost'] = {'today': round(C['days'].get(dd, 0), 2), 'month': round(C.get('musd', 0), 2), 'limit': DAY_LIMIT}
                     except Exception: pass
                 return self._send(code, msg)
+            if self.path.startswith('/in/kapif'):   # κλειδί υπηρεσίας στοιχείων (δοκιμή): μόνο ο διαχειριστής
+                if n > 4000: return self._send(413, {'err': 'μέγεθος'})
+                c, r = access.who(self.headers); tok = str(body.get('token', ''))
+                if not (bool(r and r.get('admin')) or (bool(tok) and hashlib.sha256(tok.encode()).hexdigest() == SHA)):
+                    time.sleep(1); return self._send(403, {'err': 'Μόνο ο διαχειριστής.'})
+                import apif; code, msg = apif.save_key(body); return self._send(code, msg)
             GATED = ('/in/scan', '/in/aicheck', '/in/aifav', '/in/ai', '/in/favs', '/in/sub')
             if self.path.startswith(GATED) and not self.path.startswith('/in/aikey'):
                 uc, ur = access.who(self.headers)
@@ -1373,6 +1379,8 @@ def ai_upgrade_loop():
     while True:
         try: airules_build()
         except Exception as e: print('airules', e)
+        try: import apif; apif.run()
+        except Exception as e: print('apif', e)
         try: airules_jobs()
         except Exception as e: print('airules-jobs', e)
         try: ai_reok()

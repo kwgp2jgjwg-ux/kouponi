@@ -32,6 +32,10 @@ a{color:#67dcf2}
  </div>
  <div class="sec" id="cost"></div>
  <div class="sec" id="list"></div>
+ <div class="sec"><b>Δοκιμή υπηρεσίας στοιχείων (API-Football)</b>
+  <div class="mut" style="margin-top:6px">Βάλε εδώ το κλειδί (API key). Πηγαίνει κατευθείαν στον server και δεν εμφανίζεται ξανά πουθενά.</div>
+  <div class="row" style="margin-top:8px"><input id="apk" type="password" autocomplete="off" placeholder="Κλειδί" style="flex:1;min-width:200px"><button id="apb">Αποθήκευση</button></div>
+  <div id="aps" class="mut" style="margin-top:6px"></div></div>
 </div>
 <script>
 'use strict';
@@ -65,5 +69,12 @@ $('list').onclick = async e => {const b = e.target.closest('button[data-op]'); i
   if (op === 'del' && !confirm('Να σβηστεί οριστικά ο κωδικός του/της ' + b.dataset.n + ';')) return;
   if (op === 'lim'){const v = prompt('Ερωτήσεις AI την ημέρα (0 = χωρίς όριο):', b.dataset.l); if (v === null) return; x.lim = Math.max(0, parseInt(v, 10) || 0)}
   try{draw(await call(x))}catch(er){$('err').textContent = er.message}};
+async function apif(b){const r = await fetch('in/kapif', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify(TOK ? {...b, token: TOK} : b)});
+  let j = {}; try{j = await r.json()}catch(e){} if (!r.ok) throw new Error(j.err || 'Σφάλμα ' + r.status); return j}
+$('apb').onclick = async () => {const key = $('apk').value.trim(); if (!key) return $('apk').focus(); $('apb').disabled = true; $('aps').className = 'mut'; $('aps').textContent = 'Έλεγχος…';
+  try{await apif({key}); $('apk').value = ''; $('aps').className = 'ok'; $('aps').textContent = '✓ Το κλειδί δουλεύει και αποθηκεύτηκε. Η σύγκριση ξεκίνησε.'}
+  catch(e){$('aps').className = 'er'; $('aps').textContent = e.message}
+  $('apb').disabled = false};
+apif({status: 1}).then(j => {if (j.set) $('aps').textContent = '✓ Υπάρχει ήδη αποθηκευμένο κλειδί.'}).catch(() => {});
 refresh();
 </script></body></html>
