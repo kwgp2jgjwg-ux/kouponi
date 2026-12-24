@@ -19,6 +19,7 @@ APPT=$(mktemp); sed "s/__APPV__/$APPV/" "$DIR/web/v3.html" > "$APPT"
 install -o sbapp -g sbapp -m 0644 "$APPT" /var/www/smartbet/v3.html
 install -o sbapp -g sbapp -m 0644 "$DIR/web/check.html" /var/www/smartbet/check.html
 install -o sbapp -g sbapp -m 0644 "$DIR/web/admin.html" /var/www/smartbet/admin.html
+install -o sbapp -g sbapp -m 0644 "$DIR/web/iphone.html" /var/www/smartbet/iphone.html
 rm -f /var/www/smartbet/colors.html /var/www/smartbet/xaudit.html /var/www/smartbet/preview.html
 install -o sbapp -g sbapp -m 0644 "$APPT" /var/www/smartbet/index.html
 echo "{\"v\": \"$APPV\"}" > "$APPT"
