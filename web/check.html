@@ -295,8 +295,8 @@ async function run(){
   { const dl = await J('data/daily.json?x=' + Date.now()) || {}, d0 = f('ymd(0)'), L = dl[d0], de = [];
     if (L && (L.legs || []).length){ const seen = new Set(); let od = 1;
       for (const l of L.legs){ od *= l.o; if (seen.has(l.c)) de.push(l.c + ' δύο φορές'); seen.add(l.c); if (l.o < MINK(l.k)) de.push(l.c + ' απόδοση ' + l.o); if (l.k === 'Χ') de.push(l.c + ' Χ στο δελτίο');
-        const a = (D.sb[d0] || {})[l.c] || {}, ai = ((D.ai || {})[d0] || {})[l.c] || {}, x = Object.keys(a.L || {}).find(x => a.L[x][0] === l.k);
-        if (!(x && a.L[x][3] && ((ai.L || {})[x] || [])[0] === l.k)) de.push(l.c + ' ' + l.k + ': δεν είναι ✅ του SmartBet με την ίδια επιλογή από το AI') }
+        const a = (D.sb[d0] || {})[l.c] || {}, x = Object.keys(a.L || {}).find(x => a.L[x][0] === l.k);
+        if (!(x && a.L[x][3])) de.push(l.c + ' ' + l.k + ': δεν είναι ✅ του SmartBet') }
       if (L.legs.length < 2 || L.legs.length > 3 || od < 1.79 || od > 2.61) de.push('απόδοση ' + od.toFixed(2) + ' / ' + L.legs.length + ' επιλογές') }
     chk(!de.length, `🎯 Δελτίο ημέρας: ${L && (L.legs || []).length ? L.legs.length + ' επιλογές, απόδοση ' + L.odd : 'δεν βρέθηκε ακόμη'} · όλα σύμφωνα με τους κανόνες`, de.join('\n')) }
 

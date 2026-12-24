@@ -1211,7 +1211,7 @@ def xai_check(maxn=4):
             V = {k: v for k, v in V.items() if k >= keep}
             json.dump(V, open(XAI_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(XAI_OUT + '.tmp', XAI_OUT)
 
-# ===== 🎯 Δελτίο ημέρας: 2-3 επιλογές που συμφωνούν ανάλυση ΚΑΙ AI, συνολική απόδοση γύρω στο 2.00 =====
+# ===== 🎯 Δελτίο ημέρας (24/12): ΜΟΝΟ από το SmartBet — οι πιο δυνατές ✅, 2-3 επιλογές, συνολική απόδοση 1.80-2.60, ο πιο πιθανός συνδυασμός =====
 DAILY_OUT = '/var/www/smartbet/data/daily.json'
 def daily_build():
     from itertools import combinations
@@ -1229,8 +1229,6 @@ def daily_build():
     except Exception: return
     MS = {str(m['c']): m for m in ((CPL.get('coupons') or {}).get(d) or {}).get('matches') or []}
     MK = ((CPL.get('markets') or {}).get(d) or {}).get('m') or {}
-    try: AI = (json.load(open(AI_OUT, encoding='utf-8')) or {}).get(d) or {}
-    except Exception: AI = {}
     try: OPS = {str(x.get('id')): str(x.get('st') or '').upper() for x in ((json.load(open(OPAP, encoding='utf-8')) or {}).get('days') or {}).get(d, {}).get('matches') or []}
     except Exception: OPS = {}
     def odd(c, k):
@@ -1245,10 +1243,7 @@ def daily_build():
         m = MS.get(c)
         if not m or now.replace(tzinfo=None) >= datetime.strptime(f"{d} {m['t']}", '%Y-%m-%d %H:%M') - timedelta(minutes=15): continue
         if OPS.get(str(m.get('oid')), 'ACTIVE') not in ('ACTIVE', ''): continue   # ο ΟΠΑΠ τον έχει παγώσει/ακυρώσει: όχι στο δελτίο ημέρας
-        opts = []   # ✅ γραμμές του SmartBet με την ίδια επιλογή και από το AI
-        EL = (AI.get(c) or {}).get('L') or {}
-        for x, v in (a.get('L') or {}).items():
-            if v[3] and (EL.get(x) or [None])[0] == v[0]: opts.append((v[0], v[1], '', x))
+        opts = [(v[0], v[1], '', x) for x, v in (a.get('L') or {}).items() if v[3]]   # όλες οι ✅ γραμμές του SmartBet (χωρίς AI)
         for k, p, why, x in opts:
             o = odd(c, k) or opap_odd(d, c, k)   # διπλή χωρίς απόδοση: εκτίμηση από το 1Χ2
             if o and o >= AI4_ODD.get(x, 1.30) and p: cands.setdefault(c, []).append({'c': int(c), 'k': k, 'p': round(p, 3), 'o': o, 't': m['t'], 'h': m['h'], 'a': m['a'], 'why': why})
