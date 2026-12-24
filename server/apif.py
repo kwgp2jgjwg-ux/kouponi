@@ -125,40 +125,71 @@ def run(force=False):
         save(OUT, {'v': VER, 'fail': f'{type(e).__name__}: {e}'[:300]})
     finally: LOCK.release()
 
-# ---- Δείγμα (24/12): αποδόσεις άλλων εταιρειών και στοιχεία πρόβλεψης για τους σημερινούς ✅. Μόνο για έλεγχο, δεν φαίνεται στην εφαρμογή. ----
-OUT2 = f'{WWW}/data/apif_odds.json'; VER2 = 1
-def sample():
-    if not key() or (load(OUT2, {}) or {}).get('v') == VER2 or not LOCK.acquire(blocking=False): return
+# ---- Δοκιμή (24/12): γνώμη AI ΜΟΝΟ με στοιχεία του API. Γράφει data/apif_ai.json για έλεγχο· δεν φαίνεται στην εφαρμογή. ----
+OUT3 = f'{WWW}/data/apif_ai.json'; VER3 = 1; MIN_G = 6   # λιγότεροι από 6 αγώνες στη διοργάνωση για μία ομάδα = «δεν έχω γνώμη»
+
+def facts(p, h, a):
+    """Κείμενο για το AI από το /predictions: μόνο μετρημένα στοιχεία. Οι δικές τους προβλέψεις (percent, advice) ΔΕΝ δίνονται."""
+    L, n = [], []
+    for side, nm in (('home', h), ('away', a)):
+        T = (p.get('teams') or {}).get(side) or {}; G = T.get('league') or {}; F = G.get('fixtures') or {}
+        f = lambda k, w='total': ((F.get(k) or {}).get(w)) or 0
+        n.append(f('played')); vs = 'home' if side == 'home' else 'away'; gr = 'εντός' if side == 'home' else 'εκτός'
+        av = lambda k, w: (((G.get('goals') or {}).get(k) or {}).get('average') or {}).get(w)
+        form = (G.get('form') or '')[-8:].translate(str.maketrans('WDL', 'ΝΙΗ'))
+        cs, fs = G.get('clean_sheet') or {}, G.get('failed_to_score') or {}
+        L += [f"{nm}, σε αυτή τη διοργάνωση φέτος: {f('played')} αγώνες, {f('wins')} νίκες, {f('draws')} ισοπαλίες, {f('loses')} ήττες, γκολ ανά αγώνα {av('for', 'total')} υπέρ και {av('against', 'total')} κατά, χωρίς να δεχτεί γκολ σε {cs.get('total')}, χωρίς να βάλει γκολ σε {fs.get('total')}.",
+              f"  Μόνο {gr}: {f('played', vs)} αγώνες, {f('wins', vs)} νίκες, {f('draws', vs)} ισοπαλίες, {f('loses', vs)} ήττες, γκολ {av('for', vs)} υπέρ και {av('against', vs)} κατά, χωρίς να δεχτεί γκολ σε {cs.get(vs)}, χωρίς να βάλει σε {fs.get(vs)}.",
+              f"  Τελευταίοι αγώνες (πιο πρόσφατος δεξιά): {form or 'άγνωστο'}."]
+        l5 = ((T.get('last_5') or {}).get('goals') or {})
+        if l5: L.append(f"  Τελευταίοι 5: γκολ {(l5.get('for') or {}).get('total')} υπέρ, {(l5.get('against') or {}).get('total')} κατά.")
+    H = sorted((x for x in p.get('h2h') or [] if (x.get('goals') or {}).get('home') is not None), key=lambda x: x['fixture']['date'], reverse=True)[:8]
+    hid = ((p.get('teams') or {}).get('home') or {}).get('id')
+    L.append('Μεταξύ τους (πιο πρόσφατο πρώτο):' + ('' if H else ' κανένας αγώνας'))
+    for x in H:
+        g = (x.get('score') or {}).get('fulltime') or x['goals']; y = x['teams']['home']['id'] == hid
+        L.append(f"  {x['fixture']['date'][8:10]}/{x['fixture']['date'][5:7]}/{x['fixture']['date'][:4]} {h if y else a} – {a if y else h} {g.get('home')}-{g.get('away')} ({x['league'].get('name')})")
+    return '\n'.join(L), n
+
+API_PROMPT = """Τα στοιχεία που παίρνεις είναι μετρημένα (σεζόν, εντός/εκτός, φόρμα, γκολ, μεταξύ τους αγώνες). Λίστα απουσιών και βαθμολογία ΔΕΝ σου δίνονται: ψάξε τες.
+Βγάλε δική σου, ανεξάρτητη εκτίμηση."""
+
+def trial(call, lines, prompt, tool):
+    if not key() or (load(OUT3, {}) or {}).get('v') == VER3 or not LOCK.acquire(blocking=False): return
     try:
         import fscollect as F
-        now = F.ath_now().replace(tzinfo=None); d = now.date().isoformat(); hm = now.strftime('%H:%M'); ER = []
+        now = F.ath_now().replace(tzinfo=None); d = now.date().isoformat(); hm = (now + timedelta(minutes=5)).strftime('%H:%M')
+        out = {'v': VER3, 'at': now.strftime('%Y-%m-%dT%H:%M'), 'probe': {}, 'm': []}; save(OUT3, out); P = out['probe']
+        # μπορούμε να πάμε πιο πέρα από αύριο με το δωρεάν;
+        r, e = get('/odds/mapping'); time.sleep(7); d2 = (now.date() + timedelta(days=2)).isoformat()
+        ds = {}
+        for x in r or []: ds.setdefault((x['fixture'].get('date') or '')[:10], []).append(x['fixture']['id'])
+        P['mapping'] = [e, len(r or []), {k: len(v) for k, v in sorted(ds.items())}]
+        ids = ds.get(d2) or next((v for k, v in sorted(ds.items()) if k > d2), [])
+        if ids:
+            for nm, q in (('ids', '/fixtures?ids=' + '-'.join(map(str, ids[:20]))), ('pred', f'/predictions?fixture={ids[0]}'), ('odds', f'/odds?fixture={ids[0]}&bookmaker=8')):
+                r, e = get(q); time.sleep(7); P[nm] = [e, len(r or []), [f"{x['fixture']['date'][:16]} {x['teams']['home']['name']} - {x['teams']['away']['name']}" for x in (r or [])[:4]] if nm == 'ids' else bool(r)]
         CP = ((load(f'{WWW}/data/cpl.json', {}) or {}).get('coupons') or {}).get(d) or {}
-        SB = (load(f'{WWW}/data/sb_{d}.json', {}) or {}).get('m') or {}
-        r, e = get(f'/fixtures?date={d}&timezone=Europe/Athens'); time.sleep(7)
-        if e: ER.append(['fixtures', e])
-        rows = [{'id': x['fixture']['id'], 'h': x['teams']['home']['name'], 'a': x['teams']['away']['name'], 't': (x['fixture'].get('date') or '')[11:16]} for x in r or []]
-        M, _, _, _ = _match({d: CP}, {d: rows})
-        ms = [m for m in CP.get('matches') or [] if m['t'] > hm and M.get(f"{d}|{m['c']}")]
-        ok = lambda m: any(v and len(v) > 3 and v[3] for v in ((SB.get(str(m['c'])) or {}).get('L') or {}).values())
-        ms.sort(key=lambda m: (not ok(m), m['t']))
-        out = {'v': VER2, 'at': f'{d}T{hm}', 'm': [], 'pred': [], 'err': ER}
-        for m in ms[:14]:
-            r, e = get(f"/odds?fixture={M[d + '|' + str(m['c'])]}"); time.sleep(7)
-            if e: ER.append([m['c'], e])
-            B = {}
-            for bk in (r[0].get('bookmakers') if r else None) or []:
-                q = {}
-                for b in bk.get('bets') or []:
-                    v = {str(x.get('value')): x.get('odd') for x in b.get('values') or []}
-                    if b.get('name') == 'Match Winner': q['1x2'] = [v.get('Home'), v.get('Draw'), v.get('Away')]
-                    elif b.get('name') == 'Goals Over/Under': q['ou'] = [v.get('Over 2.5'), v.get('Under 2.5')]
-                    elif b.get('name') == 'Both Teams Score': q['gg'] = [v.get('Yes'), v.get('No')]
-                B[bk.get('name')] = q
-            out['m'].append({'c': m['c'], 't': m['t'], 'h': m['h'], 'a': m['a'], 'l': m['l'], 'ok': ok(m), 'opap': m.get('o'), 'L': (SB.get(str(m['c'])) or {}).get('L'), 'upd': (r[0].get('update') if r else None), 'b': B})
-        for m in ms[:3]:
-            r, e = get(f"/predictions?fixture={M[d + '|' + str(m['c'])]}"); time.sleep(7)
-            out['pred'].append([m['c'], e, r[0] if r else None])
-        save(OUT2, out); print('apif sample ok', len(out['m']))
+        SB = (load(f'{WWW}/data/sb_{d}.json', {}) or {}).get('m') or {}; OLD = (load(f'{WWW}/data/ai.json', {}) or {}).get(d) or {}
+        r, e = get(f'/fixtures?date={d}&timezone=Europe/Athens'); time.sleep(7); P['fixtures'] = e
+        rows = [{'id': x['fixture']['id'], 'h': x['teams']['home']['name'], 'a': x['teams']['away']['name'], 't': (x['fixture'].get('date') or '')[11:16], 'hid': x['teams']['home']['id']} for x in r or []]
+        M, _, _, _ = _match({d: CP}, {d: rows}); R = {x['id']: x for x in rows}
+        ms = sorted((m for m in CP.get('matches') or [] if m['t'] > hm and M.get(f"{d}|{m['c']}")), key=lambda m: m['t'])
+        if ms:
+            r, e = get(f"/fixtures?team={R[M[d + '|' + str(ms[0]['c'])]]['hid']}&last=10"); time.sleep(7); P['last'] = [e, len(r or [])]
+        for m in ms[:18]:
+            c = str(m['c']); r, e = get(f"/predictions?fixture={M[d + '|' + c]}"); time.sleep(7)
+            x = {'c': m['c'], 't': m['t'], 'h': m['h'], 'a': m['a'], 'l': m['l'], 'sb': (SB.get(c) or {}).get('L'), 'p': (SB.get(c) or {}).get('p'), 'old': (OLD.get(c) or {}).get('L')}
+            out['m'].append(x)
+            if e or not r: x['err'] = e or 'κενό'; save(OUT3, out); continue
+            txt, n = facts(r[0], m['h'], m['a']); x['n'] = n
+            if min(n) < MIN_G: x['na'] = 1; save(OUT3, out); continue
+            j, er = call(prompt + '\n' + API_PROMPT, f"Αγώνας: {m['h']} (γηπεδούχος) – {m['a']} (φιλοξενούμενη), {m['l']}, {d} ώρα {m['t']}.\n{txt}", tool, 2500, 3)
+            if er: x['err'] = er
+            else: x['L'] = lines(d, c, j); x['why'] = str(j.get('why') or '')[:400]
+            if c == str(ms[0]['c']) or len(out['m']) == 3: x['txt'] = txt
+            save(OUT3, out)
+        out['done'] = 1; save(OUT3, out); print('apif trial ok')
     except Exception as e:
-        import traceback; traceback.print_exc(); save(OUT2, {'v': VER2, 'fail': f'{type(e).__name__}: {e}'[:300]})
+        import traceback; traceback.print_exc(); o = load(OUT3, {}) or {}; o['fail'] = f'{type(e).__name__}: {e}'[:300]; save(OUT3, o)
     finally: LOCK.release()
