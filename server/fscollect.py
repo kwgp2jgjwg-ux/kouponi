@@ -457,16 +457,23 @@ def loop():
                     b.close()
             try:   # κωδικός δεμένος με σελίδα που κατέβηκε για άλλον κωδικό (π.χ. ίδιος αγώνας σε άλλη μέρα του κουπονιού): ίδιος έλεγχος fsguard
                 CM2 = {f"{d}|{m['c']}": m for d, cc in coupons.items() for m in cc.get('matches') or []}
-                PX2, BAD2, ch2 = load(PROXY, {}) or {}, load(f'{OUT}/badmap.json', {}) or {}, False
+                PX2, BAD2, ch2, chp = load(PROXY, {}) or {}, load(f'{OUT}/badmap.json', {}) or {}, False, False
                 for k, mid in list(M.items()):
                     v = load(f'{OUT}/{mid}.json', {}) or {}
-                    if (PX2.get(k) or {}).get('mid') == mid:   # αντικαταστάτης (ίδιες ομάδες, άλλη μέρα): μόνο στο proxy.json, ποτέ στα ζωντανά σκορ
-                        M.pop(k); ch2 = True; continue
+                    if (PX2.get(k) or {}).get('mid') == mid:
+                        # Ίδιος αγώνας στο proxy.json και στο πρόγραμμα: αν η σελίδα είναι της ΙΔΙΑΣ μέρας με τις ίδιες ομάδες, είναι ο πραγματικός
+                        # αγώνας (η αναζήτηση τον βρήκε πριν μπει στο πρόγραμμα) → μένει στην αντιστοίχιση (ζωντανά σκορ) και φεύγει από το proxy.json.
+                        # Αλλιώς είναι αντικαταστάτης (άλλη μέρα): μόνο στο proxy.json, ποτέ στα ζωντανά σκορ. (24/12)
+                        real = bool(v.get('title')) and k in CM2 and not G.check({**v, 'proxy': 0}, k[:10], CM2[k])
+                        if real: PX2.pop(k); chp = True
+                        else: M.pop(k); ch2 = True
+                        continue
                     if not v.get('title') or k not in CM2: continue
                     why = G.check({**v, 'proxy': 0}, k[:10], CM2[k])
                     if why:
                         BAD2.setdefault(k, []).append(mid); M.pop(k); ch2 = True; print('fsguard: απορρίφθηκε', k, mid, why)
                 if ch2: save(f'{OUT}/badmap.json', BAD2); save(f'{OUT}/map.json', M)
+                if chp: save(PROXY, PX2)
             except Exception as e: print('fsguard map', e)
             have = sum(1 for k, v in M.items() if os.path.exists(f'{OUT}/{v}.json'))
             pairs = []  # για έλεγχο: ελληνικά ονόματα του κουπονιού ↔ τίτλος της σελίδας του Flashscore
