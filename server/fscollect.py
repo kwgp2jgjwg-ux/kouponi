@@ -19,6 +19,16 @@ def prog(phase, i, n):
     """Πρόοδος του κύκλου (fsd/progress.json), για έλεγχο από έξω."""
     try: save(f'{OUT}/progress.json', {'at': ath_now().strftime('%Y-%m-%dT%H:%M:%S'), 'phase': phase, 'i': i, 'n': n})
     except Exception: pass
+    if time.time() - AN['t'] > 600: analyses()   # μεγάλος γύρος (πολλοί αγώνες): οι αναλύσεις δεν περιμένουν το τέλος του
+
+AN = {'t': 0}
+def analyses():
+    """Ξαναβγάζει όλες τις αναλύσεις με τα στοιχεία και τις αποδόσεις που υπάρχουν τώρα: στην αρχή, κάθε 10΄ μέσα στον γύρο, και στο τέλος του (24/12)."""
+    AN['t'] = time.time()
+    try:
+        import sbfs; save(f'{OUT}/sb_status.json', {'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'counts': sbfs.run()})
+    except Exception as e:
+        save(f'{OUT}/sb_status.json', {'error': str(e)[:300]})
 
 def ath_now():
     u = datetime.now(timezone.utc)
@@ -485,10 +495,7 @@ def loop():
                     mid = M.get(f"{d}|{m['c']}"); v = load(f'{OUT}/{mid}.json', {}) if mid else {}
                     pairs.append([d, m['c'], m['t'], m['h'] + ' - ' + m['a'], mid, (v or {}).get('title', '')[:60], (v or {}).get('bc', '')[:50]])
             save(f'{OUT}/pairs.json', pairs)
-            try:
-                import sbfs; save(f'{OUT}/sb_status.json', {'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'counts': sbfs.run()})
-            except Exception as e:
-                save(f'{OUT}/sb_status.json', {'error': str(e)[:300]})
+            analyses()
             try:  # το υπόλοιπο πρόγραμμα των ομάδων που ακολουθούν οι χρήστες
                 import fixtures; save(f'{OUT}/fx_status.json', {'at': ath_now().strftime('%Y-%m-%dT%H:%M'), **fixtures.step(300)})
             except Exception as e:
