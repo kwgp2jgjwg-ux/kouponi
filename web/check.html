@@ -172,6 +172,16 @@ async function run(){
       if (cr < 4.5) ce.push(`${dk ? 'σκούρο' : 'φωτεινό'}: δυσανάγνωστο κείμενο (αντίθεση ${cr.toFixed(1)})`) }
     doc.documentElement.classList.toggle('dark', wasDark); box.remove();
     chk(!ce.length, 'Αποδόσεις στο φύλλο: η επιλεγμένη (στο δελτίο) ξεχωρίζει και διαβάζεται, σε σκούρο και φωτεινό', ce.join('\n')) }
+  { // Κανένας αγώνας δύο φορές (με κωδικό και ξανά ως «εκτός κουπονιού»): ίδια μέρα, ίδια ώρα, ίδια χώρα και ίδια ομάδα
+    const dd = []; let np = 0; const cty = l => String(l || '').split(':')[0].trim();
+    for (const [d, cp] of Object.entries(D.cp)){ const ms = cp.matches || [];
+      for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++){ const a = ms[i], b = ms[j]; if (a.t !== b.t || cty(a.l) !== cty(b.l)) continue; np++;
+        const GEN = new Set(['ταουν', 'σιτι', 'γιουναιτεντ', 'γιουν', 'καουντι', 'town', 'city', 'united', 'utd', 'county', 'club', 'football', 'futbol', 'χαποελ', 'hapoel', 'μακαμπι', 'maccabi', 'ιρονι', 'ironi', 'σπορτινγκ', 'sporting', 'ρεαλ', 'real', 'ατλετικο', 'atletico', 'σαιντ', 'saint', 'σαντα', 'santa', 'σαν', 'san', 'ντε', 'del', 'the', 'ουεστ', 'west', 'ιστ', 'east', 'νορθ', 'north', 'σαουθ', 'south', 'φουτμπολ']);
+        const tok = s => f('nrm')(s).replace(/(.)\1+/g, '$1').split(' ').filter(w => w.length >= 3 && !GEN.has(w)).map(w => w.slice(0, 4));   // «Ιττιχάντ» = «Ιτιχάντ»
+        const hit = (x, y) => tok(x).some(w => tok(y).includes(w));
+        if ((hit(a.h, b.h) || hit(a.he || '', b.he || '')) && (hit(a.a, b.a) || hit(a.ae || '', b.ae || '') || String(a.a).toLowerCase() === String(b.ae || '').toLowerCase() || String(b.a).toLowerCase() === String(a.ae || '').toLowerCase()))
+          dd.push(`${d} ${a.t}: ${a.c} ${a.h}–${a.a} και ${b.c} ${b.h}–${b.a}`) } }
+    chk(!dd.length, `Κανένας αγώνας δύο φορές στο κουπόνι (${np} ζευγάρια ίδιας ώρας και χώρας)`, dd.slice(0, 20).join('\n')) }
   { const FL = f('FLT').map(x => x[0]); chk(!FL.includes('dc') && FL.join() === 'all,play,win,goals,x,fav,live,my,fin', 'Καρτέλες: χωρίς «🛡️ Διπλές», οι υπόλοιπες όπως ήταν', FL.join(', ')) }
   { const og = ['leanOf', 'aiNo', 'aiMark', 'resList', 'MK_NOTE', 'LEAN_K', 'critHtml'].filter(n => g(`typeof ${n}`) !== 'undefined');
     chk(!og.length, 'Δεν έχει μείνει τίποτα από τους παλιούς κανόνες («αν έπαιζες κάτι», παλιά κρίση λιστών AI)', og.join(', ')) }

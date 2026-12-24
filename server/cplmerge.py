@@ -32,11 +32,25 @@ def _sim(a, b):
     a, b = _n2(a), _n2(b)
     return 1.0 if a and a == b else SequenceMatcher(None, a, b).ratio()
 
+_GR = dict(zip('αβγδεζηθικλμνξοπρστυφχψω', ['a','v','g','d','e','z','i','th','i','k','l','m','n','x','o','p','r','s','t','i','f','ch','ps','o']))
+def _lat(x):
+    """Ελληνικά → λατινικά (απλά), για σύγκριση με τα αγγλικά ονόματα του ΟΠΑΠ: «Ζεντ» ~ «ZED», «Χάποελ» ~ «Hapoel»."""
+    return ''.join(_GR.get(ch, ch) for ch in _n2(x))   # χωρίς τις γενικές λέξεις (Τάουν, Σίτι…) πριν τη μεταγραφή
+def _names(m, side):
+    """Όλες οι γραφές ενός ονόματος: ελληνικά, αγγλικά του ΟΠΑΠ, και λατινική μεταγραφή των ελληνικών."""
+    g, e = m.get(side) or '', m.get(side + 'e') or ''
+    return [v for v in (g, e, _lat(g)) if v]
+def _simx(x, y, side):
+    # ελληνικά με ελληνικά, αγγλικά με αγγλικά, και μεταγραφή με αγγλικά (όχι μεταγραφή με μεταγραφή: ίδιο με ελληνικά)
+    gx, ex, lx = (x.get(side) or ''), (x.get(side + 'e') or ''), _lat(x.get(side) or '')
+    gy, ey, ly = (y.get(side) or ''), (y.get(side + 'e') or ''), _lat(y.get(side) or '')
+    P = [(gx, gy), (ex, ey), (lx, ey), (ex, ly), (lx, gy), (gx, ly)]
+    return max((_sim(a, b) for a, b in P if a and b), default=0)
 def same_match(x, y):
-    """Ίδιος αγώνας γραμμένος διαφορετικά (Agones / ΟΠΑΠ): ίδια ώρα και ίδιες ομάδες με μικρές διαφορές στο όνομα."""
+    """Ίδιος αγώνας γραμμένος διαφορετικά (Agones / ΟΠΑΠ): ίδια ώρα και ίδιες ομάδες με μικρές διαφορές στο όνομα,
+    συγκρίνοντας κάθε γραφή με κάθε γραφή (ελληνικά, αγγλικά, μεταγραφή) — π.χ. Agones «ZED» = ΟΠΑΠ «Ζεντ» / «ZED» (24/12)."""
     if x.get('t') != y.get('t'): return False
-    sh = max(_sim(x['h'], y['h']), _sim(x.get('he') or '', y.get('he') or '') if x.get('he') and y.get('he') else 0)
-    sa = max(_sim(x['a'], y['a']), _sim(x.get('ae') or '', y.get('ae') or '') if x.get('ae') and y.get('ae') else 0)
+    sh, sa = _simx(x, y, 'h'), _simx(x, y, 'a')
     return (max(sh, sa) >= 0.85 and min(sh, sa) >= 0.5) or (sh + sa) / 2 >= 0.75
 
 def dedupe(ms, mk):
