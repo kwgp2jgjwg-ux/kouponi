@@ -716,7 +716,7 @@ def parse_mb(text):
         ev[p[1]] = (ko, h.strip(), a.strip(), [rn[h.strip()], rn['Draw'], rn[a.strip()]])
     return ev, n
 
-GENERIC = {'united','city','town','club','sport','sporting','real','athletic','atletico','olympique','borussia','deportivo','racing','union','dynamo','dinamo','rovers','wanderers','albion','county','football','calcio','hove','saint','inter','afc','fc'}
+GENERIC = {'united','city','town','club','sport','sporting','real','athletic','atletico','olympique','borussia','deportivo','racing','union','dynamo','dinamo','rovers','wanderers','albion','county','football','calcio','hove','saint','inter','afc','fc','hapoel','maccabi','ironi','beitar','bnei'}   # 24/12: πρόθεμα συλλόγων Ισραήλ — μόνο του «Hapoel» έκανε ίσους όλους τους «Hapoel …» αγώνες
 def sim_mb(e, g):
     best = sim(e, g)
     for w in re.split(r'[\s\-&/.]+', e):
