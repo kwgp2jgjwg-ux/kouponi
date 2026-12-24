@@ -360,9 +360,11 @@ def loop():
             CP = sbfs.coupons_merged(B)
             coupons = {d: CP[d] for d in days if CP.get(d)}
             live = (load(f'{WWW}/live.json', {}) or {}).get('days') or {}
-            BAD = {k: v for k, v in (load(f'{OUT}/badmap.json', {}) or {}).items() if k[:10] >= days[0]}
-            M = mapping(coupons, live, load(f'{OUT}/map.json', {}) or {}, BAD)
-            M = {k: v for k, v in M.items() if k[:10] >= days[0]}
+            # και η χθεσινή μέρα: αγώνες που τελειώνουν μετά τα μεσάνυχτα ή που δέθηκαν αργά παίρνουν αποτέλεσμα και μπαίνουν στον Απολογισμό (24/12)
+            yd = (now.date() - timedelta(days=1)).isoformat()
+            BAD = {k: v for k, v in (load(f'{OUT}/badmap.json', {}) or {}).items() if k[:10] >= yd}
+            M = mapping({**({yd: CP[yd]} if CP.get(yd) else {}), **coupons}, live, load(f'{OUT}/map.json', {}) or {}, BAD)
+            M = {k: v for k, v in M.items() if k[:10] >= yd}
             save(f'{OUT}/map.json', M)
             todo = []
             for d, c in coupons.items():
