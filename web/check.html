@@ -187,6 +187,12 @@ async function run(){
     for (const [k, v] of Object.entries(PXJ)){ if (!v || !v.mid) continue; const d = k.slice(0, 10); if (!((D.cp[d] || {}).matches || []).some(m => d + '|' + m.c === k)) continue; const row = ((LVJ.days || {})[d] || []).find(r => r.id === v.mid);
       if (row && MPJ[k] !== v.mid) pe2.push(`${k}: ${row.h}–${row.a} είναι στο πρόγραμμα της ίδιας μέρας αλλά μόνο ως αντικαταστάτης (χωρίς ζωντανά σκορ)`) }
     chk(!pe2.length, 'Αγώνες που βρέθηκαν με αναζήτηση την ίδια μέρα είναι δεμένοι κανονικά (ζωντανά σκορ, αποτέλεσμα)', pe2.slice(0, 20).join('\n')) }
+  { // χθες/σήμερα: κάθε αγώνας που άρχισε πριν 3+ ώρες έχει τελικό αποτέλεσμα (ή αναβολή/ακύρωση)
+    const ne = [], now = Date.now(); let nn = 0;
+    for (const d of [f('ymd(-1)'), f('ymd(0)')]) for (const m of ((D.cp[d] || {}).matches || [])){
+      if (now - new Date(d + 'T' + m.t + ':00+02:00').getTime() < 3 * 3600e3) continue; nn++;
+      const l = f('live')(d, m); if (!l || !(l.st === 'fin' || ['post', 'canc', 'abn'].includes(l.st))) ne.push(`${d} ${m.c} ${m.h}–${m.a} (${m.t}) · ${l ? l.st : 'χωρίς σκορ'}`) }
+    chk(!ne.length, `Χθες και σήμερα: όλοι οι αγώνες που τελείωσαν έχουν τελικό αποτέλεσμα (${nn} αγώνες)`, ne.slice(0, 30).join('\n')) }
   { const FL = f('FLT').map(x => x[0]); chk(!FL.includes('dc') && FL.join() === 'all,play,win,goals,x,fav,live,my,fin', 'Καρτέλες: χωρίς «🛡️ Διπλές», οι υπόλοιπες όπως ήταν', FL.join(', ')) }
   { const og = ['leanOf', 'aiNo', 'aiMark', 'resList', 'MK_NOTE', 'LEAN_K', 'critHtml'].filter(n => g(`typeof ${n}`) !== 'undefined');
     chk(!og.length, 'Δεν έχει μείνει τίποτα από τους παλιούς κανόνες («αν έπαιζες κάτι», παλιά κρίση λιστών AI)', og.join(', ')) }
