@@ -26,7 +26,7 @@ main{max-width:760px;margin:0 auto;padding:8px 10px calc(90px + env(safe-area-in
 .tools{display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
 .tools input[type=search]{flex:1 1 200px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:15px;background:#fff}
 .tog{flex:none;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);white-space:nowrap}.tog input{width:18px;height:18px;accent-color:var(--acc2)}
-.note{font-size:12.5px;color:var(--mut);margin:4px 4px 8px}
+.alt{color:var(--leant)}html.dark .alt{color:var(--hi)}.row .cd small.alt{display:block;font-size:12px;line-height:1.15;white-space:normal;text-align:center}.note{font-size:12.5px;color:var(--mut);margin:4px 4px 8px}
 .list .lsec{font-size:13px;font-weight:700;color:var(--mut);padding:12px 12px 6px;border-bottom:1px solid var(--line);background:var(--bg)}
 .sumb{display:inline-block;margin:2px 4px 8px;padding:5px 12px;border-radius:10px;background:var(--okb);color:var(--okt);font-size:13.5px}
 .chev{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--line);color:var(--mut);font-size:12px}
@@ -212,6 +212,10 @@ function live(d, m){const mid = D.map[d+'|'+m.c], q = ((D.live.cp||{})[d]||{})[m
   if (q) return q;   // χωρίς Flashscore: Futbol24, εφεδρεία Agones
   const u = ((D.sb[d]||{})[m.c]||{}).agu, g = u && ((D.live.ag||{})[d]||{})[u];  // αγώνες χωρίς Flashscore: σκορ από το Agones
   return g ? {id:'ag:'+u, ...g} : null}
+// άλλη ώρα έναρξης στο ζωντανό πρόγραμμα από αυτήν του ΟΠΑΠ: δείχνουμε του ΟΠΑΠ και «ίσως HH:MM» (24/12)
+function altT(d, m){const l = live(d, m); if (!l || l.st !== 'sched' || !/^\d\d:\d\d$/.test(l.t || '') || l.t === m.t) return '';
+  const mn = t => +t.slice(0, 2) * 60 + +t.slice(3); return Math.abs(mn(l.t) - mn(m.t)) >= 10 ? l.t : ''}
+const koMs = (d, m) => {const a = altT(d, m); return new Date(d + 'T' + (a > m.t ? a : m.t) + ':00+02:00').getTime()};   // η πιο αργή από τις δύο
 const started = (d, m) => { const l = live(d, m); if (l && l.st !== 'sched') return true; return Date.now() >= new Date(d+'T'+m.t+':00+02:00').getTime() };
 // πιθανότητες όλων των σημείων από το μοντέλο (το ίδιο για παντού)
 function probs(a){const P = (a && a.p) || {}; if (!a || !a.p) return null; const o = {'1':P['1']||0,'Χ':P['Χ']||0,'2':P['2']||0}; o['1Χ'] = o['1']+o['Χ']; o['Χ2'] = o['Χ']+o['2']; o['12'] = o['1']+o['2'];
@@ -264,7 +268,7 @@ function hitOf(r){const l = live(r.d, r.m); if (!l || l.st !== 'fin' || l.hg == 
 // λίστες προτάσεων: Επόμενοι → Παίζονται τώρα → Τελικά (με ✓/✗)· οι αναβολές στο τέλος, χωρίς να μετράνε
 const SEC_T = ['Επόμενοι', 'Παίζονται τώρα', 'Τελικά'];
 function secs(d, L){const st = r => {const l = live(d, r.m); if (l && OFF[l.st]) return 3; if (l && l.st === 'fin') return 2; if (!started(d, r.m)) return 0;
-    return (!l || l.st === 'sched') && Date.now() > new Date(d + 'T' + r.m.t + ':00+02:00').getTime() + 150 * 60000 ? 2 : 1};   // χωρίς ζωντανό σκορ 2,5 ώρες μετά: στα τελικά (περιμένει σκορ)
+    return (!l || l.st === 'sched') && Date.now() > koMs(d, r.m) + 150 * 60000 ? 2 : 1};   // χωρίς ζωντανό σκορ 2,5 ώρες μετά: στα τελικά (περιμένει σκορ)
   const G = [[], [], [], []]; for (const r of L) G[st(r)].push(r);
   G[1].sort((x, y) => x.m.t.localeCompare(y.m.t) || x.m.c - y.m.c); G[2].sort((x, y) => y.m.t.localeCompare(x.m.t) || x.m.c - y.m.c);
   const H = G[2].map(hitOf).filter(v => v !== null), w = H.filter(Boolean).length;
@@ -391,7 +395,7 @@ function rowHtml(r){const m = r.m, d = r.d, lv = live(d, m), v = r.ln;
     : v ? `<div class="pk${v.ok ? '' : ' low'}"><b>${esc(lnLbl(r.x, v.k, v.p, m))}${r.h2o ? ' 🤝' : ''}</b><span class="pp ${v.ok ? pclass(v.p) : 'lo'}">${Math.round(v.p*100)}%</span> <span>${v.o ? f2(v.o) : ''}</span> ${lnTag(v)}${v.sg ? '🛡️' : ''}${v.ok ? valB(v.p, v.o, aiDis(d, m, r.x, v.k)) : ''}</div>`
     : linesOf(r) ? '<div></div>' : `<div class="pk"><span>${esc(noPick(r))}</span></div>`;
   const right2 = right.replace(/<\/div>$/, finMark(r) + '</div>'), dl = S.flt === 'my' && d !== S.day ? `<small>${esc(dayLbl(d))}</small>` : '';
-  return `<div class="row" data-open="${d}|${m.c}"><div class="cd">${isX(m) ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${m.c}</b>`}${dl}<small>${esc(m.t)}</small><div class="ic">${bellBtn(d, m)}${pinBtn(d, m)}</div></div>
+  return `<div class="row" data-open="${d}|${m.c}"><div class="cd">${isX(m) ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${m.c}</b>`}${dl}<small>${esc(m.t)}</small>${altT(d, m) ? `<small class="alt">ίσως ${altT(d, m)}</small>` : ''}<div class="ic">${bellBtn(d, m)}${pinBtn(d, m)}</div></div>
    <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}${(((D.cup || {})[d] || {})[m.c] || {}).confirmed && D.cup[d][m.c].phase ? ' · <b>' + esc(shortPhase(D.cup[d][m.c].phase)) + '</b>' : ''}${(r.a || {}).nt ? ' · ουδέτερο γήπεδο' : ''}</div>${v ? '' : S.flt === 'all' ? lnLite(r) : lnChips(r)}</div>${right2}</div>`}
 function renderGames(){
   const {R, note, sum} = rowsFor(S.day);
@@ -577,7 +581,7 @@ function openMatch(d, c, keep){
   S.open = {d, c}; const r = pick(d, m), a = r.a, P = probs(a), O = odds(d, m), l = live(d, m), inS = k => S.slip.some(x => x.d === d && x.c === m.c && x.k === k);
   const H = [];
   // 1. κεφαλίδα
-  H.push(`<div class="sh"><div class="top"><b>${isX(m) ? 'Εκτός κουπονιού' : 'Κωδ. ' + m.c}</b> · ${esc(dayLbl(d))} ${esc(m.t)}${l && OFF[l.st] ? ` · <span class="off">${OFF[l.st]}</span>` : l && l.st !== 'sched' ? (l.st==='fin' ? ` · <span class="ft">${l.hg}-${l.ag} τελικό</span>` : ` · <span class="live">${l.hg}-${l.ag} ${l.st==='ht'?'ημίχρονο':esc(mn(l.min))}</span>`) : ''}${pinBtn(d, m)}${bellBtn(d, m)}<button class="x" data-close>✕</button></div>
+  H.push(`<div class="sh"><div class="top"><b>${isX(m) ? 'Εκτός κουπονιού' : 'Κωδ. ' + m.c}</b> · <span>${esc(dayLbl(d))} ${esc(m.t)}${altT(d, m) ? ` <span class="alt">(ίσως ${altT(d, m)})</span>` : ''}</span>${l && OFF[l.st] ? ` · <span class="off">${OFF[l.st]}</span>` : l && l.st !== 'sched' ? (l.st==='fin' ? ` · <span class="ft">${l.hg}-${l.ag} τελικό</span>` : ` · <span class="live">${l.hg}-${l.ag} ${l.st==='ht'?'ημίχρονο':esc(mn(l.min))}</span>`) : ''}${pinBtn(d, m)}${bellBtn(d, m)}<button class="x" data-close>✕</button></div>
    <h3><button class="fav" data-fav="${esc(m.h)}">${fav(m.h)?'⭐':'☆'}</button>${esc(m.h)} – ${esc(m.a)}<button class="fav" data-fav="${esc(m.a)}">${fav(m.a)?'⭐':'☆'}</button></h3><div class="lg">${esc(m.l)}</div></div>`);
   // 2. πρόταση SmartBet
   if (a && a.lh != null){

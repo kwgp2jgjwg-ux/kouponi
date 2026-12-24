@@ -190,9 +190,21 @@ async function run(){
   { // χθες/σήμερα: κάθε αγώνας που άρχισε πριν 3+ ώρες έχει τελικό αποτέλεσμα (ή αναβολή/ακύρωση)
     const ne = [], now = Date.now(); let nn = 0;
     for (const d of [f('ymd(-1)'), f('ymd(0)')]) for (const m of ((D.cp[d] || {}).matches || [])){
-      if (now - new Date(d + 'T' + m.t + ':00+02:00').getTime() < 3 * 3600e3) continue; nn++;
+      if (now - f('koMs')(d, m) < 3 * 3600e3) continue; nn++;
       const l = f('live')(d, m); if (!l || !(l.st === 'fin' || ['post', 'canc', 'abn'].includes(l.st))) ne.push(`${d} ${m.c} ${m.h}–${m.a} (${m.t}) · ${l ? l.st : 'χωρίς σκορ'}`) }
     chk(!ne.length, `Χθες και σήμερα: όλοι οι αγώνες που τελείωσαν έχουν τελικό αποτέλεσμα (${nn} αγώνες)`, ne.slice(0, 30).join('\n')) }
+  { // αγώνες μετά τα μεσάνυχτα: μία φορά, στη σωστή μέρα (ο ίδιος αγώνας, ίδια ώρα, σε δύο συνεχόμενες μέρες = λάθος)
+    const nd = [], T = s => f('nrm')(s).split(' ').filter(w => w.length >= 4).map(w => w.slice(0, 5));
+    const hit = (x, y) => T(x).some(w => T(y).includes(w)), D1 = d => new Date(Date.parse(d + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
+    for (const [d, cp] of Object.entries(D.cp)) for (const a of cp.matches || []) if (a.t < '09:00') for (const b of (D.cp[D1(d)] || {}).matches || [])
+      if (a.t === b.t && hit(a.h, b.h) && hit(a.a, b.a)) nd.push(`${d} ${a.c} ${a.h}–${a.a} και ${D1(d)} ${b.c}`);
+    chk(!nd.length, 'Νυχτερινοί αγώνες: μία φορά, στη σωστή μέρα', nd.join('\n')) }
+  { // διαφορετική ώρα έναρξης: φαίνεται η ώρα του ΟΠΑΠ και «ίσως HH:MM», στη λίστα και στο φύλλο
+    const ae = [], al = []; for (const d of Object.keys(D.cp).filter(d => d >= f('ymd(0)'))) for (const m of D.cp[d].matches || []){ const t = f('altT')(d, m), l = f('live')(d, m);
+      const mn = x => +x.slice(0, 2) * 60 + +x.slice(3), want = l && l.st === 'sched' && /^\d\d:\d\d$/.test(l.t || '') && Math.abs(mn(l.t) - mn(m.t)) >= 10 ? l.t : '';
+      if (t !== want) ae.push(`${d} ${m.c}: ${t} ≠ ${want}`); if (!t) continue; al.push(`${d} ${m.c} ${m.h}–${m.a}: ΟΠΑΠ ${m.t}, ίσως ${t}`);
+      const r = {d, m}; try{ if (!f('rowHtml')(r).includes('ίσως ' + t)) ae.push(`${d} ${m.c}: λείπει από τη λίστα`) }catch(e){ ae.push(d + ' ' + m.c + ': ' + e.message) } }
+    chk(!ae.length, `Ώρα έναρξης: του ΟΠΑΠ, με «ίσως» όπου το ζωντανό πρόγραμμα λέει άλλη (${al.length})`, ae.concat(al).slice(0, 20).join('\n')) }
   { const FL = f('FLT').map(x => x[0]); chk(!FL.includes('dc') && FL.join() === 'all,play,win,goals,x,fav,live,my,fin', 'Καρτέλες: χωρίς «🛡️ Διπλές», οι υπόλοιπες όπως ήταν', FL.join(', ')) }
   { const og = ['leanOf', 'aiNo', 'aiMark', 'resList', 'MK_NOTE', 'LEAN_K', 'critHtml'].filter(n => g(`typeof ${n}`) !== 'undefined');
     chk(!og.length, 'Δεν έχει μείνει τίποτα από τους παλιούς κανόνες («αν έπαιζες κάτι», παλιά κρίση λιστών AI)', og.join(', ')) }

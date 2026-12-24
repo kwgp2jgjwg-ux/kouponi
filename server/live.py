@@ -224,7 +224,9 @@ def run_once(prev):
                 try: ko = datetime.fromisoformat(f"{d}T{m['t']}:00+02:00")
                 except Exception: continue
                 if now.replace(tzinfo=None) < ko.replace(tzinfo=None) + timedelta(minutes=20): continue
-                key = f"{d}|{m['c']}"; fr = FSR.get(MAPX.get(key)); cr = (cpl.get(d) or {}).get(str(m['c']))
+                key = f"{d}|{m['c']}"; fr = FSR.get(MAPX.get(key))
+                if fr and fr.get('st') == 'sched' and (fr.get('t') or '') > m['t'] and now.strftime('%Y-%m-%d %H:%M') < f"{d} {fr['t']}": continue   # άλλαξε ώρα (αργότερα σήμερα): όχι αναβολή
+                cr = (cpl.get(d) or {}).get(str(m['c']))
                 if (fr and fr.get('st') not in ('sched', None)) or (cr and cr.get('st') not in ('sched', None)): continue
                 cpl.setdefault(d, {})[str(m['c'])] = {'id': 'cp:' + key, 'st': 'canc' if 'CANC' in st else 'post', 'min': None, 'hg': None, 'ag': None, 'src': 'opap', 'opst': st}
     except Exception as e: ERRS['cp'] = f'{type(e).__name__}: {e}'[:200]

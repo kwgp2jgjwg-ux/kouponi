@@ -70,6 +70,18 @@ def dedupe(ms, mk):
         if xm and str(twin['c']) not in mk: mk[str(twin['c'])] = xm
     return out
 
+def drop_night(d, ms, mk, O):
+    """Το Agones γράφει τους αγώνες μετά τα μεσάνυχτα (π.χ. 04:00) στην προηγούμενη μέρα, ο ΟΠΑΠ στη σωστή ημερομηνία.
+    Αν ο ίδιος αγώνας υπάρχει στον ΟΠΑΠ την επόμενη μέρα, μένει μόνο εκεί (24/12)."""
+    from datetime import date, timedelta
+    try: nx = (O.get((date.fromisoformat(d) + timedelta(days=1)).isoformat()) or {}).get('matches') or []
+    except ValueError: return ms
+    nx = [e for e in nx if e.get('t', '') < '09:00']; out = []
+    for m in ms:
+        if not m.get('oid') and m.get('t', '') < '09:00' and any(same_match(m, e) for e in nx): mk.pop(str(m['c']), None); continue
+        out.append(m)
+    return out
+
 def FRIENDLY(l):
     """Φιλικοί αγώνες (συλλόγων ή εθνικών) — δεν μπαίνουν πουθενά στην εφαρμογή."""
     t = unicodedata.normalize('NFD', str(l or '')).lower()
@@ -113,7 +125,7 @@ def build():
                 x = e.get('mk') or {}
                 if x.get('dc') or x.get('ou') or x.get('gg'):
                     mk[str(c)] = {k: v for k, v in x.items() if v} | {'at': od.get('updated', '')}
-        ms = [m for m in dedupe(ms, mk) if not FRIENDLY(m.get('l', ''))]   # φιλικά: δεν τα έχουμε καθόλου
+        ms = [m for m in dedupe(drop_night(d, ms, mk, O), mk) if not FRIENDLY(m.get('l', ''))]   # φιλικά: δεν τα έχουμε καθόλου
         if not ms: continue
         coupons[d] = {'date': d, 'updated': max(upd), 'source': 'ΟΠΑΠ + Agones' if od else (base or {}).get('source', ''), 'matches': sorted(ms, key=lambda m: (m.get('xo', 0), m['c']))}
         if mk: markets[d] = {'date': d, 'm': mk, 'updated': max(upd)}
