@@ -473,6 +473,7 @@ def loop():
                     if why:
                         BAD2.setdefault(k, []).append(mid); M.pop(k); ch2 = True; print('fsguard: απορρίφθηκε', k, mid, why)
                 if ch2: save(f'{OUT}/badmap.json', BAD2); save(f'{OUT}/map.json', M)
+                for k in [k for k in PX2 if k not in CM2]: PX2.pop(k); chp = True   # κωδικός που δεν υπάρχει πια στο κουπόνι (π.χ. «εκτός» που ενώθηκε με κωδικό)
                 if chp: save(PROXY, PX2)
             except Exception as e: print('fsguard map', e)
             have = sum(1 for k, v in M.items() if os.path.exists(f'{OUT}/{v}.json'))

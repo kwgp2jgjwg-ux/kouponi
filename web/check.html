@@ -184,7 +184,7 @@ async function run(){
     chk(!dd.length, `Κανένας αγώνας δύο φορές στο κουπόνι (${np} ζευγάρια ίδιας ώρας και χώρας)`, dd.slice(0, 20).join('\n')) }
   { // Αγώνας που η αναζήτηση βρήκε ίδια μέρα (αντικαταστάτης με αγώνα της ίδιας μέρας) πρέπει να είναι στην αντιστοίχιση, για ζωντανά σκορ και αποτέλεσμα
     const PXJ = await J('fsd/proxy.json?x=' + Date.now()) || {}, MPJ = await J('fsd/map.json?x=' + Date.now()) || {}, LVJ = await J('live.json?x=' + Date.now()) || {}, pe2 = [];
-    for (const [k, v] of Object.entries(PXJ)){ if (!v || !v.mid) continue; const d = k.slice(0, 10), row = ((LVJ.days || {})[d] || []).find(r => r.id === v.mid);
+    for (const [k, v] of Object.entries(PXJ)){ if (!v || !v.mid) continue; const d = k.slice(0, 10); if (!((D.cp[d] || {}).matches || []).some(m => d + '|' + m.c === k)) continue; const row = ((LVJ.days || {})[d] || []).find(r => r.id === v.mid);
       if (row && MPJ[k] !== v.mid) pe2.push(`${k}: ${row.h}–${row.a} είναι στο πρόγραμμα της ίδιας μέρας αλλά μόνο ως αντικαταστάτης (χωρίς ζωντανά σκορ)`) }
     chk(!pe2.length, 'Αγώνες που βρέθηκαν με αναζήτηση την ίδια μέρα είναι δεμένοι κανονικά (ζωντανά σκορ, αποτέλεσμα)', pe2.slice(0, 20).join('\n')) }
   { const FL = f('FLT').map(x => x[0]); chk(!FL.includes('dc') && FL.join() === 'all,play,win,goals,x,fav,live,my,fin', 'Καρτέλες: χωρίς «🛡️ Διπλές», οι υπόλοιπες όπως ήταν', FL.join(', ')) }
