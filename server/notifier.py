@@ -255,12 +255,12 @@ def loop():
                 if (sub.get('prefs') or {}).get('sys', True): send(sub, '✅ Το κουπόνι ενημερώνεται ξανά', 'Ο υπολογιστής στέλνει κανονικά.', 'pcdown', dead)
             pc = {}
     except Exception as e: print('pc', e)
-    # ☀️ Πρωινή ειδοποίηση (10:00): οι προτάσεις της ημέρας και το δελτίο ημέρας
+    # ☀️ Πρωινή ειδοποίηση (11:00): οι προτάσεις της ημέρας και το δελτίο ημέρας
     from datetime import datetime as _dt, timedelta as _td, timezone as _tz
-    ath = _dt.now(_tz.utc) + _td(hours=2); today = ath.date().isoformat(); morning = st.get('morning')
+    from zoneinfo import ZoneInfo as _ZI; ath = _dt.now(_ZI('Europe/Athens')); today = ath.date().isoformat(); morning = st.get('morning')
     try:
         MV = today + '|2'   # |2: νέα μορφή (24/12) — με ✅ γραμμές και τις επιλογές του δελτίου ημέρας
-        if ath.hour >= 10 and ath.hour < 13 and morning != MV and not first:
+        if ath.hour >= 11 and ath.hour < 14 and morning != MV and not first:
             R = (load(f'{WWW}/data/sb_{today}.json', {}) or {}).get('m') or {}
             MS = {str(m['c']): m for m in (CP.get(today) or {}).get('matches') or []}
             up = lambda c: c in MS and MS[c]['t'] > ath.strftime('%H:%M')
@@ -277,7 +277,7 @@ def loop():
                 for sid, sub in subs.items():
                     if (sub.get('prefs') or {}).get('morning', True): send(sub, '☀️ Καλημέρα από το SmartBet', body, 'morning', dead, f'?v=play&d={today}')
             morning = MV
-        elif first: morning = (today + '|2') if ath.hour >= 10 else morning
+        elif first: morning = (today + '|2') if ath.hour >= 11 else morning
     except Exception as e: print('morning', e)
     # 📉 Πτώση απόδοσης (12%+) σε αγώνα που παρακολουθεί ο χρήστης (🔔 ή 📌), πριν την έναρξη
     OB = st.get('odds') or {}
