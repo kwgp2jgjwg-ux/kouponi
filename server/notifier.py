@@ -259,20 +259,25 @@ def loop():
     from datetime import datetime as _dt, timedelta as _td, timezone as _tz
     ath = _dt.now(_tz.utc) + _td(hours=2); today = ath.date().isoformat(); morning = st.get('morning')
     try:
-        if ath.hour >= 10 and ath.hour < 13 and morning != today and not first:
+        MV = today + '|2'   # |2: νέα μορφή (24/12) — με ✅ γραμμές και τις επιλογές του δελτίου ημέρας
+        if ath.hour >= 10 and ath.hour < 13 and morning != MV and not first:
             R = (load(f'{WWW}/data/sb_{today}.json', {}) or {}).get('m') or {}
             MS = {str(m['c']): m for m in (CP.get(today) or {}).get('matches') or []}
             up = lambda c: c in MS and MS[c]['t'] > ath.strftime('%H:%M')
-            PK = {'1': 'Άσσος', 'Χ': 'Χ', '2': 'Διπλό', '1Χ': '1Χ', 'Χ2': 'Χ2', 'Over 2.5': 'Over 2.5', 'Under 2.5': 'Under 2.5', 'GG': 'Γκολ-Γκολ', 'NG': 'Όχι Γκολ-Γκολ'}
-            P = sorted([(a.get('pp') or 0, c, a) for c, a in R.items() if a.get('verdict') == 'play' and a.get('pick') and up(c)], key=lambda x: -x[0])
+            PK = {'1': 'Άσσος', 'Χ': 'Χ', '2': 'Διπλό', '1Χ': '1Χ', 'Χ2': 'Χ2', 'GG': 'Γκολ-Γκολ', 'NG': 'Όχι Γκολ-Γκολ'}
+            # ✅ προτάσεις = οι ✅ γραμμές (L) όπως στην εφαρμογή, μόνο αγώνες που δεν άρχισαν, με σειρά ώρας
+            P = sorted([(MS[c]['t'], c, v[0], v[1]) for c, a in R.items() if up(c) for v in (a.get('L') or {}).values() if v and len(v) > 3 and v[3]])
             DL = (load(f'{WWW}/data/daily.json', {}) or {}).get(today) or {}
-            if P or DL.get('legs'):
-                body = (f"{len(P)} προτάσεις σήμερα. " if P else '') + ' · '.join(f"{MS[c]['h']}–{MS[c]['a']} {PK.get(a['pick'], a['pick'])} {round(100 * p)}%" for p, c, a in P[:3])
-                if DL.get('legs'): body += f" · 🎯 Δελτίο ημέρας: {len(DL['legs'])} επιλογές, απόδοση {DL['odd']:.2f}"
+            legs = [l for l in DL.get('legs') or [] if l.get('t', '') > ath.strftime('%H:%M')] if len([l for l in DL.get('legs') or [] if l.get('t', '') > ath.strftime('%H:%M')]) == len(DL.get('legs') or []) else []
+            if P or legs:
+                parts = []
+                if legs: parts.append(f"🎯 Πρόταση ημέρας (απόδοση {DL['odd']:.2f}): " + ' + '.join(f"{l['h']}–{l['a']} {PK.get(l['k'], l['k'])} ({l['t']})" for l in legs))
+                if P: parts.append(f"✅ {len(P)} προτάσεις σήμερα: " + ' · '.join(f"{t} {MS[c]['h']}–{MS[c]['a']} {PK.get(k, k)} {round(100 * p)}%" for t, c, k, p in P[:3]) + (' …' if len(P) > 3 else ''))
+                body = '\n'.join(parts)
                 for sid, sub in subs.items():
                     if (sub.get('prefs') or {}).get('morning', True): send(sub, '☀️ Καλημέρα από το SmartBet', body, 'morning', dead, f'?v=play&d={today}')
-            morning = today
-        elif first: morning = today if ath.hour >= 10 else morning
+            morning = MV
+        elif first: morning = (today + '|2') if ath.hour >= 10 else morning
     except Exception as e: print('morning', e)
     # 📉 Πτώση απόδοσης (12%+) σε αγώνα που παρακολουθεί ο χρήστης (🔔 ή 📌), πριν την έναρξη
     OB = st.get('odds') or {}
