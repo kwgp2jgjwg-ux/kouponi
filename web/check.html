@@ -127,7 +127,13 @@ async function run(){
     // 🔥 Νίκες / ⚽ Γκολ: μόνο τα ✅ από όλες τις μέρες του κουπονιού (από σήμερα), μία φορά, με τη σειρά που παίζονται, κανένας τελειωμένος
     { const AD = f('days')().filter(z => z >= f('ymd')(0)); let nlist = 0;
       for (const [flt, gv, x, nm] of [['win', '', 'w', 'Νίκες'], ['goals', 'over', 'o', 'Γκολ Over/Under'], ['goals', 'gg', 'g', 'Γκολ-Γκολ']]){ S.flt = flt; S.gView = gv;
-        const rows = f('rowsFor')(S.day).R, seen = new Set();
+        const all = f('rowsFor')(S.day).R, rows = all.filter(r => r.ln && r.ln.ok), may = all.filter(r => !(r.ln && r.ln.ok)), seen = new Set();
+        if (may.length && gv !== 'gg') te.push(`${nm}: ${may.length} χωρίς ✅`);
+        if (gv === 'gg'){ window.__nmay = may.length; const sm = new Set();
+          may.forEach((r, i) => { const pc = Math.round(r.ln.p * 100), k = r.d + '|' + r.m.c; if (sm.has(k)) te.push(`Πιθανά: ${r.m.c} δύο φορές`); sm.add(k);
+            if (r.x !== 'g' || pc < 61 || pc > 66 || f('started')(r.d, r.m) || r.sec !== 'm' + r.d) te.push(`Πιθανά: ${r.d} ${r.m.c} λάθος (${pc}%)`);
+            if (i){ const p = may[i-1]; if (p.d > r.d || (p.d === r.d && p.m.t > r.m.t)) te.push(`Πιθανά: ${r.d} ${r.m.c} λάθος σειρά ώρας`) } });
+          if (all.findIndex(r => !r.ln.ok) >= 0 && all.slice(all.findIndex(r => !r.ln.ok)).some(r => r.ln.ok)) te.push('Πιθανά ανάμεσα στα ✅') }
         rows.forEach((r, i) => { const k = r.d + '|' + r.m.c; if (seen.has(k)) te.push(`${nm}: ${r.m.c} δύο φορές`); seen.add(k);
           if (r.x !== x || !r.ln || !r.ln.ok) te.push(`${nm}: ${r.d} ${r.m.c} δεν είναι ✅ ${x}`);
           if (r.sec !== r.d) te.push(`${nm}: ${r.m.c} σε λάθος μέρα`);
@@ -137,7 +143,7 @@ async function run(){
           if (L && L[x] && L[x].ok){ nlist++; if (!seen.has(dd + '|' + m.c)) te.push(`${nm}: λείπει ${dd} ${m.c} ${m.h}–${m.a}`) } } }
       te.push(...[]); window.__nlist = nlist }
     chk(!le.length, `4 γραμμές: σωστές σε κάθε αγώνα και ίδιες σε φύλλο, λίστες και προτάσεις (${nL} αγώνες, ${nOk} ✅)`, le.slice(0, 25).join('\n'));
-    chk(!te.length, `Λίστες Νίκες / Γκολ (μόνο ✅, όλες οι μέρες, σειρά ώρας) και Προτάσεις: κάθε αγώνας μία φορά (${window.__nlist || 0} ✅ σε Νίκες/Γκολ)`, te.slice(0, 20).join('\n'));
+    chk(!te.length, `Λίστες Νίκες / Γκολ (μόνο ✅, όλες οι μέρες, σειρά ώρας) και Προτάσεις: κάθε αγώνας μία φορά (${window.__nlist || 0} ✅ σε Νίκες/Γκολ, ${window.__nmay || 0} 🟡 Πιθανά Γκολ-Γκολ)`, te.slice(0, 20).join('\n'));
     chk(!pe.length, 'Κύρια πρόταση (δελτίο ημέρας, ειδοποίηση) = η πρώτη ✅ του αγώνα', pe.slice(0, 20).join('\n')) }
   { // Μετά τη σέντρα: οι 4 γραμμές μένουν όπως ήταν (αρχείο)
     const fe = []; let nfz = 0;

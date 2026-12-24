@@ -490,7 +490,7 @@ LN_ODD = {'w': 1.20, 'd': 1.30, 'o': 1.30, 'g': 1.30}   # ελάχιστη απ�
 LN_ORDER = {'w': 0, 'o': 1, 'g': 1, 'd': 2}   # σειρά για την «κύρια» πρόταση (δελτίο/ειδοποίηση): νίκη, γκολ, διπλή
 def lines_of(m, mk, res):
     P = res.get('p') or {}
-    for x in ('L', 'sg', 'ls'): res.pop(x, None)
+    for x in ('L', 'sg', 'ls', 'gm'): res.pop(x, None)
     if res.get('verdict') == 'pending' or not all(k in P for k in ('1', 'Χ', '2')):
         res.update(pick=None, pp=None, odd=None, tops=None, fav=None, verdict=res.get('verdict') if res.get('verdict') == 'pending' else 'avoid'); return
     lead = res.get('lead1')
@@ -510,6 +510,8 @@ def lines_of(m, mk, res):
     if P.get('GG') is not None:
         pg = P['GG']; put('g', 'GG' if pg >= 0.5 else 'NG', max(pg, 1 - pg))
     res['L'] = {x: v[:4] + ([1] if v[5] else []) for x, v in L.items()}
+    v = L.get('g')   # 🟡 «Πιθανά» στην καρτέλα Γκολ-Γκολ (24/12): 62-65%, οι ίδιοι άλλοι όροι με το ✅· δεν είναι πρόταση
+    if v and 62 <= round(v[1] * 100) < 66 and v[4] and v[4] >= LN_ODD['g'] and goals_ok and not res.get('nopick'): res['gm'] = 1
     c = sorted((LN_ORDER[x], -v[1], x) for x, v in L.items() if v[3])
     if c:
         v = L[c[0][2]]
@@ -555,6 +557,7 @@ def archive(d, c, R, M, now, MK=None):
             if a.get('sg'): e['sg'] = a['sg']   # 🛡️ (διπλή ευκαιρία 80%+, απόδοση 1.10-1.29)
             if a.get('L'): e['L'] = a['L']   # οι 4 γραμμές, κλειδωμένες στη σέντρα
             if a.get('h2o'): e['h2o'] = 1
+            if a.get('gm'): e['gm'] = 1   # 🟡 «Πιθανό» Γκολ-Γκολ στη σέντρα: για να μετρηθεί πώς πήγαν
             if a.get('ls'): e['ls'] = a['ls']   # λίστες Over 2.5 / Γκολ-Γκολ (από τις ✅ γραμμές)
             if a.get('p'): e['P'] = a['p']
             if a.get('nt'): e['nt'] = 1
