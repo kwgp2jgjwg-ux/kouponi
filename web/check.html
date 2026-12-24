@@ -205,6 +205,14 @@ async function run(){
       if (t !== want) ae.push(`${d} ${m.c}: ${t} ≠ ${want}`); if (!t) continue; al.push(`${d} ${m.c} ${m.h}–${m.a}: ΟΠΑΠ ${m.t}, ίσως ${t}`);
       const r = {d, m}; try{ if (!f('rowHtml')(r).includes('ίσως ' + t)) ae.push(`${d} ${m.c}: λείπει από τη λίστα`) }catch(e){ ae.push(d + ' ' + m.c + ': ' + e.message) } }
     chk(!ae.length, `Ώρα έναρξης: του ΟΠΑΠ, με «ίσως» όπου το ζωντανό πρόγραμμα λέει άλλη (${al.length})`, ae.concat(al).slice(0, 20).join('\n')) }
+  { // bet365: μόνο δίπλα σε ✅ που δεν άρχισε, με λογική απόδοση (όχι άλλου αγώνα ή άλλης πλευράς), και η καλύτερη ξεχωρίζει
+    const be = [], bw = []; let nb = 0, no = 0;
+    for (const d of Object.keys(D.cp).filter(d => d >= f('ymd(0)'))) for (const m of D.cp[d].matches || []){ const L = f('linesOf')({d, m, a: (D.sb[d] || {})[m.c]}) || {};
+      for (const x of ['w', 'd', 'o', 'g']){ const v = L[x], b = v && f('b3Of')(d, m, v.k), h = v ? f('b3Row')(d, m, v.k, v.o) : ''; if (v && v.ok && !f('started')(d, m) && d <= f('ymd(1)')) b ? nb++ : no++;
+        if (!b) { if (h) be.push(`${d} ${m.c}: δείχνει bet365 χωρίς στοιχείο`); continue }
+        if (v.o && Math.abs(1 / b.o - 1 / v.o) > .12) be.push(`${d} ${m.c} ${m.h}–${m.a} ${v.k}: ΟΠΑΠ ${v.o}, bet365 ${b.o} (πολύ μακριά: ίσως άλλος αγώνας)`);
+        if (v.o && b.o !== v.o && !(h.includes('<b>' + (b.o > v.o ? 'bet365' : 'ΟΠΑΠ')))) be.push(`${d} ${m.c} ${v.k}: δεν ξεχωρίζει η καλύτερη`) } }
+    chk(!be.length, `bet365 δίπλα στα ✅: ${nb} με απόδοση, ${no} χωρίς (σήμερα και αύριο)`, be.join('\n')) }
   { const FL = f('FLT').map(x => x[0]); chk(!FL.includes('dc') && FL.join() === 'all,play,win,goals,x,fav,live,my,fin', 'Καρτέλες: χωρίς «🛡️ Διπλές», οι υπόλοιπες όπως ήταν', FL.join(', ')) }
   { const og = ['leanOf', 'aiNo', 'aiMark', 'resList', 'MK_NOTE', 'LEAN_K', 'critHtml'].filter(n => g(`typeof ${n}`) !== 'undefined');
     chk(!og.length, 'Δεν έχει μείνει τίποτα από τους παλιούς κανόνες («αν έπαιζες κάτι», παλιά κρίση λιστών AI)', og.join(', ')) }

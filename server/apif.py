@@ -1,12 +1,10 @@
-"""Δοκιμή υπηρεσίας στοιχείων (API-Football), 24/12: ΜΟΝΟ σύγκριση, δεν αλλάζει τίποτα στην εφαρμογή.
-Το κλειδί το βάζει ο διαχειριστής από τη σελίδα «Κωδικοί πρόσβασης», μένει μόνο στο KEY (0600) και δεν επιστρέφεται ποτέ.
-Γράφει data/apif.json: πόσους αγώνες του κουπονιού έχει, τι στοιχεία δίνει και αν συμφωνούν τα σκορ."""
+"""API-Football (24/12): αποδόσεις bet365 δίπλα στα ✅. Δεν αλλάζει ποτέ τις προτάσεις ή τα ποσοστά.
+Το κλειδί το βάζει ο διαχειριστής από τη σελίδα «Κωδικοί πρόσβασης», μένει μόνο στο KEY (0600) και δεν επιστρέφεται ποτέ."""
 import json, os, re, sys, time, urllib.request, urllib.error, threading
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
-WWW = '/var/www/smartbet'; KEY = '/var/lib/smartbet/apif.key'; OUT = f'{WWW}/data/apif.json'
+WWW = '/var/www/smartbet'; KEY = '/var/lib/smartbet/apif.key'
 API = 'https://v3.football.api-sports.io'
-VER = 1          # νέα τιμή = ξανατρέχει η σύγκριση
 LOCK = threading.Lock()
 
 def load(p, d=None):
@@ -31,7 +29,7 @@ def get(path, k=None):
     return j.get('response'), (json.dumps(er, ensure_ascii=False)[:300] if er else '')
 
 def save_key(b):
-    if b.get('status'): return 200, {'set': bool(key()), 'rep': bool(load(OUT))}
+    if b.get('status'): return 200, {'set': bool(key()), 'n': _st()['n']}
     new = str(b.get('key', '')).strip()
     if not re.fullmatch(r'[A-Za-z0-9]{20,80}', new): return 400, {'err': 'Δεν μοιάζει με κλειδί. Αντέγραψέ το ολόκληρο, χωρίς κενά.'}
     r, er = get('/status', new)
@@ -40,7 +38,7 @@ def save_key(b):
     fd = os.open(KEY + '.tmp', os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, 'w') as f: f.write(new)
     os.replace(KEY + '.tmp', KEY)
-    threading.Thread(target=run, args=(True,), daemon=True).start()
+    threading.Thread(target=feed, daemon=True).start()
     return 200, {'set': True}
 
 def _n(s): return re.sub(r'[^a-z0-9 ]', ' ', (s or '').lower()).strip()
@@ -64,70 +62,82 @@ def _match(coupons, days):
             if best: M[k] = best[1]; how[k] = 'en'
     return M, how, FS, MAP
 
-def run(force=False):
+CNT = '/var/lib/smartbet/apif_state.json'; DAY_MAX = 95      # δωρεάν: 100 ερωτήματα την ημέρα (μηδενίζουν τα μεσάνυχτα UTC)
+OUTB = f'{WWW}/data/b365.json'
+def _st():
+    """Κατάσταση: πόσα ερωτήματα έγιναν σήμερα (UTC) και αγώνας κουπονιού → αγώνας API."""
+    S = load(CNT, {}) or {}; u = datetime.now(timezone.utc).date().isoformat()
+    if S.get('u') != u: S = {**S, 'u': u, 'n': 72 if u == '2026-12-24' else 0}   # 24/12: είχαν ήδη γίνει οι δοκιμές
+    return S
+def ask(S, path):
+    if S['n'] >= DAY_MAX: return None, 'όριο ημέρας'
+    S['n'] += 1; save(CNT, S); r, e = get(path); time.sleep(7); return r, e
+
+def _b365(r):
+    """Αποδόσεις bet365 ανά σημείο, με τα ίδια σύμβολα με το κουπόνι."""
+    o = {}
+    for bk in (r[0].get('bookmakers') if r else None) or []:
+        if bk.get('id') != 8: continue
+        for b in bk.get('bets') or []:
+            v = {str(x.get('value')): x.get('odd') for x in b.get('values') or []}
+            for name, ks in (('Match Winner', (('Home', '1'), ('Draw', 'Χ'), ('Away', '2'))), ('Double Chance', (('Home/Draw', '1Χ'), ('Draw/Away', 'Χ2'))),
+                             ('Goals Over/Under', (('Over 2.5', 'Over 2.5'), ('Under 2.5', 'Under 2.5'))), ('Both Teams Score', (('Yes', 'GG'), ('No', 'NG')))):
+                if b.get('name') != name: continue
+                for a, k in ks:
+                    try: x = float(v.get(a) or 0)
+                    except ValueError: x = 0
+                    if x > 1: o[k] = x
+    return o
+
+def feed():
+    """bet365 δίπλα στα ✅ (24/12). Σειρά: σημερινά ✅ που δεν έχουν ζητηθεί, σημερινά κοντά στην έναρξη (μία ανανέωση), και με ό,τι περισσεύει τα αυριανά.
+    Πιο πέρα από αύριο το δωρεάν δεν δίνει πρόγραμμα αγώνων."""
     if not key() or not LOCK.acquire(blocking=False): return
     try:
-        old = load(OUT, {}) or {}
-        if not force and old.get('v') == VER: return
         import fscollect as F
-        now = F.ath_now().replace(tzinfo=None); t0 = now.date(); ER = {}
-        st, _ = get('/status'); st = st if isinstance(st, dict) else {}
-        plan = {'plan': (st.get('subscription') or {}).get('plan'), 'limit': (st.get('requests') or {}).get('limit_day')}   # τίποτα προσωπικό
-        LG, e = get('/leagues?current=true'); time.sleep(7)
-        if e: ER['leagues'] = e
-        COV = {}
-        for x in LG or []:
-            s = next((y for y in x.get('seasons') or [] if y.get('current')), None)
-            if s: c = s.get('coverage') or {}; COV[x['league']['id']] = {**{a: v for a, v in c.items() if a != 'fixtures'}, **(c.get('fixtures') or {})}
+        now = F.ath_now().replace(tzinfo=None); D = [(now.date() + timedelta(days=i)).isoformat() for i in (0, 1)]; S = _st()
         CP = (load(f'{WWW}/data/cpl.json', {}) or {}).get('coupons') or {}
-        days, info, used = {}, {}, []
-        for i in range(-1, 7):
-            d = (t0 + timedelta(days=i)).isoformat()
-            r, e = get(f'/fixtures?date={d}&timezone=Europe/Athens'); time.sleep(7)
-            if e: ER[d] = e
-            if not r: continue
-            used.append(d); days[d] = []
-            for x in r:
-                f = x['fixture']; T = x['teams']; g = (x.get('score') or {}).get('fulltime') or {}
-                days[d].append({'id': f['id'], 'h': T['home']['name'], 'a': T['away']['name'], 't': (f.get('date') or '')[11:16]})
-                info[f['id']] = {'lg': f"{x['league'].get('country')}: {x['league'].get('name')}", 'lid': x['league']['id'], 'st': f['status']['short'], 's': [g.get('home'), g.get('away')], 'h': T['home']['name'], 'a': T['away']['name'], 't': (f.get('date') or '')[11:16]}
-        C = {d: CP[d] for d in used if CP.get(d)}
-        M, how, FS, MAP = _match(C, days)
-        out = {'v': VER, 'at': now.strftime('%Y-%m-%dT%H:%M'), 'plan': plan, 'err': ER, 'days': {}, 'miss': [], 'pairs': [], 'score': {'same': 0, 'diff': []}, 'cov': {}}
-        LV = load(f'{WWW}/live.json', {}) or {}
-        for d, c in C.items():
-            ms = c.get('matches') or []; ok = 0
-            for m in ms:
-                k = f"{d}|{m['c']}"; x = info.get(M.get(k))
-                if not x:
-                    fr = FS.get(MAP.get(k)) or {}
-                    out['miss'].append([k, m['t'], m['h'], m['a'], m['l'], fr.get('h'), fr.get('a'), [f"{r['h']} - {r['a']} ({info[r['id']]['lg']})" for r in days[d] if r['t'] == m['t']][:25]]); continue
-                ok += 1; out['pairs'].append([k, m['t'], m['h'], m['a'], x['t'], x['h'], x['a'], x['lg'], how[k]])
-                L = out['cov'].setdefault(x['lg'], {'n': 0, **(COV.get(x['lid']) or {'?': 1})}); L['n'] += 1
-                fr = FS.get(MAP.get(k)) or ((LV.get('cp') or {}).get(d) or {}).get(str(m['c'])) or {}
-                if x['st'] in ('FT', 'AET', 'PEN') and fr.get('st') == 'fin' and fr.get('hg') is not None:
-                    if x['s'] == [fr['hg'], fr['ag']]: out['score']['same'] += 1
-                    else: out['score']['diff'].append([k, m['h'], m['a'], x['s'], [fr['hg'], fr['ag']], x['st']])
-            out['days'][d] = [len(ms), ok, len(days[d])]
-        # τι δίνει στην πράξη: ένας τελειωμένος αγώνας ανά διοργάνωση (έως 12)
-        out['real'] = []; seen = set()
-        for k, mid in M.items():
-            x = info[mid]
-            if x['st'] not in ('FT', 'AET', 'PEN') or x['lg'] in seen or len(seen) >= 12: continue
-            seen.add(x['lg']); r, e = get(f'/fixtures?id={mid}'); time.sleep(7)
-            if e or not r: out['real'].append([x['lg'], e or 'κενό']); continue
-            out['real'].append([x['lg'], {a: len(r[0].get(a) or []) for a in ('events', 'lineups', 'statistics', 'players')}])
-        r, e = get(f'/injuries?date={t0.isoformat()}&timezone=Europe/Athens'); ids = {x['fixture']['id'] for x in r or []}
-        out['inj'] = {'err': e, 'n': len(r or []), 'cp': sum(1 for k, v in M.items() if k[:10] == t0.isoformat() and v in ids)}
-        save(OUT, out); print('apif ok', out['days'])
-    except Exception as e:
-        import traceback; traceback.print_exc()
-        save(OUT, {'v': VER, 'fail': f'{type(e).__name__}: {e}'[:300]})
+        O = {d: v for d, v in (load(OUTB, {}) or {}).items() if d >= D[0]}; ids = {k: v for k, v in (S.get('ids') or {}).items() if k[:10] >= D[0]}
+        ko = lambda d, m: datetime.fromisoformat(f"{d}T{m['t']}:00")
+        want = []
+        for d in D:
+            SB = (load(f'{WWW}/data/sb_{d}.json', {}) or {}).get('m') or {}
+            for m in (CP.get(d) or {}).get('matches') or []:
+                L = (SB.get(str(m['c'])) or {}).get('L') or {}; left = (ko(d, m) - now).total_seconds() / 3600
+                if left <= 0.05 or not any(v and len(v) > 3 and v[3] for v in L.values()): continue
+                e = (O.get(d) or {}).get(str(m['c'])); age = (now - datetime.fromisoformat(e['q'])).total_seconds() / 3600 if e else None
+                if e is None: pr = 0 if d == D[0] else 2
+                elif d == D[0] and left <= 2.5 and age > 2.5: pr = 1
+                else: continue
+                want.append((pr, d, m['t'], m))
+        if not want: return
+        tod = 0
+        for m in (CP.get(D[0]) or {}).get('matches') or []:
+            if ko(D[0], m) > now and (O.get(D[0]) or {}).get(str(m['c'])): tod += 1
+        need = {d for _, d, _, m in want if f"{d}|{m['c']}" not in ids}; T = S.setdefault('fx', {})
+        for d in sorted(need):   # το πρόγραμμα της μέρας ξαναζητείται το πολύ κάθε 3 ώρες
+            if time.time() - T.get(d, 0) < 3 * 3600: continue
+            r, e = ask(S, f'/fixtures?date={d}&timezone=Europe/Athens')
+            if e or not r: print('b365 fixtures', d, e); continue
+            T[d] = time.time()
+            rows = [{'id': x['fixture']['id'], 'h': x['teams']['home']['name'], 'a': x['teams']['away']['name'], 't': (x['fixture'].get('date') or '')[11:16]} for x in r]
+            M = _match({d: CP[d]}, {d: rows})[0]; TT = {x['id']: x['t'] for x in rows}; MT = {f"{d}|{m['c']}": m['t'] for m in CP[d]['matches']}
+            ids.update({k: v for k, v in M.items() if TT.get(v) == MT.get(k)})   # μόνο με ίδια ώρα: ποτέ αποδόσεις άλλου αγώνα
+        S['ids'] = ids; S['fx'] = {d: v for d, v in T.items() if d >= D[0]}; save(CNT, S); n = 0
+        for pr, d, t, m in sorted(want, key=lambda x: x[:3]):
+            fid = ids.get(f"{d}|{m['c']}")
+            if not fid: continue
+            if pr == 2 and S['n'] >= DAY_MAX - 5 - tod: break   # κρατάμε ερωτήματα για την ανανέωση των σημερινών
+            r, e = ask(S, f'/odds?fixture={fid}&bookmaker=8')
+            if e: print('b365', d, m['c'], e); break
+            up = r[0].get('update') if r else None
+            if up: up = (datetime.fromisoformat(up).astimezone(timezone.utc) + (now - datetime.now(timezone.utc).replace(tzinfo=None))).strftime('%Y-%m-%dT%H:%M')
+            O.setdefault(d, {})[str(m['c'])] = {'o': _b365(r), 'at': up, 'q': now.strftime('%Y-%m-%dT%H:%M')}; save(OUTB, O); n += 1
+        if n: print('b365 ok', n, 'ερωτήματα σήμερα', S['n'])
     finally: LOCK.release()
 
-# ---- Δοκιμή (24/12): γνώμη AI ΜΟΝΟ με στοιχεία του API. Γράφει data/apif_ai.json για έλεγχο· δεν φαίνεται στην εφαρμογή. ----
-OUT3 = f'{WWW}/data/apif_ai.json'; VER3 = 1; MIN_G = 6   # λιγότεροι από 6 αγώνες στη διοργάνωση για μία ομάδα = «δεν έχω γνώμη»
-
+# ---- Στοιχεία για γνώμη AI μόνο από το API (δοκιμάστηκε 24/12, περιμένει απόφαση) ----
+MIN_G = 6   # λιγότεροι από 6 αγώνες στη διοργάνωση για μία ομάδα = «δεν έχω γνώμη»
 def facts(p, h, a):
     """Κείμενο για το AI από το /predictions: μόνο μετρημένα στοιχεία. Οι δικές τους προβλέψεις (percent, advice) ΔΕΝ δίνονται."""
     L, n = [], []
@@ -153,43 +163,3 @@ def facts(p, h, a):
 
 API_PROMPT = """Τα στοιχεία που παίρνεις είναι μετρημένα (σεζόν, εντός/εκτός, φόρμα, γκολ, μεταξύ τους αγώνες). Λίστα απουσιών και βαθμολογία ΔΕΝ σου δίνονται: ψάξε τες.
 Βγάλε δική σου, ανεξάρτητη εκτίμηση."""
-
-def trial(call, lines, prompt, tool):
-    if not key() or (load(OUT3, {}) or {}).get('v') == VER3 or not LOCK.acquire(blocking=False): return
-    try:
-        import fscollect as F
-        now = F.ath_now().replace(tzinfo=None); d = now.date().isoformat(); hm = (now + timedelta(minutes=5)).strftime('%H:%M')
-        out = {'v': VER3, 'at': now.strftime('%Y-%m-%dT%H:%M'), 'probe': {}, 'm': []}; save(OUT3, out); P = out['probe']
-        # μπορούμε να πάμε πιο πέρα από αύριο με το δωρεάν;
-        r, e = get('/odds/mapping'); time.sleep(7); d2 = (now.date() + timedelta(days=2)).isoformat()
-        ds = {}
-        for x in r or []: ds.setdefault((x['fixture'].get('date') or '')[:10], []).append(x['fixture']['id'])
-        P['mapping'] = [e, len(r or []), {k: len(v) for k, v in sorted(ds.items())}]
-        ids = ds.get(d2) or next((v for k, v in sorted(ds.items()) if k > d2), [])
-        if ids:
-            for nm, q in (('ids', '/fixtures?ids=' + '-'.join(map(str, ids[:20]))), ('pred', f'/predictions?fixture={ids[0]}'), ('odds', f'/odds?fixture={ids[0]}&bookmaker=8')):
-                r, e = get(q); time.sleep(7); P[nm] = [e, len(r or []), [f"{x['fixture']['date'][:16]} {x['teams']['home']['name']} - {x['teams']['away']['name']}" for x in (r or [])[:4]] if nm == 'ids' else bool(r)]
-        CP = ((load(f'{WWW}/data/cpl.json', {}) or {}).get('coupons') or {}).get(d) or {}
-        SB = (load(f'{WWW}/data/sb_{d}.json', {}) or {}).get('m') or {}; OLD = (load(f'{WWW}/data/ai.json', {}) or {}).get(d) or {}
-        r, e = get(f'/fixtures?date={d}&timezone=Europe/Athens'); time.sleep(7); P['fixtures'] = e
-        rows = [{'id': x['fixture']['id'], 'h': x['teams']['home']['name'], 'a': x['teams']['away']['name'], 't': (x['fixture'].get('date') or '')[11:16], 'hid': x['teams']['home']['id']} for x in r or []]
-        M, _, _, _ = _match({d: CP}, {d: rows}); R = {x['id']: x for x in rows}
-        ms = sorted((m for m in CP.get('matches') or [] if m['t'] > hm and M.get(f"{d}|{m['c']}")), key=lambda m: m['t'])
-        if ms:
-            r, e = get(f"/fixtures?team={R[M[d + '|' + str(ms[0]['c'])]]['hid']}&last=10"); time.sleep(7); P['last'] = [e, len(r or [])]
-        for m in ms[:18]:
-            c = str(m['c']); r, e = get(f"/predictions?fixture={M[d + '|' + c]}"); time.sleep(7)
-            x = {'c': m['c'], 't': m['t'], 'h': m['h'], 'a': m['a'], 'l': m['l'], 'sb': (SB.get(c) or {}).get('L'), 'p': (SB.get(c) or {}).get('p'), 'old': (OLD.get(c) or {}).get('L')}
-            out['m'].append(x)
-            if e or not r: x['err'] = e or 'κενό'; save(OUT3, out); continue
-            txt, n = facts(r[0], m['h'], m['a']); x['n'] = n
-            if min(n) < MIN_G: x['na'] = 1; save(OUT3, out); continue
-            j, er = call(prompt + '\n' + API_PROMPT, f"Αγώνας: {m['h']} (γηπεδούχος) – {m['a']} (φιλοξενούμενη), {m['l']}, {d} ώρα {m['t']}.\n{txt}", tool, 2500, 3)
-            if er: x['err'] = er
-            else: x['L'] = lines(d, c, j); x['why'] = str(j.get('why') or '')[:400]
-            if c == str(ms[0]['c']) or len(out['m']) == 3: x['txt'] = txt
-            save(OUT3, out)
-        out['done'] = 1; save(OUT3, out); print('apif trial ok')
-    except Exception as e:
-        import traceback; traceback.print_exc(); o = load(OUT3, {}) or {}; o['fail'] = f'{type(e).__name__}: {e}'[:300]; save(OUT3, o)
-    finally: LOCK.release()

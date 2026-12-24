@@ -1379,8 +1379,6 @@ def ai_upgrade_loop():
     while True:
         try: airules_build()
         except Exception as e: print('airules', e)
-        try: import apif; apif.run(); apif.trial(claude_call, ai_lines, AI4_PROMPT, AI4_TOOL)
-        except Exception as e: print('apif', e)
         try: airules_jobs()
         except Exception as e: print('airules-jobs', e)
         try: ai_reok()
@@ -1399,7 +1397,18 @@ def learn_loop():
         except Exception as e: print('learn', e)
         time.sleep(1800)
 
+def b365_loop():
+    for f in ('apif', 'apif_ai', 'apif_odds'):   # αρχεία των δοκιμών
+        try: os.remove(f'/var/www/smartbet/data/{f}.json')
+        except OSError: pass
+    time.sleep(40)
+    while True:
+        try: import apif; apif.feed()
+        except Exception as e: print('b365', type(e).__name__, e)
+        time.sleep(300)
+
 if __name__ == '__main__':
+    threading.Thread(target=b365_loop, daemon=True).start()
     threading.Thread(target=learn_loop, daemon=True).start()
     threading.Thread(target=cup_loop, daemon=True).start()
     threading.Thread(target=ai_upgrade_loop, daemon=True).start()

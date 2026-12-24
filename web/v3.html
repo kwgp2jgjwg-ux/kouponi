@@ -26,7 +26,7 @@ main{max-width:760px;margin:0 auto;padding:8px 10px calc(90px + env(safe-area-in
 .tools{display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
 .tools input[type=search]{flex:1 1 200px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:15px;background:#fff}
 .tog{flex:none;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);white-space:nowrap}.tog input{width:18px;height:18px;accent-color:var(--acc2)}
-.alt{color:var(--leant)}html.dark .alt{color:var(--hi)}.row .cd small.alt{display:block;font-size:12px;line-height:1.15;white-space:normal;text-align:center}.note{font-size:12.5px;color:var(--mut);margin:4px 4px 8px}
+.bk{font-size:13px;color:var(--mut);margin-top:4px}.bk b{color:var(--acc)}html.dark .bk b{color:var(--acc2)}.bkx{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:4px 0 8px}.bkx div{border:1px solid var(--line);border-radius:10px;text-align:center;padding:5px 2px;font-size:12.5px;color:var(--mut)}.bkx b{display:block;font-size:17px;color:var(--ink)}.bkx .b{border-color:var(--acc2);background:var(--sel)}.bkx .b b{color:var(--acc)}html.dark .bkx .b b{color:var(--acc2)}.alt{color:var(--leant)}html.dark .alt{color:var(--hi)}.row .cd small.alt{display:block;font-size:12px;line-height:1.15;white-space:normal;text-align:center}.note{font-size:12.5px;color:var(--mut);margin:4px 4px 8px}
 .list .lsec{font-size:13px;font-weight:700;color:var(--mut);padding:12px 12px 6px;border-bottom:1px solid var(--line);background:var(--bg)}
 .sumb{display:inline-block;margin:2px 4px 8px;padding:5px 12px;border-radius:10px;background:var(--okb);color:var(--okt);font-size:13.5px}
 .chev{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--line);color:var(--mut);font-size:12px}
@@ -190,9 +190,9 @@ const MIN_ODD = 1.30, minOf = k => ['1', '2'].includes(k) ? 1.20 : 1.30;   // ε
 
 async function getJ(u){try{const r = await fetch(u, {cache:'no-cache'}); return r.ok ? await r.json() : null}catch(e){return null}}
 async function load(first){
-  const [cpl, live, map, ag, ex, arch, ai, air, aifav, ailes, cupi, dly] = await Promise.all([getJ('data/cpl.json'), getJ('live.json'), getJ('fsd/map.json'), getJ('data/agstats.json'), getJ('data/agextra.json'), getJ('data/arch.json'), getJ('data/ai.json'), getJ('data/ai_res.json'), getJ('data/aifav.json'), getJ('data/ai_lessons.json'), getJ('data/cupinfo.json'), getJ('data/daily.json')]);
+  const [cpl, live, map, ag, ex, arch, ai, air, aifav, ailes, cupi, dly, b3] = await Promise.all([getJ('data/cpl.json'), getJ('live.json'), getJ('fsd/map.json'), getJ('data/agstats.json'), getJ('data/agextra.json'), getJ('data/arch.json'), getJ('data/ai.json'), getJ('data/ai_res.json'), getJ('data/aifav.json'), getJ('data/ai_lessons.json'), getJ('data/cupinfo.json'), getJ('data/daily.json'), getJ('data/b365.json')]);
   if (cpl){ D.cp = cpl.coupons || {}; D.mk = cpl.markets || {}; D.upd = cpl.updated }
-  if (live) D.live = live; if (map) D.map = map; if (ag){ D.ag = ag; D.agIx = null }; if (ex) D.ex = ex; if (arch) D.arch = arch; if (ai) D.ai = {...ai, ...Object.fromEntries(Object.entries(D.ai || {}).map(([d, v]) => [d, {...(ai[d] || {}), ...v}]))}; if (air) D.air = air; if (ailes) D.ailes = ailes; if (cupi) D.cup = cupi; if (dly) D.daily = dly; if (aifav) D.aifav = {...aifav, ...(D.aifavMine || {})};
+  if (live) D.live = live; if (map) D.map = map; if (ag){ D.ag = ag; D.agIx = null }; if (ex) D.ex = ex; if (arch) D.arch = arch; if (ai) D.ai = {...ai, ...Object.fromEntries(Object.entries(D.ai || {}).map(([d, v]) => [d, {...(ai[d] || {}), ...v}]))}; if (air) D.air = air; if (ailes) D.ailes = ailes; if (cupi) D.cup = cupi; if (dly) D.daily = dly; if (b3) D.b3 = b3; if (aifav) D.aifav = {...aifav, ...(D.aifavMine || {})};
   await Promise.all(Object.keys(D.cp).filter(d => d >= ymd(-1)).map(async d => { const j = await getJ('data/sb_'+d+'.json'); if (j) D.sb[d] = j.m || {} }));
   { const xs = await getJ('data/xsys.json'); if (xs) D.xs = xs }
   { const fst = await getJ('data/fst.json'); if (fst) D.fst = fst }
@@ -251,6 +251,14 @@ const LEG1 = '✅ Πρόταση: αρκετά σίγουρο και με από
 function linesOf(r){const e = (r.fz && (((D.arch || {})[r.d] || {})[r.m.c] || {}).L) || (r.a || {}).L; if (!e) return null; const O = r.FO || odds(r.d, r.m), o = {};
   for (const x of LX){const v = e[x]; if (v) o[x] = {x, k: v[0], p: v[1], o: O[v[0]] || v[2] || null, ok: !!v[3], sg: !!v[4]}} return o}
 const lnName = (k, m) => k === '1' ? m.h : k === '2' ? m.a : PK[k] || k;
+// bet365 δίπλα στην απόδοση του ΟΠΑΠ, μόνο σε ✅ αγώνα που δεν άρχισε (24/12)· δεν αλλάζει πρόταση ή ποσοστό
+function b3Of(d, m, k){const e = ((D.b3 || {})[d] || {})[m.c], o = e && e.o && e.o[k]; return o && !started(d, m) ? {o, at: e.at} : null}
+function b3Row(d, m, k, op){const b = b3Of(d, m, k); if (!b || !op) return ''; const w = (n, x, hi) => hi ? `<b>${n} ${f2(x)}</b>` : `${n} ${f2(x)}`;
+  return `<div class="bk">${w('ΟΠΑΠ', op, op > b.o)} · ${w('bet365', b.o, b.o > op)}</div>`}
+function b3Box(d, m, k, op){const b = b3Of(d, m, k); if (!b || !op) return ''; const w = (n, x, hi) => `<div class="${hi ? 'b' : ''}">${n}${hi ? ' ▲' : ''}<b>${f2(x)}</b></div>`;
+  return `<div class="bkx">${w('ΟΠΑΠ', op, op > b.o)}${w('bet365', b.o, b.o > op)}</div>`}
+function b3Note(d, m, L){const x = LX.find(x => L && L[x] && L[x].ok && b3Of(d, m, L[x].k)), at = x && b3Of(d, m, L[x].k).at; if (!x) return '';
+  return `<div class="lg" style="margin-top:8px">Απόδοση bet365${at ? (at.slice(0, 10) === ymd(0) ? ' στις ' : ' στις ' + +at.slice(8, 10) + '/' + +at.slice(5, 7) + ', ') + at.slice(11, 16) : ''}. Δες την τελική πριν παίξεις.</div>`}
 const lnTag = v => v.ok ? '✅' : '🟡';
 // γραμμή Νίκη κάτω από 45%: «Χωρίς φαβορί · <ομάδα>» (δεν είναι Άσσος/Διπλό, απλώς η λίγο πιο πιθανή ομάδα)
 const lnLbl = (x, k, p, m) => (x === 'w' && p < .45 ? 'Χωρίς φαβορί · ' : '') + lnName(k, m);
@@ -396,7 +404,7 @@ function rowHtml(r){const m = r.m, d = r.d, lv = live(d, m), v = r.ln;
     : linesOf(r) ? '<div></div>' : `<div class="pk"><span>${esc(noPick(r))}</span></div>`;
   const right2 = right.replace(/<\/div>$/, finMark(r) + '</div>'), dl = S.flt === 'my' && d !== S.day ? `<small>${esc(dayLbl(d))}</small>` : '';
   return `<div class="row" data-open="${d}|${m.c}"><div class="cd">${isX(m) ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${m.c}</b>`}${dl}<small>${esc(m.t)}</small>${altT(d, m) ? `<small class="alt">ίσως ${altT(d, m)}</small>` : ''}<div class="ic">${bellBtn(d, m)}${pinBtn(d, m)}</div></div>
-   <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}${(((D.cup || {})[d] || {})[m.c] || {}).confirmed && D.cup[d][m.c].phase ? ' · <b>' + esc(shortPhase(D.cup[d][m.c].phase)) + '</b>' : ''}${(r.a || {}).nt ? ' · ουδέτερο γήπεδο' : ''}</div>${v ? '' : S.flt === 'all' ? lnLite(r) : lnChips(r)}</div>${right2}</div>`}
+   <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}${(((D.cup || {})[d] || {})[m.c] || {}).confirmed && D.cup[d][m.c].phase ? ' · <b>' + esc(shortPhase(D.cup[d][m.c].phase)) + '</b>' : ''}${(r.a || {}).nt ? ' · ουδέτερο γήπεδο' : ''}</div>${v ? (v.ok ? b3Row(d, m, v.k, v.o) : '') : S.flt === 'all' ? lnLite(r) : lnChips(r)}</div>${right2}</div>`}
 function renderGames(){
   const {R, note, sum} = rowsFor(S.day);
   $('main').innerHTML = `<div class="chips flt">${FLT.map(([k,l]) => `<button data-flt="${k}" aria-pressed="${S.flt===k}">${l}</button>`).join('')}</div>
@@ -587,7 +595,7 @@ function openMatch(d, c, keep){
   if (a && a.lh != null){
     const keys = ['1','Χ','2','1Χ','Χ2','Over 1.5','Over 2.5','GG'];
     const LL = linesOf(frz(d, m)), sel = k => LL && LX.some(x => LL[x] && LL[x].k === k);
-    H.push(`<div class="sec"><h4>📊 SmartBet</h4><div class="leg">${LEG}</div>${LL ? LX.filter(x => LL[x]).map(x => {const v = LL[x]; return `<div class="ln"><span class="t">${LNM[x]}</span><span><b>${esc(lnLbl(x, v.k, v.p, m))} ${Math.round(v.p*100)}%</b>${v.o ? ' · ' + f2(v.o) : ''}${v.sg ? '<small>🛡️ πολύ σίγουρο</small>' : ''}</span><span class="tg ${v.ok ? 'y' : 'n'}">${lnTag(v)}</span></div>`}).join('') : ''}${(XI => XI ? `<div class="ln"><span class="t">Χ</span><span><b>Ισοπαλία ${Math.round((P['Χ'] || 0)*100)}%</b>${O['Χ'] ? ' · ' + f2(O['Χ']) : ''}<small>${XI.join(' · ')}</small></span><span class="tg y">🎯</span></div>` : '')(xIn(d, m))}${a.nopick ? `<div class="why">${esc(a.nopick)}</div>` : ''}
+    H.push(`<div class="sec"><h4>📊 SmartBet</h4><div class="leg">${LEG}</div>${LL ? LX.filter(x => LL[x]).map(x => {const v = LL[x]; return `<div class="ln"><span class="t">${LNM[x]}</span><span><b>${esc(lnLbl(x, v.k, v.p, m))} ${Math.round(v.p*100)}%</b>${v.o ? ' · ' + f2(v.o) : ''}${v.sg ? '<small>🛡️ πολύ σίγουρο</small>' : ''}</span><span class="tg ${v.ok ? 'y' : 'n'}">${lnTag(v)}</span></div>${v.ok ? b3Box(d, m, v.k, v.o) : ''}`}).join('') : ''}${b3Note(d, m, LL)}${(XI => XI ? `<div class="ln"><span class="t">Χ</span><span><b>Ισοπαλία ${Math.round((P['Χ'] || 0)*100)}%</b>${O['Χ'] ? ' · ' + f2(O['Χ']) : ''}<small>${XI.join(' · ')}</small></span><span class="tg y">🎯</span></div>` : '')(xIn(d, m))}${a.nopick ? `<div class="why">${esc(a.nopick)}</div>` : ''}
      <div class="why" style="margin:10px 0 4px;font-size:12.5px">Πιθανότητα να βγει κάθε σημείο (αποδόσεις ΟΠΑΠ + ανάλυση):</div><div class="bars">${keys.map(k => `<div class="${sel(k)?'sel':''}">${k.replace('Over','O')}<b>${Math.round((P[k]||0)*100)}%</b></div>`).join('')}</div>
      <div class="why">${why(m, a, d)}</div></div>`);
   } else H.push(`<div class="sec"><h4>📊 SmartBet</h4><div class="why">${esc(whyTxt(a && a.why) || 'Δεν βρέθηκαν ακόμη στοιχεία για αυτόν τον αγώνα.')}</div>${(XI => XI ? `<div class="ln"><span class="t">Χ</span><span><b>Ισοπαλία${P && P['Χ'] ? ' ' + Math.round(P['Χ']*100) + '%' : ''}</b>${O['Χ'] ? ' · ' + f2(O['Χ']) : ''}<small>${XI.join(' · ')}</small></span><span class="tg y">🎯</span></div>` : '')(xIn(d, m))}</div>`);
