@@ -1379,7 +1379,7 @@ def ai_upgrade_loop():
     while True:
         try: airules_build()
         except Exception as e: print('airules', e)
-        try: import apif; apif.run()
+        try: import apif; apif.run(); apif.sample()
         except Exception as e: print('apif', e)
         try: airules_jobs()
         except Exception as e: print('airules-jobs', e)

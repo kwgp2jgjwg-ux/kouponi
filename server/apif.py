@@ -124,3 +124,41 @@ def run(force=False):
         import traceback; traceback.print_exc()
         save(OUT, {'v': VER, 'fail': f'{type(e).__name__}: {e}'[:300]})
     finally: LOCK.release()
+
+# ---- Δείγμα (24/12): αποδόσεις άλλων εταιρειών και στοιχεία πρόβλεψης για τους σημερινούς ✅. Μόνο για έλεγχο, δεν φαίνεται στην εφαρμογή. ----
+OUT2 = f'{WWW}/data/apif_odds.json'; VER2 = 1
+def sample():
+    if not key() or (load(OUT2, {}) or {}).get('v') == VER2 or not LOCK.acquire(blocking=False): return
+    try:
+        import fscollect as F
+        now = F.ath_now().replace(tzinfo=None); d = now.date().isoformat(); hm = now.strftime('%H:%M'); ER = []
+        CP = ((load(f'{WWW}/data/cpl.json', {}) or {}).get('coupons') or {}).get(d) or {}
+        SB = (load(f'{WWW}/data/sb_{d}.json', {}) or {}).get('m') or {}
+        r, e = get(f'/fixtures?date={d}&timezone=Europe/Athens'); time.sleep(7)
+        if e: ER.append(['fixtures', e])
+        rows = [{'id': x['fixture']['id'], 'h': x['teams']['home']['name'], 'a': x['teams']['away']['name'], 't': (x['fixture'].get('date') or '')[11:16]} for x in r or []]
+        M, _, _, _ = _match({d: CP}, {d: rows})
+        ms = [m for m in CP.get('matches') or [] if m['t'] > hm and M.get(f"{d}|{m['c']}")]
+        ok = lambda m: any(v and len(v) > 3 and v[3] for v in ((SB.get(str(m['c'])) or {}).get('L') or {}).values())
+        ms.sort(key=lambda m: (not ok(m), m['t']))
+        out = {'v': VER2, 'at': f'{d}T{hm}', 'm': [], 'pred': [], 'err': ER}
+        for m in ms[:14]:
+            r, e = get(f"/odds?fixture={M[d + '|' + str(m['c'])]}"); time.sleep(7)
+            if e: ER.append([m['c'], e])
+            B = {}
+            for bk in (r[0].get('bookmakers') if r else None) or []:
+                q = {}
+                for b in bk.get('bets') or []:
+                    v = {str(x.get('value')): x.get('odd') for x in b.get('values') or []}
+                    if b.get('name') == 'Match Winner': q['1x2'] = [v.get('Home'), v.get('Draw'), v.get('Away')]
+                    elif b.get('name') == 'Goals Over/Under': q['ou'] = [v.get('Over 2.5'), v.get('Under 2.5')]
+                    elif b.get('name') == 'Both Teams Score': q['gg'] = [v.get('Yes'), v.get('No')]
+                B[bk.get('name')] = q
+            out['m'].append({'c': m['c'], 't': m['t'], 'h': m['h'], 'a': m['a'], 'l': m['l'], 'ok': ok(m), 'opap': m.get('o'), 'L': (SB.get(str(m['c'])) or {}).get('L'), 'upd': (r[0].get('update') if r else None), 'b': B})
+        for m in ms[:3]:
+            r, e = get(f"/predictions?fixture={M[d + '|' + str(m['c'])]}"); time.sleep(7)
+            out['pred'].append([m['c'], e, r[0] if r else None])
+        save(OUT2, out); print('apif sample ok', len(out['m']))
+    except Exception as e:
+        import traceback; traceback.print_exc(); save(OUT2, {'v': VER2, 'fail': f'{type(e).__name__}: {e}'[:300]})
+    finally: LOCK.release()
