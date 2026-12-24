@@ -132,7 +132,30 @@ def build():
     doc = {'updated': max([c['updated'] for c in coupons.values()] or ['']), 'coupons': coupons, 'markets': markets}
     tmp = OUT + '.tmp'
     json.dump(doc, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(tmp, OUT)
+    try: first_odds(coupons, markets)
+    except Exception as e: print('odds0', e)
     return doc
+
+ODDS0 = f'{WWW}/data/odds0.json'
+SEED0 = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data', 'odds0_seed.json')
+def first_odds(coupons, markets):
+    """Η πρώτη απόδοση ΟΠΑΠ που είδαμε για κάθε αγώνα και αγορά (24/12): δεν ξαναλλάζει, η εφαρμογή δείχνει «↓ έπεσε από / ↑ ανέβηκε από».
+    {μέρα: {κωδικός: {o: [1, Χ, 2], dc, ou15, ou, ou35, gg}}}. Μένουν από χθες και μετά. Δεν επηρεάζει ποσοστά ή προτάσεις."""
+    Z = load(ODDS0); Z = Z if isinstance(Z, dict) else (load(SEED0, {}) or {})
+    from datetime import datetime, timedelta, timezone
+    old = (datetime.now(timezone.utc) + timedelta(hours=2) - timedelta(days=1)).date().isoformat()
+    N = {}
+    for d, c in coupons.items():
+        if d < old: continue
+        z, mk = Z.get(d) or {}, (markets.get(d) or {}).get('m') or {}; n = N[d] = {}
+        for m in c['matches']:
+            k = str(m['c']); e = dict(z.get(k) or z.get(str(m.get('xc') or '')) or {}); x = mk.get(k) or {}
+            if not e.get('o') and len(m.get('o') or []) == 3 and all(m['o']): e['o'] = m['o']
+            for q in ('dc', 'ou15', 'ou', 'ou35', 'gg'):
+                if not e.get(q) and x.get(q) and all(x[q]): e[q] = x[q]
+            if e: n[k] = e
+    if N == Z: return
+    json.dump(N, open(ODDS0 + '.tmp', 'w', encoding='utf-8'), separators=(',', ':')); os.replace(ODDS0 + '.tmp', ODDS0)
 
 def coupons(B=None):
     """Για sbfs/fscollect: κουπόνι + αγορές ανά μέρα (ξαναχτίζει αν λείπει)."""

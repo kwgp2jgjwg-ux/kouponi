@@ -213,6 +213,12 @@ async function run(){
       if (t !== want) ae.push(`${d} ${m.c}: ${t} ≠ ${want}`); if (!t) continue; al.push(`${d} ${m.c} ${m.h}–${m.a}: ΟΠΑΠ ${m.t}, ίσως ${t}`);
       const r = {d, m}; try{ if (!f('rowHtml')(r).includes('ίσως ' + t)) ae.push(`${d} ${m.c}: λείπει από τη λίστα`) }catch(e){ ae.push(d + ' ' + m.c + ': ' + e.message) } }
     chk(!ae.length, `Ώρα έναρξης: του ΟΠΑΠ, με «ίσως» όπου το ζωντανό πρόγραμμα λέει άλλη (${al.length})`, ae.concat(al).slice(0, 20).join('\n')) }
+  { // ↑↓ αλλαγή απόδοσης ΟΠΑΠ από την πρώτη τιμή
+    const ze = []; let nz = 0, nm = 0;
+    for (const d of f('days')()) if (d >= f('ymd')(0)) for (const m of D.cp[d].matches || []){ const O = f('odds')(d, m), e = ((D.o0 || {})[d] || {})[m.c]; if (O['1'] && !e && !f('started')(d, m)) ze.push(`${d} ${m.c}: δεν κρατήθηκε η πρώτη απόδοση`); if (!e) continue; nz++;
+      const A = f('oddsOf')(e.o, e); let any = 0; for (const k of ['1', 'Χ', '2', 'Over 2.5', 'GG']){ const v = f('opMv')(d, m, k, O[k]), w = !f('started')(d, m) && A[k] && O[k] && Math.abs(O[k] / A[k] - 1) >= .03;
+        if (!!v !== !!w || (v && v.up !== O[k] > A[k])) ze.push(`${d} ${m.c} ${k}: λάθος ένδειξη (${A[k]} → ${O[k]})`); if (v) any = 1 } nm += any }
+    chk(D.o0 && !ze.length, `Αλλαγές αποδόσεων ΟΠΑΠ: πρώτη τιμή για ${nz} αγώνες, ${nm} με αλλαγή 3%+`, ze.slice(0, 20).join('\n')); }
   { // bet365: μόνο δίπλα σε ✅ που δεν άρχισε, με λογική απόδοση (όχι άλλου αγώνα ή άλλης πλευράς), και η καλύτερη ξεχωρίζει
     const be = [], bw = []; let nb = 0, no = 0;
     for (const d of Object.keys(D.cp).filter(d => d >= f('ymd(0)'))) for (const m of D.cp[d].matches || []){ const L = f('linesOf')({d, m, a: (D.sb[d] || {})[m.c]}) || {};
