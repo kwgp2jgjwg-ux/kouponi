@@ -182,6 +182,11 @@ async function run(){
         if ((hit(a.h, b.h) || hit(a.he || '', b.he || '')) && (hit(a.a, b.a) || hit(a.ae || '', b.ae || '') || String(a.a).toLowerCase() === String(b.ae || '').toLowerCase() || String(b.a).toLowerCase() === String(a.ae || '').toLowerCase()))
           dd.push(`${d} ${a.t}: ${a.c} ${a.h}–${a.a} και ${b.c} ${b.h}–${b.a}`) } }
     chk(!dd.length, `Κανένας αγώνας δύο φορές στο κουπόνι (${np} ζευγάρια ίδιας ώρας και χώρας)`, dd.slice(0, 20).join('\n')) }
+  { // Αγώνας που η αναζήτηση βρήκε ίδια μέρα (αντικαταστάτης με αγώνα της ίδιας μέρας) πρέπει να είναι στην αντιστοίχιση, για ζωντανά σκορ και αποτέλεσμα
+    const PXJ = await J('fsd/proxy.json?x=' + Date.now()) || {}, MPJ = await J('fsd/map.json?x=' + Date.now()) || {}, LVJ = await J('live.json?x=' + Date.now()) || {}, pe2 = [];
+    for (const [k, v] of Object.entries(PXJ)){ if (!v || !v.mid) continue; const d = k.slice(0, 10), row = ((LVJ.days || {})[d] || []).find(r => r.id === v.mid);
+      if (row && MPJ[k] !== v.mid) pe2.push(`${k}: ${row.h}–${row.a} είναι στο πρόγραμμα της ίδιας μέρας αλλά μόνο ως αντικαταστάτης (χωρίς ζωντανά σκορ)`) }
+    chk(!pe2.length, 'Αγώνες που βρέθηκαν με αναζήτηση την ίδια μέρα είναι δεμένοι κανονικά (ζωντανά σκορ, αποτέλεσμα)', pe2.slice(0, 20).join('\n')) }
   { const FL = f('FLT').map(x => x[0]); chk(!FL.includes('dc') && FL.join() === 'all,play,win,goals,x,fav,live,my,fin', 'Καρτέλες: χωρίς «🛡️ Διπλές», οι υπόλοιπες όπως ήταν', FL.join(', ')) }
   { const og = ['leanOf', 'aiNo', 'aiMark', 'resList', 'MK_NOTE', 'LEAN_K', 'critHtml'].filter(n => g(`typeof ${n}`) !== 'undefined');
     chk(!og.length, 'Δεν έχει μείνει τίποτα από τους παλιούς κανόνες («αν έπαιζες κάτι», παλιά κρίση λιστών AI)', og.join(', ')) }
