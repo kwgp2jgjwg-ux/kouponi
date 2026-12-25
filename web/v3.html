@@ -460,7 +460,7 @@ function mFind(d, c){const M = D.cp[d]?.matches || []; return M.find(x => x.c ==
 function xLeg(l){const m = mFind(l.d, l.c), lv = m && live(l.d, m);
   if (lv && (lv.st === 'post' || lv.st === 'canc')) return {st: 'void', sc: OFF[lv.st]};
   if (lv && lv.st === 'fin' && lv.hg != null) return {st: lv.hg === lv.ag ? 'hit' : 'miss', sc: `${lv.hg}-${lv.ag}`};
-  if (l.r) return {st: l.r, sc: ''};
+  if (l.r){const q = ((D.arch || {})[l.d] || {})[m ? m.c : l.c]; return {st: l.r, sc: l.r !== 'void' && q && q.s ? q.s.join('-') : ''}}
   if (lv && lv.st !== 'sched' && !OFF[lv.st]) return {st: 'live', sc: `${lv.hg}-${lv.ag} ${lv.st === 'ht' ? 'ημ.' : mn(lv.min)}`};
   return {st: 'wait', sc: ''}}
 function xRow(l, dl, nw){const x = xLeg(l), m = mFind(l.d, l.c);
@@ -492,7 +492,7 @@ function xDoneList(){   // όλα τα Χ που κρίθηκαν, μία φορ
   const X = D.xs || {}, today = ymd(0), DK = S.onlyCp ? 'dayc' : 'day', R = {};
   const put = (d, c, v, tag) => {if (d < RES_FROM || d > today || !v) return; const m = mFind(d, c), lv = m && live(d, m);
     const st = lv && lv.st === 'fin' && lv.hg != null ? (lv.hg === lv.ag ? 'hit' : 'miss') : v.r; if (!['hit', 'miss'].includes(st)) return;
-    const k = d + '|' + (m ? m.c : c), o = R[k] || (R[k] = {d, c: m ? m.c : c, t: v.t || (m && m.t) || '', h: v.h, a: v.a, x: !!v.x, o: v.o, st, sc: lv && lv.st === 'fin' ? [lv.hg, lv.ag] : null, tags: []});
+    const k = d + '|' + (m ? m.c : c), o = R[k] || (R[k] = {d, c: m ? m.c : c, t: v.t || (m && m.t) || '', h: v.h, a: v.a, x: !!v.x, o: v.o, st, sc: lv && lv.st === 'fin' ? [lv.hg, lv.ag] : (((D.arch || {})[d] || {})[m ? m.c : c] || {}).s || null, l: v.l || (m && m.l) || '', px: v.px, g: v.g, tags: []});
     if (tag && !o.tags.includes(tag)) o.tags.push(tag)};
   for (const [d, M] of Object.entries(X.cl || {})) for (const [c, v] of Object.entries(M)) put(d, c, v, '');
   for (const [d, v] of Object.entries(X[DK] || {})) if (v) put(d, v.c, v, 'Χ της ημέρας');
@@ -516,9 +516,15 @@ function xAllHtml(){
   let H = `<h2 style="margin:6px 2px">Προτεινόμενα Χ${ds.length ? ' έως ' + xWd(ds[ds.length - 1]) + ' ' + xDm(ds[ds.length - 1]) : ''} (${A.length})${S.onlyCp ? ' · μόνο κουπόνι' : ''}</h2>`
     + (N.length ? `<div class="xnew">🟡 ${N.length === 1 ? 'Μπήκε <b>1 νέο</b> Χ' : `Μπήκαν <b>${N.length} νέα</b> Χ`} από την τελευταία φορά που μπήκες</div>` : '')
     + '<div class="note">★★★ πιθανότητα Χ 33%+ · ★★ 31–33% · ★ 30–31%. Όλοι οι αγώνες μαζί βγάζουν Χ ~26%. Κανένα Χ δεν είναι σίγουρο.</div>'
-    + (A.length ? ds.map(d => `<h2>${esc(xDay(d))}</h2><div class="list">${G[d].map(l => xRow(l, 0, l.n > base)).join('')}</div>`).join('') : '<div class="empty">Δεν υπάρχει αυτή τη στιγμή Χ με πιθανότητα 30%+.</div>');
-  if (R.length) H += `<button class="btn g" data-xdone="1" style="width:100%;margin:16px 0 6px">🏁 Τελείωσαν · βγήκαν ${w} στα ${R.length} ${S.xDone ? '▲' : '▼'}</button>`
-    + (S.xDone ? Object.keys(byD).sort().reverse().filter(d => byD[d].length).map(d => `<h2>${esc(xDay(d))} · ${byD[d].filter(r => r.st === 'hit').length} από ${byD[d].length}</h2><div class="sec rres">${byD[d].map(xDoneRow).join('')}</div>`).join('') : '');
+    + (A.length ? '' : '<div class="empty">Δεν υπάρχει αυτή τη στιγμή Χ με πιθανότητα 30%+.</div>');
+  // κάθε μέρα μαζί: ό,τι τελείωσε (✓/✗), ό,τι παίζεται, ό,τι έρχεται· μετά οι προηγούμενες μέρες και στο τέλος το σύνολο όλων (25/12)
+  const dn = d => byD[d] || [], tot = d => {const Q = dn(d), k = Q.filter(r => r.st === 'hit').length; return Q.length ? ` · βγήκαν ${k} · χάθηκαν ${Q.length - k}` : ''};
+  const done = d => dn(d).slice().sort((p, q) => p.t.localeCompare(q.t)).map(r => xRow({...r, r: r.st})).join('');
+  const t0 = ymd(0), next = [...new Set([...ds, ...(dn(t0).length ? [t0] : [])])].filter(d => d >= t0).sort(), past = Object.keys(byD).filter(d => d < t0 && byD[d].length).sort().reverse(), sh = S.xDone ? past : past.slice(0, 7);
+  H += next.map(d => `<h2>${esc(xDay(d))}${tot(d)}</h2><div class="list">${done(d)}${(G[d] || []).map(l => xRow(l, 0, l.n > base)).join('')}</div>`).join('');
+  H += sh.map(d => `<h2>${esc(xDay(d))}${tot(d)}</h2><div class="list">${done(d)}</div>`).join('');
+  if (past.length > 7) H += `<button class="btn g" data-xdone="1" style="width:100%;margin:12px 0 6px">${S.xDone ? 'Μόνο οι τελευταίες 7 μέρες ▲' : `Παλιότερες μέρες (${past.length - 7}) ▼`}</button>`;
+  if (R.length) H += `<div class="sec rsum" style="margin-top:16px"><div class="r1">Σύνολο όλων των ημερών, από 23/12<b>Βγήκαν ${w} στα ${R.length}</b></div><div class="kv"><span>Χάθηκαν</span><span>${R.length - w}</span></div><div class="kv"><span>Ποσοστό</span><span>${Math.round(100 * w / R.length)}%</span></div></div>`;
   return H}
 const xDoneRow = r => `<div class="m"${D.cp[r.d] ? ` data-open="${r.d}|${r.c}"` : ''}><b>${esc(r.h)} – ${esc(r.a)}</b>${r.sc ? `<span class="rsc">${r.sc[0]}-${r.sc[1]}</span>` : ''}
       <div class="p"><span class="${r.st === 'hit' ? 'y' : 'n'}">${r.st === 'hit' ? '✓' : '✗'} Χ ${f2(r.o)}</span>${r.tags.length ? ' · ' + r.tags.join(' · ') : ''}</div></div>`;
