@@ -70,6 +70,33 @@ def dedupe(ms, mk):
         if xm and str(twin['c']) not in mk: mk[str(twin['c'])] = xm
     return out
 
+KIND = re.compile(r"γυναικ|women|\(w\)|\(γ\)|\bu\s?\d\d\b|\bκ\s?\d\d\b|ρεζ|reserve|νεων|youth|\bβ\b|\bb\b", re.I)
+def _kind(m):
+    """Γυναίκες / νέοι / Β΄ ομάδες: ίδιοι σύλλογοι αλλά άλλος αγώνας."""
+    t = unicodedata.normalize('NFD', ' '.join(str(m.get(k) or '') for k in ('l', 'h', 'a', 'he', 'ae')).lower())
+    return sorted(set(x.replace(' ', '') for x in KIND.findall(''.join(ch for ch in t if unicodedata.category(ch) != 'Mn'))))
+def same_pair(x, y):
+    """Οι ίδιες δύο ομάδες στην ίδια διοργάνωση/χώρα την ίδια μέρα, με όποια σειρά (έδρα) και ώρα. Αυστηρά: και τα δύο ονόματα σχεδόν ίδια."""
+    ctry = lambda m: _n(str(m.get('l') or '').split(':')[0])
+    if ctry(x) != ctry(y) or _kind(x) != _kind(y): return False
+    def eq(p, q):   # ολόκληρα ονόματα (με Τάουν, Γιουνάιτεντ κ.λπ.): «Νταντί» ≠ «Νταντί Γιουνάιτεντ»
+        P = [(x.get(p), y.get(q)), (x.get(p + 'e'), y.get(q + 'e'))]
+        return any(a and b and _n(a) and SequenceMatcher(None, _n(a), _n(b)).ratio() >= 0.9 for a, b in P)
+    return (eq('h', 'h') and eq('a', 'a')) or (eq('h', 'a') and eq('a', 'h'))
+
+def one_pair(d, ms, mk, st, fs):
+    """Δύο ομάδες παίζουν μεταξύ τους μία φορά τη μέρα (25/12). Ο ΟΠΑΠ μερικές φορές αφήνει μέσα και τον παλιό αγώνα όταν αλλάζει έδρα ή ώρα
+    (π.χ. 26/12 «Άνστεϊ – Στάμφορντ» SUSPENDED και «Στάμφορντ – Άνστεϊ» ACTIVE). Μένει ο σωστός, με αυτή τη σειρά: όποιος υπάρχει έτσι στο πρόγραμμα
+    του Flashscore, όποιος δεν είναι σταματημένος στον ΟΠΑΠ, όποιος έχει κωδικό κουπονιού, ο πιο καινούριος του ΟΠΑΠ."""
+    rank = lambda m: (f"{d}|{m['c']}" in fs, st.get(m.get('oid')) in ('ACTIVE', 'LIVE', 'FINISHED'), not m.get('xo'), int(m.get('oid') or 0))
+    out = []
+    for m in ms:
+        i = next((i for i, o in enumerate(out) if same_pair(o, m)), None)
+        if i is None: out.append(m); continue
+        keep, lose = (m, out[i]) if rank(m) > rank(out[i]) else (out[i], m)
+        out[i] = keep; mk.pop(str(lose['c']), None)
+    return out
+
 def drop_night(d, ms, mk, O):
     """Το Agones γράφει τους αγώνες μετά τα μεσάνυχτα (π.χ. 04:00) στην προηγούμενη μέρα, ο ΟΠΑΠ στη σωστή ημερομηνία.
     Αν ο ίδιος αγώνας υπάρχει στον ΟΠΑΠ την επόμενη μέρα, μένει μόνο εκεί (24/12)."""
@@ -93,7 +120,7 @@ def build():
     A = (load(f'{WWW}/data/agones.json', {}) or {}).get('days') or {}
     O = (load(f'{WWW}/data/opap.json', {}) or {}).get('days') or {}
     days = sorted(set(k[8:] for k in B if k.startswith('coupons/')) | set(A) | set(O))
-    coupons, markets = {}, {}
+    coupons, markets = {}, {}; FS = load(f'{WWW}/fsd/map.json', {}) or {}
     for d in days:
         base = B.get(f'coupons/{d}')
         ag = A.get(d)
@@ -126,6 +153,7 @@ def build():
                 if x.get('dc') or x.get('ou') or x.get('gg'):
                     mk[str(c)] = {k: v for k, v in x.items() if v} | {'at': od.get('updated', '')}
         ms = [m for m in dedupe(drop_night(d, ms, mk, O), mk) if not FRIENDLY(m.get('l', ''))]   # φιλικά: δεν τα έχουμε καθόλου
+        ms = one_pair(d, ms, mk, {str(e.get('id', '')): str(e.get('st') or '').upper() for e in (od or {}).get('matches') or []}, FS)
         if not ms: continue
         coupons[d] = {'date': d, 'updated': max(upd), 'source': 'ΟΠΑΠ + Agones' if od else (base or {}).get('source', ''), 'matches': sorted(ms, key=lambda m: (m.get('xo', 0), m['c']))}
         if mk: markets[d] = {'date': d, 'm': mk, 'updated': max(upd)}

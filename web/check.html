@@ -313,6 +313,9 @@ async function run(){
         else if (!a.own && XS && XS.total){ k++; const n = a.agn || [m.h, m.a]; if (!n.every(x => XS.total.some(r => r[1] === x))) nb.push(g + ' (εφεδρικός πίνακας)') } }
       chk(!nb.length, `Βαθμολογία πρωταθλήματος: φαίνονται χρωματισμένες ΚΑΙ οι δύο ομάδες, όλες οι μέρες (${k} πίνακες)`, nb.slice(0, 25).join('\n')) }
     if (miss.length) add('warn', `Βαθμολογίες: ${miss.length} αγώνες δεν έχουν ακόμη βαθμολογία Flashscore (μαζεύονται)`, miss.slice(0, 20).join('\n')) }
+  { const nz = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-zα-ω0-9]+/g, ''), db = [];
+    for (const d of days){ const S = {}; for (const m of D.cp[d]?.matches || []){ const k = [nz(m.h), nz(m.a)].sort().join('|') + '|' + m.l; if (S[k]) db.push(`${d}: ${S[k]} και ${m.c} ${m.h}–${m.a}`); S[k] = `${m.c} ${m.h}–${m.a}` } }
+    chk(!db.length, 'Κάθε ζευγάρι ομάδων μία φορά τη μέρα (όχι διπλός αγώνας με ανάποδη έδρα ή παλιά ώρα)', db.join('\n')) }
   { const PR = await J('fsd/pairs.json?x=' + Date.now()) || [], PXJ = await J('fsd/proxy.json?x=' + Date.now()) || {}, me = [], seen = {}; let n = 0;
     for (const [d, c, , gr, mid, title] of PR){ if (!mid) continue; n++;
       const t = (title || '').match(/(\d\d)\/(\d\d)\/(\d{4})/), px = (PXJ[d + '|' + c] || {}).mid === mid;   // αντικαταστάτης (ίδιες ομάδες, ίδια έδρα): επιτρέπεται άλλη μέρα
