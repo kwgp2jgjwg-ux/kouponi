@@ -654,7 +654,7 @@ function openMatch(d, c, keep){
   else if (XS && XS.total){
     const tab = S.stTab || 'total', rows = XS[tab] || [], AN = a && a.agn;   // AN: πώς γράφει αυτός ο πίνακας τις δύο ομάδες (sbfs.ag_names)
     H.push(`<div class="sec"><h4>Βαθμολογία</h4><div class="chips" style="padding-top:0">${[['total','Συνολική'],['home','Εντός'],['away','Εκτός']].map(([k,l]) => `<button data-st="${k}" aria-pressed="${tab===k}">${l}</button>`).join('')}</div>
-      <table class="st"><tr><th>#</th><th>Ομάδα</th><th>Αγ</th><th>Ν-Ι-Η</th><th>Γκολ</th><th>Β</th></tr>${rows.map(t => `<tr class="${(AN || [m.h, m.a]).includes(t[1]) ? 'me' : ''}"><td>${t[0]}</td><td>${esc(AN && AN.includes(t[1]) ? [m.h, m.a][AN.indexOf(t[1])] : t[1])}</td><td>${t[2]}</td><td>${t[4]}-${t[5]}-${t[6]}</td><td>${t[7]}-${t[8]}</td><td><b>${t[3]}</b></td></tr>`).join('')}</table></div>`);
+      <table class="st"><tr><th>#</th><th>Ομάδα</th><th>Αγ</th><th>Ν-Ι-Η</th><th>Γκολ</th><th>Β</th></tr>${rows.map(t => `<tr class="${stMe(tab, (AN || [m.h, m.a]).indexOf(t[1])) ? 'me' : ''}"><td>${t[0]}</td><td>${esc(AN && AN.includes(t[1]) ? [m.h, m.a][AN.indexOf(t[1])] : t[1])}</td><td>${t[2]}</td><td>${t[4]}-${t[5]}-${t[6]}</td><td>${t[7]}-${t[8]}</td><td><b>${t[3]}</b></td></tr>`).join('')}</table></div>`);
   } else {
     const L = D.st && (D.st[m.l] || Object.values(D.st).find(x => x.l && (m.l.startsWith(x.l) || x.l.startsWith(m.l))));
     if (L && L.total && L.total.length)
@@ -671,12 +671,14 @@ function openMatch(d, c, keep){
   const pn = $('pn'), y = keep ? pn.scrollTop : 0; pn.innerHTML = H.join(''); pn.scrollTop = y; $('sheet').classList.add('on'); document.body.style.overflow = 'hidden';
 }
 /* Βαθμολογίες Flashscore: γραμμή = [θέση, όνομα, id, αγ, Ν, Ι, Η, γκ+, γκ-, βαθμοί] */
-function stRowsHtml(rows, tids, nm){return `<table class="st"><tr><th>#</th><th>Ομάδα</th><th>Αγ</th><th>Ν-Ι-Η</th><th>Γκολ</th><th>Β</th></tr>${rows.map(r => { const i = tids.indexOf(r[2]);
-  return `<tr class="${i >= 0 ? 'me' : ''}"><td>${r[0]}</td><td>${esc(i >= 0 && nm[i] ? nm[i] : r[1])}</td><td>${r[3]}</td><td>${r[4]}-${r[5]}-${r[6]}</td><td>${r[7]}-${r[8]}</td><td><b>${r[9]}</b></td></tr>`}).join('')}</table>`}
+/* Ποια ομάδα χρωματίζεται: Συνολική και οι δύο, Εντός μόνο η γηπεδούχος, Εκτός μόνο η φιλοξενούμενη */
+const stMe = (tab, i) => i >= 0 && (tab === 'home' ? i === 0 : tab === 'away' ? i === 1 : true);
+function stRowsHtml(rows, tids, nm, tab){return `<table class="st"><tr><th>#</th><th>Ομάδα</th><th>Αγ</th><th>Ν-Ι-Η</th><th>Γκολ</th><th>Β</th></tr>${rows.map(r => { const i = tids.indexOf(r[2]);
+  return `<tr class="${stMe(tab, i) ? 'me' : ''}"><td>${r[0]}</td><td>${esc(i >= 0 && nm[i] ? nm[i] : r[1])}</td><td>${r[3]}</td><td>${r[4]}-${r[5]}-${r[6]}</td><td>${r[7]}-${r[8]}</td><td><b>${r[9]}</b></td></tr>`}).join('')}</table>`}
 function stTable(T, a, m, title, tabs){
   const tab = tabs && (T[S.stTab] || []).length ? (S.stTab || 'total') : 'total', rows = T[tab] || T.total;
   const ch = tabs && (T.home || []).length ? `<div class="chips" style="padding-top:0">${[['total','Συνολική'],['home','Εντός'],['away','Εκτός']].map(([k,l]) => `<button data-st="${k}" aria-pressed="${tab===k}">${l}</button>`).join('')}</div>` : '';
-  return `<div class="sec"><h4>${esc(title)}${title === 'Βαθμολογία' ? ' · ' + esc(m.l.replace(/^[^:]*:\s*/, '')) : ''}</h4>${ch}${stRowsHtml(rows, a.tids || [], [m.h, m.a])}</div>`}
+  return `<div class="sec"><h4>${esc(title)}${title === 'Βαθμολογία' ? ' · ' + esc(m.l.replace(/^[^:]*:\s*/, '')) : ''}</h4>${ch}${stRowsHtml(rows, a.tids || [], [m.h, m.a], tab)}</div>`}
 function ownStHtml(d, m, a){
   const kind = a.mt === 'final' ? 'Τελικός, ένας αγώνας' : a.mt === 'leg1' ? '1ος αγώνας νοκ άουτ (διπλοί αγώνες)' : a.mt === 'leg2' ? 'Ρεβάνς νοκ άουτ: μετράει και ο 1ος αγώνας' : a.mt === 'cup' ? 'Νοκ άουτ, ένας αγώνας' : 'Διοργάνωση χωρίς βαθμολογία';
   const ci = ((D.cup || {})[d] || {})[m.c], lg = m.l;
