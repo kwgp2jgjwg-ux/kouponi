@@ -5,6 +5,8 @@
   3. opap.json  (Chrome του χρήστη, επίσημα δεδομένα Pamestoixima: κωδικοί, όλες οι αποδόσεις ΟΠΑΠ, αγώνες εκτός κουπονιού).
 Αποδόσεις: πάντα του ΟΠΑΠ όταν υπάρχουν. Αγώνες εκτός κουπονιού: ψευδο-κωδικός 100000+ και x=1."""
 import json, os, re, unicodedata
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from difflib import SequenceMatcher
 
 WWW = '/var/www/smartbet'
@@ -115,11 +117,32 @@ def FRIENDLY(l):
     t = ''.join(ch for ch in t if not unicodedata.combining(ch))
     return 'φιλικ' in t or 'friendl' in t
 
+PREF = f'{WWW}/data/oddsk.json'
+def hold_start(d, ms, mk, upd, PRE, Z0):
+    """Οι αποδόσεις σταματούν στη σέντρα (25/12). Μετά την έναρξη ο ΟΠΑΠ δίνει ζωντανές αποδόσεις (π.χ. Over 2.5 από 1.44 σε 7.75 στο 0-0):
+    δεν τις παίρνουμε, μένει η τελευταία πριν αρχίσει ο αγώνας (data/oddsk.json: {μέρα: {id ΟΠΑΠ: {o, mk}}}). Αν δεν τη δούμε ποτέ, μένει η πρώτη που είδαμε."""
+    try: ts = datetime.fromisoformat(upd).timestamp(); K = PRE.setdefault(d, {})
+    except (ValueError, TypeError): return
+    if not K and d < datetime.now(ZoneInfo('Europe/Athens')).date().isoformat(): PRE.pop(d); return   # παλιά μέρα χωρίς κρατημένες αποδόσεις: μένει όπως είναι
+    for m in ms:
+        i, c = m.get('oid'), str(m['c'])
+        if not i: continue
+        try: ko = datetime.fromisoformat(f"{d}T{m['t']}:00").replace(tzinfo=ZoneInfo('Europe/Athens')).timestamp()
+        except (ValueError, TypeError): continue
+        if ts < ko: K[i] = {'o': m.get('o') or [], 'mk': mk.get(c) or {}}; continue
+        e = K.get(i)
+        if not e:
+            z = (Z0.get(d) or {}).get(c) or {}; e = K[i] = {'o': z.get('o') or [], 'mk': {k: v for k, v in z.items() if k != 'o'}, 'late': 1}
+        m['o'] = e['o']
+        if e['mk']: mk[c] = e['mk']
+        else: mk.pop(c, None)
+
 def build():
     B = (load(f'{WWW}/data/bundle.json', {}) or {}).get('docs') or {}
     A = (load(f'{WWW}/data/agones.json', {}) or {}).get('days') or {}
     O = (load(f'{WWW}/data/opap.json', {}) or {}).get('days') or {}
     days = sorted(set(k[8:] for k in B if k.startswith('coupons/')) | set(A) | set(O))
+    PRE = load(PREF, {}) or {}; Z0 = load(ODDS0, {}) or {}
     coupons, markets = {}, {}; FS = load(f'{WWW}/fsd/map.json', {}) or {}
     for d in days:
         base = B.get(f'coupons/{d}')
@@ -155,11 +178,15 @@ def build():
         ms = [m for m in dedupe(drop_night(d, ms, mk, O), mk) if not FRIENDLY(m.get('l', ''))]   # φιλικά: δεν τα έχουμε καθόλου
         ms = one_pair(d, ms, mk, {str(e.get('id', '')): str(e.get('st') or '').upper() for e in (od or {}).get('matches') or []}, FS)
         if not ms: continue
+        hold_start(d, ms, mk, max(upd), PRE, Z0)
         coupons[d] = {'date': d, 'updated': max(upd), 'source': 'ΟΠΑΠ + Agones' if od else (base or {}).get('source', ''), 'matches': sorted(ms, key=lambda m: (m.get('xo', 0), m['c']))}
         if mk: markets[d] = {'date': d, 'm': mk, 'updated': max(upd)}
     doc = {'updated': max([c['updated'] for c in coupons.values()] or ['']), 'coupons': coupons, 'markets': markets}
     tmp = OUT + '.tmp'
     json.dump(doc, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(tmp, OUT)
+    try:
+        old = min(days[-8:] or ['']); json.dump({k: v for k, v in PRE.items() if k >= old}, open(PREF + '.tmp', 'w', encoding='utf-8'), separators=(',', ':')); os.replace(PREF + '.tmp', PREF)
+    except Exception as e: print('oddsk', e)
     try: first_odds(coupons, markets)
     except Exception as e: print('odds0', e)
     return doc
@@ -184,7 +211,8 @@ def first_odds(coupons, markets):
         if d < old: continue
         z, mk = Z.get(d) or {}, (markets.get(d) or {}).get('m') or {}; n = N[d] = {}
         for m in c['matches']:
-            k = str(m['c']); e = dict(z.get(k) or z.get(str(m.get('xc') or '')) or {}); x = mk.get(k) or {}
+            k = str(m['c'])
+            e = dict(z.get(k) or z.get(str(m.get('xc') or '')) or {}); x = mk.get(k) or {}
             if not e.get('o') and len(m.get('o') or []) == 3 and all(m['o']): e['o'] = m['o']
             for q in ('dc', 'ou15', 'ou', 'ou35', 'gg'):
                 if not e.get(q) and x.get(q) and all(x[q]): e[q] = x[q]

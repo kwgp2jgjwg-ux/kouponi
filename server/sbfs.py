@@ -622,6 +622,13 @@ def lock(d, c, R, bad, ath):
         k = str(m['c']); at = cplmerge.lock_at(d, m['t'])
         if now < at or k in bad: continue
         p = prev.get(k) or prev.get(str(m.get('xc') or '')) or {}; r = R.get(k) or {}
+        ko = f"{d}T{m['t']}"
+        if now.strftime('%Y-%m-%dT%H:%M') >= ko and (not p.get('L') or (p.get('lk') or '') > ko):   # πρώτη ανάλυση μετά τη σέντρα (25/12): δεν δίνεται πρόταση για αγώνα που παίζεται ήδη
+            for f in ('ls', 'gm', 'sg'): r.pop(f, None)
+            for v in (r.get('L') or {}).values():
+                if len(v) > 3: v[3:] = [0] * len(v[3:])
+            if r.get('L'): r.update(pick=None, pp=None, odd=None, tops=None, fav=None, verdict='avoid', nopick='Μπήκε στον ΟΠΑΠ αφού είχε αρχίσει. Δεν δίνεται πρόταση.', lk=p.get('lk') or now.strftime('%Y-%m-%dT%H:%M'))
+            continue
         if p.get('L') and p.get('p'):
             if not r.get('L') and r.get('verdict') == 'pending': R[k] = r = dict(p)
             for f in LKF:

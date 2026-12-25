@@ -220,6 +220,11 @@ async function run(){
     for (const d of f('days')()) if (d >= f('ymd')(0)) for (const m of D.cp[d].matches || []){ const a = (D.sb[d] || {})[m.c]; if (!a || !a.L) continue;
       const w = new Date(d + 'T00:00:00'); w.setHours(m.t >= '11:00' ? 11 : -2); const late = (N - w) / 60000;
       if (a.lk) nk++; if (late > 45 && !a.lk) ke.push(`${d} ${m.c} ${m.t}: δεν κλείδωσε`); if (late < -1 && a.lk) ke.push(`${d} ${m.c} ${m.t}: κλείδωσε νωρίς (${a.lk})`) }
+    { const K = await J('data/oddsk.json?x=' + Date.now()) || {}, he = [], hm = N.getHours() * 60 + N.getMinutes(), t0 = f('ymd')(0); let ns = 0;   /* μετά τη σέντρα: απόδοση πριν την έναρξη, όχι ζωντανή· καμία ✅ που βγήκε μετά τη σέντρα */
+      for (const m of (D.cp[t0] || {}).matches || []){ if (+m.t.slice(0, 2) * 60 + +m.t.slice(3) + 20 > hm || !m.oid) continue; ns++; const e = (K[t0] || {})[m.oid], a = (D.sb[t0] || {})[m.c] || {}, r = f('frz')(t0, m), O = f('odds')(t0, m);
+        if (!e) he.push(`${m.c} ${m.h}: χωρίς κρατημένη απόδοση`); else if (JSON.stringify(e.o) !== JSON.stringify(m.o || [])) he.push(`${m.c} ${m.h}: ${m.o} ≠ ${e.o}`); else if (O['Over 2.5'] && (e.mk.ou || [])[0] !== O['Over 2.5']) he.push(`${m.c} ${m.h}: Over 2.5 ${O['Over 2.5']} ≠ ${(e.mk.ou || [])[0]}`);
+        if (a.lk && a.lk > t0 + 'T' + m.t && Object.values(a.L || {}).some(v => v[3])) he.push(`${m.c} ${m.h}: ✅ που βγήκε μετά τη σέντρα`) }
+      chk(!he.length, `Μετά τη σέντρα: μένει η απόδοση πριν την έναρξη, καμία πρόταση σε αγώνα που παίζεται ήδη (${ns} αγώνες σήμερα)`, he.join('\n')) }
     chk(!ke.length, `Κλείδωμα προτάσεων στις 11:00 της ημέρας: ${nk} κλειδωμένοι αγώνες`, ke.slice(0, 20).join('\n')); }
   { // ↑↓ αλλαγή απόδοσης ΟΠΑΠ από την πρώτη τιμή
     const ze = []; let nz = 0, nm = 0;
