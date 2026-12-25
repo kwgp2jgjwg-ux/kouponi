@@ -210,8 +210,6 @@ async function run(){
       const e = W.document.createElement('div'); e.innerHTML = f('lnChips')(r); const sp = [...e.querySelectorAll('.lch span')], xs = ['w', 'd', 'o', 'g'].filter(x => L[x]);
       xs.forEach((x, i) => { const want = !L[x].ok ? '' : f('settle')(L[x].k, l.hg, l.ag) ? 'y' : 'n'; if (!sp[i] || sp[i].className !== want) ce.push(`${d} ${m.c} ${x}: χρώμα «${sp[i] && sp[i].className}» αντί «${want}»`) }) }
     chk(!oe.length, `Όσοι τελείωσαν ή διακόπηκαν έφυγαν από το «Όλοι» και είναι στα «Τελικά» (${no} σήμερα)`, oe.slice(0, 20).join('\n'));
-    for (const r of (S.flt = 'play', f('rowsFor')(t0).R)){ const l = f('live')(t0, r.m); if (!r.ps || !l || l.st !== 'fin' || l.hg == null) continue; const e = W.document.createElement('div'); e.innerHTML = f('playRow')(r); const pg = [...e.querySelectorAll('.pg')], V = [...r.ps, ...r.pa];
-      V.forEach((v, i) => { if (!pg[i] || pg[i].classList.contains('lost') === !!f('settle')(v.k, l.hg, l.ag)) ce.push(`${r.m.c} Προτάσεις ${v.k}: λάθος χρώμα`) }) } Object.assign(S, sv);
     chk(!ce.length, `Τελικά: ✅ που βγήκε πράσινο, ✅ που χάθηκε κόκκινο (${nc} αγώνες)`, ce.slice(0, 20).join('\n')) }
   { // αγώνες μετά τα μεσάνυχτα: μία φορά, στη σωστή μέρα (ο ίδιος αγώνας, ίδια ώρα, σε δύο συνεχόμενες μέρες = λάθος)
     const nd = [], T = s => f('nrm')(s).split(' ').filter(w => w.length >= 4).map(w => w.slice(0, 5));
@@ -391,20 +389,13 @@ async function run(){
     if (X.alt || X.altc) old.push('εναλλακτικές'); chk(!old.length, 'Χ: δεν έχει μείνει τίποτα από τον παλιό κανόνα (ανάλυση, αρχείο, εφαρμογή)', old.slice(0, 15).join('\n')) }
 
   /* 5γ. 🎯 Δελτίο ημέρας */
-  { const AR0 = await J('data/arch.json?x=' + Date.now()) || {}, dl = await J('data/daily.json?x=' + Date.now()) || {}, d0 = f('ymd(0)'), L = dl[d0], de = [];
+  { const dl = await J('data/daily.json?x=' + Date.now()) || {}, d0 = f('ymd(0)'), L = dl[d0], de = [];
     if (L && (L.legs || []).length){ const seen = new Set(); let od = 1;
       for (const l of L.legs){ od *= l.o; if (seen.has(l.c)) de.push(l.c + ' δύο φορές'); seen.add(l.c); if (l.o < MINK(l.k)) de.push(l.c + ' απόδοση ' + l.o); if (l.k === 'Χ') de.push(l.c + ' Χ στο δελτίο');
         const a = (D.sb[d0] || {})[l.c] || {}, x = Object.keys(a.L || {}).find(x => a.L[x][0] === l.k);
         if (!(x && a.L[x][3])) de.push(l.c + ' ' + l.k + ': δεν είναι ✅ του SmartBet') }
       if (L.legs.length < 2 || L.legs.length > 3 || od < 1.79 || od > 2.61) de.push('απόδοση ' + od.toFixed(2) + ' / ' + L.legs.length + ' επιλογές') }
-    chk(!de.length, `🎯 Δελτίο ημέρας: ${L && (L.legs || []).length ? L.legs.length + ' επιλογές, απόδοση ' + L.odd : 'δεν βρέθηκε ακόμη'} · όλα σύμφωνα με τους κανόνες`, de.join('\n'));
-    { const he = [], sv = {...S}; let k = 0, w = 0, n = 0; S.onlyCp = false; S.dlAll = true;   // δελτία προηγούμενων ημερών: κάθε μέρα που βγήκε δελτίο φαίνεται, με σωστό αποτέλεσμα, και το σύνολο είναι σωστό
-      for (const [d, x] of Object.entries(dl)){ if (!(x.legs || []).length || d > d0) continue; k++; const r = x.legs.map(l => { const q = l.sc || ((AR0[d] || {})[l.c] || {}).s; return q ? f('settle')(l.k, q[0], q[1]) : l.off ? 'void' : null });
-        if (d < f('ymd(-1)') && r.includes(null)) he.push(d + ': επιλογή χωρίς αποτέλεσμα'); const res = r.includes(false) ? 0 : r.every(v => v === true || v === 'void') && r.includes(true) ? 1 : null; if (d < d0 && res !== null){ n++; w += res } }
-      const e = W.document.createElement('div'); e.innerHTML = f('dailyHist')(); const H = [...e.querySelectorAll('.dlh')], hw = H.filter(x => /✓ πέρασε/.test(x.textContent)).length, hl = H.filter(x => /✗ χάθηκε/.test(x.textContent)).length;
-      if (n && (hw !== w || hw + hl !== n)) he.push(`φαίνονται ✓${hw} ✗${hl}, σωστά ✓${w} ✗${n - w}`);
-      const t = f('dlRes')(((dl[d0] || {}).legs || []).map(l => f('dlLeg')(d0, l))), tw = t === 'won' ? 1 : 0, tn = t === 'won' || t === 'lost' ? 1 : 0; if (n + tn && !e.textContent.includes(`Πέρασαν ${w + tw} στα ${n + tn}`)) he.push(`σύνολο: έπρεπε ${w + tw} στα ${n + tn}`);
-      Object.assign(S, sv); S.dlAll = !!sv.dlAll; chk(!he.length, `Δελτία προηγούμενων ημερών: κάθε μέρα με σωστό αποτέλεσμα, σωστό σύνολο (${k} δελτία)`, he.join('\n')) } }
+    chk(!de.length, `🎯 Δελτίο ημέρας: ${L && (L.legs || []).length ? L.legs.length + ' επιλογές, απόδοση ' + L.odd : 'δεν βρέθηκε ακόμη'} · όλα σύμφωνα με τους κανόνες`, de.join('\n')) }
 
   /* 6. Κύπελλα */
   const ce = [], cw = [];

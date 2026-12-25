@@ -1171,27 +1171,11 @@ def xai_check(maxn=4):
 
 # ===== 🎯 Δελτίο ημέρας (24/12): ΜΟΝΟ από το SmartBet — οι πιο δυνατές ✅, 2-3 επιλογές, συνολική απόδοση 1.80-2.60, ο πιο πιθανός συνδυασμός =====
 DAILY_OUT = '/var/www/smartbet/data/daily.json'
-def daily_results(DL):
-    """Γράφει στο δελτίο κάθε μέρας το τελικό σκορ κάθε επιλογής (sc) ή ότι δεν παίχτηκε (off), για να μένει ο απολογισμός έναν χρόνο (25/12)."""
-    import xsys
-    A = json.load(open('/var/www/smartbet/data/arch.json', encoding='utf-8')) or {}
-    CP = (json.load(open('/var/www/smartbet/data/cpl.json', encoding='utf-8')) or {}).get('coupons') or {}; n = 0
-    for d, S in DL.items():
-        for l in (S.get('legs') or []) + ((S.get('cp') or {}).get('legs') or []):
-            if l.get('sc'): continue
-            m = xsys.cur_of(CP, d, l['c'], l.get('h'), l.get('a')) or {}
-            e = (A.get(d) or {}).get(str(m.get('c'))) or (A.get(d) or {}).get(str(l['c'])) or {}
-            if e.get('s'): l['sc'] = e['s']; l.pop('off', None); n += 1
-            elif e.get('off') in ('post', 'canc') and not l.get('off'): l['off'] = e['off']; n += 1
-    if n: json.dump(DL, open(DAILY_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(DAILY_OUT + '.tmp', DAILY_OUT)
-
 def daily_build():
     from itertools import combinations
     now = ath_now(); d = now.date().isoformat()
     try: DL = json.load(open(DAILY_OUT, encoding='utf-8')) or {}
     except Exception: DL = {}
-    try: daily_results(DL)
-    except Exception as e: print('daily_results', e)
     old = DL.get(d) or {}
     began = lambda S: bool(S and S.get('legs') and any(now.replace(tzinfo=None) >= datetime.strptime(f"{d} {l['t']}", '%Y-%m-%d %H:%M') for l in S['legs']))
     # ξεκίνησε ήδη κάποια επιλογή: το δελτίο μένει όπως ήταν (για να κριθεί) — χωριστά για «όλοι» και «μόνο κουπόνι»
@@ -1246,7 +1230,7 @@ def daily_build():
     elif all(in_cp(l) for l in new['legs']) and new['legs']: new['cp'] = {k: v for k, v in new.items() if k != 'cp'}
     else: new['cp'] = slip([l for l in pool if in_cp(l)])
     DL[d] = new
-    DL = {k: v for k, v in DL.items() if k >= (now.date() - timedelta(days=365)).isoformat()}
+    DL = {k: v for k, v in DL.items() if k >= (now.date() - timedelta(days=30)).isoformat()}
     json.dump(DL, open(DAILY_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(DAILY_OUT + '.tmp', DAILY_OUT)
 
 AIUP = {}
