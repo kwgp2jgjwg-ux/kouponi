@@ -276,8 +276,10 @@ async function run(){
         for (const r of f('rowsFor')(d).R){ nv++; if (isX(r.m)) ce.push(`${d} ${flt}${gv ? '/' + gv : ''}: ${r.m.h}–${r.m.a} εκτός κουπονιού`) } }
       const dl = f('dailyOf')(d); for (const l of (dl && dl.legs) || []){ nv++; if (xOf(d, l.c)) ce.push(`${d} Δελτίο ημέρας: ${l.h}–${l.a} εκτός κουπονιού`) }
       for (const l of f('favAiLegs')(d, true)){ nv++; if (xOf(d, l.c)) ce.push(`${d} AI ομάδων: ${l.h}–${l.a} εκτός κουπονιού`) }
-      const xh = f('xTabHtml')(); if (/όλοι οι αγώνες/.test(xh)) ce.push(`${d} Χ: φαίνεται το σύστημα «όλοι οι αγώνες»`);
-      if (/<div class="x">εκτός<br>κουπ\.<\/div>/.test(xh)) ce.push(`${d} Χ: αγώνας εκτός κουπονιού`) }
+      for (const v of ['day', 'all', 'sys']){ S.xV = v; S.xDone = true; const xh = f('xTabHtml')();
+        if (/<div class="x">εκτός<br>κουπ\.<\/div>/.test(xh)) ce.push(`${d} Χ (${v}): αγώνας εκτός κουπονιού`);
+        for (const q of xh.matchAll(/data-open="(\d{4}-\d\d-\d\d)\|(\d+)"/g)) if (+q[2] >= 100000) ce.push(`${d} Χ (${v}): ${q[2]} εκτός κουπονιού`) }
+      S.xV = 'day'; S.xDone = false }
     for (const v of ['sb', 'ai']){ S.resV = v; S.resFav = false; f('renderRes')(); const O = f(v === 'sb' ? 'resSB' : 'resAI')();
       const shown = Object.values(O).flat().filter(r => !r.x).length, rows = W.document.querySelectorAll('#main .rres .m').length;
       if (Object.values(O).flat().some(r => r.x) && rows !== shown) ce.push(`Απολογισμός ${v}: με «Μόνο κουπόνι» δείχνει ${rows} αγώνες αντί για ${shown}`) }
@@ -361,10 +363,17 @@ async function run(){
         if (onlyCp && l.x) xe.push(`${nm} ${l.c}: αγώνας εκτός κουπονιού`);
         const m = (D.cp[l.d]?.matches || []).find(x => x.c === l.c); if (m && m.o && now < l.ko && Math.abs(m.o[1] - l.o) > 0.25) xe.push(`${nm} ${l.c}: απόδοση άλλαξε ${l.o} → ${m.o[1]}`) }
       const locked = legs.some(l => now >= l.ko);
-      if (!locked){ const best = (X.top || []).filter(r => (!onlyCp || !r.x) && (() => { const m = (D.cp[r.d]?.matches || []).find(x => x.c === r.c); return m && now < new Date(r.d + 'T' + m.t + ':00+02:00').getTime() / 1000 })()).sort((a, b) => b.sc - a.sc || a.o - b.o).slice(0, 6).map(r => r.d + '|' + r.c).sort().join();
-        if (best && best !== legs.map(l => l.d + '|' + l.c).sort().join()) xe.push(nm + ': δεν είναι οι 6 καλύτεροι κατά τον βαθμό');
+      if (!locked){ const kd = onlyCp ? 'cp' : 'all', used = new Set([...(X.run || []), ...(X.hist || [])].filter(r => r.kind === kd).flatMap(r => r.legs.map(l => l.d + '|' + l.c)));
+        const best = (X.all || []).filter(r => (!onlyCp || !r.x) && r.ko > now && !used.has(r.d + '|' + r.c)).sort((a, b) => b.px - a.px || b.sc - a.sc || a.o - b.o).slice(0, 6).map(r => r.d + '|' + r.c).sort().join();
+        if (best && best !== legs.map(l => l.d + '|' + l.c).sort().join()) xe.push(nm + ': δεν είναι οι 6 πιο δυνατοί που δεν παίζονται σε άλλο σύστημα');
         for (const l of legs) if (vet(l)) xe.push(`${nm} ${l.c}: το AI τον έχει αφαιρέσει`) }
       return `${nm}: 6 αγώνες${locked ? ', κλειδωμένο' : ''}` };
+    { const U = {}, st = X.stake, C = f('sysRet'); if (st !== 0.25) xe.push('στήλη ' + st + ' € αντί 0,25 €');   // κάθε Χ σε ένα σύστημα, αποτελέσματα και χρήματα σωστά
+      for (const r of [...(X.run || []), ...(X.hist || []), ...[X.sys, X.sysc].filter(Boolean)]) for (const l of r.legs){ const k = r.kind + '|' + l.d + '|' + l.c; if (U[k]) xe.push(`${l.h}–${l.a}: σε δύο συστήματα`); U[k] = 1;
+        const m = f('mFind')(l.d, l.c), lv = m && f('live')(l.d, m); if (lv && lv.st === 'fin' && lv.hg != null && Date.now() - f('koMs')(l.d, m) > 3.5 * 3600e3 && r !== X.sys && r !== X.sysc && l.r !== (lv.hg === lv.ag ? 'hit' : 'miss')) xe.push(`σύστημα ${r.id} ${l.h}–${l.a}: ${lv.hg}-${lv.ag} αλλά γράφει ${l.r}`) }
+      for (const h of X.hist || []){ const ret = C(h.legs.filter(l => l.r !== 'miss').map(l => l.r === 'void' ? 1 : l.o), 3); if (Math.abs(ret - h.ret) > 0.02) xe.push(`σύστημα ${h.id}: επιστροφή ${h.ret} ≠ ${ret.toFixed(2)}`) }
+      for (const l of X.all || []) if (!l.n) xe.push(`${l.h}–${l.a}: χωρίς ώρα που πρωτοβγήκε (ΝΕΟ)`);
+      const sv = {...S}; S.flt = 'x'; S.day = f('ymd(0)'); S.onlyCp = false; for (const v of ['day', 'all', 'sys']){ S.xV = v; try{ const h = f('xTabHtml')(); if (/NaN|undefined|null/.test(h)) xe.push('καρτέλα Χ ' + v + ': ' + h.match(/.{0,40}(NaN|undefined|null).{0,20}/)[0]) }catch(e){ xe.push('καρτέλα Χ ' + v + ': σφάλμα ' + e.message) } } Object.assign(S, sv); S.xV = sv.xV || 'day' }
     const s1 = sysChk(X.sys, 'Σύστημα (όλοι)', false), s2 = sysChk(X.sysc, 'Σύστημα (κουπόνι)', true);
     for (const [d, v] of Object.entries(X.day || {})) if (v){ if (v.px === undefined && now >= v.ko) oldLock.push(`Χ ημέρας ${d}`); else if (!(v.px >= 30)) xe.push(`Χ ημέρας ${d}: πιθανότητα ${v.px}%`); if (now < v.ko && vet(v)) xe.push(`Χ ημέρας ${d}: το AI τον έχει αφαιρέσει`) }
     chk(!xe.length, `Χ: Χ της ημέρας και συστήματα 3-4-5-6 σωστά · ${s1} · ${s2}`, xe.join('\n'));
@@ -374,8 +383,8 @@ async function run(){
       add(aw.length ? 'warn' : 'ok', 'Χ: το AI ελέγχει τους 10 καλύτερους (όλων και του κουπονιού) πριν την έναρξη', aw.join('\n')) }
     for (const d of Object.keys(D.sb)) for (const [c, a] of Object.entries(D.sb[d] || {})) if (a && (a.xs || (a.ls || {}).x)) old.push(`${d} ${c}`);
     for (const [d, M] of Object.entries(AR)) for (const [c, e] of Object.entries(M || {})) if (e && (e.xs || (e.ls || {}).x || (e.ai || {}).x)) old.push(`αρχείο ${d} ${c}`);
-    for (const n of ['xRule', 'xSysHtml', 'xCands', 'X_NOTE', 'xCounts']) if (g(`typeof ${n}`) !== 'undefined') old.push('εφαρμογή: ' + n);
-    chk(!old.length, 'Χ: δεν έχει μείνει τίποτα από τον παλιό κανόνα (ανάλυση, αρχείο, εφαρμογή)', old.slice(0, 15).join('\n')) }
+    for (const n of ['xRule', 'xSysHtml', 'xCands', 'X_NOTE', 'xCounts', 'xSysBlock', 'XSYS_NM']) if (g(`typeof ${n}`) !== 'undefined') old.push('εφαρμογή: ' + n);
+    if (X.alt || X.altc) old.push('εναλλακτικές'); chk(!old.length, 'Χ: δεν έχει μείνει τίποτα από τον παλιό κανόνα (ανάλυση, αρχείο, εφαρμογή)', old.slice(0, 15).join('\n')) }
 
   /* 5γ. 🎯 Δελτίο ημέρας */
   { const dl = await J('data/daily.json?x=' + Date.now()) || {}, d0 = f('ymd(0)'), L = dl[d0], de = [];

@@ -5,10 +5,9 @@
         30-31% → ~31% (★)· όλοι οι αγώνες ~26%. Περίπου 10-15 Χ στους 200 αγώνες. Το παλιό όριο «απόδοση Χ ≤ 3.00» διαγράφηκε.
 Βήμα 2: σειρά από το πιο πιθανό (ισοβαθμία: βαθμός ισορροπίας / ισοπαλιών ομάδων / προϊστορίας).
 Βήμα 3: το AI ελέγχει τους 10 καλύτερους και ΜΟΝΟ αφαιρεί όσους έχουν σοβαρό λόγο εναντίον (data/xai.json).
-Βγάζει: «Χ της ημέρας» (ο καλύτερος κάθε μέρας) και δύο «Συστήματα Χ 3-4-5-6»: τους 6 καλύτερους από όλους τους αγώνες
-(και εκτός κουπονιού) και τους 6 καλύτερους μόνο από το κουπόνι του πρακτορείου.
-Μετά τη σέντρα ό,τι έχει βγει μένει όπως ήταν (κλειδωμένο) για να φαίνεται τι έπιασε· όταν τελειώσει πάει στο ιστορικό
-(μέτρηση: πόσα Χ πιάνει ο τρόπος). Αποτελέσματα από το αρχείο απολογισμού (arch.json)."""
+Βγάζει: «Χ της ημέρας» (ο καλύτερος κάθε μέρας), τη λίστα με όλα τα προτεινόμενα Χ, και συστήματα 3-4-5-6 με τους 6 καλύτερους
+(ένα από όλους τους αγώνες, ένα μόνο από το κουπόνι). Σύστημα: επόμενο → κλειδώνει στην πρώτη σέντρα → παίζεται → ιστορικό με επιστροφή.
+Αποτελέσματα από το αρχείο απολογισμού (arch.json)."""
 import json, os
 from datetime import datetime, timedelta, timezone
 from itertools import combinations
@@ -21,6 +20,7 @@ PX_MIN = 30          # βήμα 1: πιθανότητα Χ 30%+
 PX_TOP = 33          # ★★★ από 33%, ★★ 31-33%, ★ 30-31%
 SYS_N = 6            # σύστημα 3-4-5-6 από 6 αγώνες
 SYS_K = (3, 4, 5, 6)
+STAKE = 0.25         # € ανά στήλη (42 στήλες = 10,50 €)
 AI_TOP = 15          # πόσους καλύτερους ελέγχει το AI
 # κλίμακες (μέσος, τυπική απόκλιση) από τη δοκιμή στους υποψήφιους (Χ ≤ 3.00) 2019-2025
 Z = {'bal': (-0.0984, 0.0699), 'mkt': (0.3107, 0.0112), 'teams': (0.2929, 0.0747), 'h2h': (0.326, 0.2214)}
@@ -109,21 +109,21 @@ def cols():
 
 KEYS = ('d', 'c', 't', 'h', 'a', 'l', 'x', 'o', 'px', 'g', 'sc', 'ko')
 
-def sys_step(X, S, pool, A, ts, now, kind):
-    """Ένα σύστημα 3-4-5-6: κλειδώνει στην πρώτη σέντρα· όταν τελειώσει πάει στο ιστορικό (kind: all / cp)."""
-    if S:
-        for l in S['legs']: l['r'] = res_of(A, l)
-        locked = any(l['ko'] <= ts for l in S['legs'])
-        done = all(l['r'] for l in S['legs']) or all(ts > l['ko'] + 36 * 3600 for l in S['legs'])
-        if locked and done:
-            hits = sum(1 for l in S['legs'] if l['r'] == 'hit')
-            X.setdefault('hist', []).append({**S, 'kind': kind, 'hits': hits, 'cols': cols(), 'ret': payout(S['legs']), 'end': now.strftime('%Y-%m-%dT%H:%M')})
-            S = None
-        elif not locked: S = None
-    if not S and len(pool) >= SYS_N:
-        S = {'id': now.strftime('%Y%m%d%H%M'), 'kind': kind, 'legs': [{k: r[k] for k in KEYS} for r in pool[:SYS_N]]}
-        for l in S['legs']: l['r'] = None
-    return S
+def sys_step(X, key, kind, pool, A, ts, now):
+    """Συστήματα 3-4-5-6 (25/12). Το «επόμενο» (X[key]) αλλάζει μέχρι την πρώτη σέντρα του· τότε κλειδώνει και πάει σε όσα παίζονται (X['run']).
+    Όταν τελειώσουν όλοι οι αγώνες του πάει στο ιστορικό (X['hist']). Κάθε Χ μπαίνει σε ένα μόνο σύστημα του ίδιου είδους (all / cp)."""
+    RUN = X.setdefault('run', []); S = X.get(key)
+    if S and any(l['ko'] <= ts for l in S['legs']): S['kind'] = kind; RUN.append(S); S = None
+    for R in [r for r in RUN if r['kind'] == kind]:
+        for l in R['legs']: l['r'] = res_of(A, l)
+        if all(l['r'] or ts > l['ko'] + 36 * 3600 for l in R['legs']):
+            for l in R['legs']: l['r'] = l['r'] or 'void'   # διακοπή / χωρίς αποτέλεσμα 36 ώρες μετά: απόδοση 1.00
+            RUN.remove(R)
+            X.setdefault('hist', []).append({**R, 'hits': sum(1 for l in R['legs'] if l['r'] == 'hit'), 'cols': cols(), 'ret': payout(R['legs']), 'end': now.strftime('%Y-%m-%dT%H:%M')})
+    used = {(l['d'], str(l['c'])) for R in RUN + (X.get('hist') or []) if R['kind'] == kind for l in R['legs']}
+    free = [r for r in pool if (r['d'], str(r['c'])) not in used]
+    X[key] = {'id': now.strftime('%Y%m%d%H%M'), 'kind': kind, 'legs': [{**{k: r[k] for k in KEYS}, 'r': None} for r in free[:SYS_N]]} if len(free) >= SYS_N else None
+    X['free_' + kind] = len(free)
 
 def build(now=None):
     now = now or datetime.now(timezone.utc); ts = now.timestamp()
@@ -131,7 +131,7 @@ def build(now=None):
     A = load(f'{WWW}/data/arch.json', {}) or {}
     VETO = load(XAI, {}) or {}
     X = load(OUT, {}) or {}
-    for S in (X.get('sys'), X.get('sysc')):
+    for S in [X.get('sys'), X.get('sysc')] + (X.get('run') or []):
         for l in (S or {}).get('legs') or []: relink(CP, l)
     for K in ('day', 'dayc'):
         for v in (X.get(K) or {}).values():
@@ -146,14 +146,10 @@ def build(now=None):
     vet = lambda r: ((VETO.get(r['d']) or {}).get(str(r['c'])) or [0])[0] == 1
     ok = [r for r in C if not vet(r)]
     up = [r for r in ok if r['ko'] > ts]
-    # ---- Σύστημα 3-4-5-6: κλειδώνει στην πρώτη σέντρα· μετά το τέλος πάει στο ιστορικό ----
-    # δύο συστήματα: 'sys' από όλους τους αγώνες (και εκτός κουπονιού) και 'sysc' μόνο από το κουπόνι
-    for key, ak, kind, pool in (('sys', 'alt', 'all', up), ('sysc', 'altc', 'cp', [r for r in up if not r['x']])):
-        S = sys_step(X, X.get(key), pool, A, ts, now, kind)
-        X[key] = S
-        inS = {(l['d'], l['c']) for l in (S or {}).get('legs') or []}
-        # εναλλακτικές: όταν κάποιοι αγώνες του συστήματος άρχισαν, οι επόμενοι καλύτεροι που δεν έχουν αρχίσει
-        X[ak] = [{k: r[k] for k in KEYS} for r in pool if (r['d'], r['c']) not in inS][:SYS_N] if S and any(l['ko'] <= ts for l in S['legs']) else []
+    # ---- Συστήματα 3-4-5-6: 'sys' από όλους τους αγώνες (και εκτός κουπονιού), 'sysc' μόνο από το κουπόνι ----
+    for key, kind, pool in (('sys', 'all', up), ('sysc', 'cp', [r for r in up if not r['x']])): sys_step(X, key, kind, pool, A, ts, now)
+    for k in ('alt', 'altc'): X.pop(k, None)   # οι «Εναλλακτικές» καταργήθηκαν (25/12)
+    X['stake'] = STAKE
     X['cols'] = cols()
     # ---- Χ της ημέρας: ο καλύτερος κάθε μέρας· κλειδώνει στη σέντρα του ----
     D = X.get('day') or {}
@@ -180,7 +176,11 @@ def build(now=None):
     old = [l for l in X.get('all') or [] if l['d'] >= today and l['ko'] <= ts]
     oldk = {(l['d'], l['c']) for l in old}
     AL = old + [{k: r[k] for k in KEYS} for r in up if (r['d'], r['c']) not in oldk]
-    for l in AL: l['r'] = res_of(A, l)
+    # πότε πρωτοβγήκε κάθε Χ, για το «ΝΕΟ» στην εφαρμογή
+    N0 = X.get('n0') or {}; N1 = {}
+    for l in AL:
+        l['r'] = res_of(A, l); k = f"{l['d']}|{l['h']}|{l['a']}"; l['n'] = N1[k] = N0.get(k) or int(ts)
+    X['n0'] = {**{k: v for k, v in N0.items() if k[:10] >= today}, **N1}; X['ts'] = int(ts)
     X['all'] = sorted(AL, key=lambda l: (-l['px'], -l['sc'], l['o']))
     # ---- Αρχείο όλων των υποψήφιων Χ (30%+): κλειδώνει στη σέντρα, για στατιστικά κουπόνι / εκτός ----
     CL = X.get('cl') or {}
