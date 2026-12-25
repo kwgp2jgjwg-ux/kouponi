@@ -332,6 +332,7 @@ AI7_PROMPT = """Είσαι Έλληνας αναλυτής ποδοσφαίρο�
 - «g» Γκολ-Γκολ: GG (σκοράρουν και οι δύο) ή NG
 Η πιθανότητα να είναι ρεαλιστική: η νίκη σπάνια ξεπερνά το 80%, η διπλή ευκαιρία το 92%.
 Στο «why» γράψε 1-2 σύντομες προτάσεις με τα 2-3 πιο σημαντικά ποδοσφαιρικά στοιχεία. Μην αναφέρεις πηγές, αποδόσεις ή ότι είσαι AI.
+Οι ομάδες είναι θηλυκού γένους: «η Έβερτον», «της Μπέρνλι», «είναι αήττητη»· εξαίρεση όσες είναι αρσενικές στα ελληνικά («ο Ολυμπιακός», «ο Άρης», «ο ΠΑΟΚ») και όσες λέγονται στον πληθυντικό («οι Ρέιντζερς»).
 Δώσε την απάντηση ΠΑΝΤΑ καλώντας το εργαλείο «prognosi4» (χωρίς άλλο κείμενο)."""
 def _ln(keys, what): return {'type': 'object', 'required': ['k', 'pc'], 'description': what, 'properties': {
     'k': {'type': 'string', 'enum': keys}, 'pc': {'type': 'integer', 'minimum': 0, 'maximum': 100}}}
@@ -484,7 +485,7 @@ AI_RESERVE = 0.70   # $ που μένουν για ό,τι ζητάει ο χρ�
 def ai_auto():
     """Γνώμη AI για κάθε αγώνα σήμερα και αύριο, μόνη της: μία κρίση, μόνο από τα στοιχεία του API, χωρίς internet.
     Σειρά: σήμερα, μετά αύριο· πρώτα όσοι έχουν ✅ του SmartBet, μετά όσοι έχουν κωδικό."""
-    import apif
+    import apif, artho
     J = lambda p: (json.load(open(p, encoding='utf-8')) or {}) if os.path.exists(p) else {}
     CP = J('/var/www/smartbet/data/cpl.json').get('coupons') or {}; now = ath_now().replace(tzinfo=None); T = []
     left = lambda d, t: (datetime.strptime(f'{d} {t}', '%Y-%m-%d %H:%M') - now).total_seconds() / 60
@@ -492,7 +493,10 @@ def ai_auto():
         ALL = J(AI_OUT); n = 0
         for d in [x for x in ALL if x >= now.date().isoformat()]:
             for c, e in list(ALL[d].items()):
-                if (e or {}).get('v', 0) < AIV and left(d, (e or {}).get('t') or '23:59') > 0: del ALL[d][c]; n += 1
+                if (e or {}).get('v', 0) < AIV and left(d, (e or {}).get('t') or '23:59') > 0: del ALL[d][c]; n += 1; continue
+                if e and e.get('why') and not e.get('na'):   # σωστό άρθρο στις ομάδες, και σε όσα γράφτηκαν ήδη
+                    w = artho.fix(e['why'], e.get('h'), e.get('a'))
+                    if w != e['why']: e['why'] = w; n += 1
         if n: json.dump(ALL, open(AI_OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(AI_OUT + '.tmp', AI_OUT)
     for i in (0, 1):
         d = (now.date() + timedelta(days=i)).isoformat(); SB = J(f'/var/www/smartbet/data/sb_{d}.json').get('m') or {}; G = ALL.get(d) or {}
@@ -517,7 +521,7 @@ def ai_auto():
         L = ai_lines(d, c, j) if j else {}
         if err or len(L) < 4: print('ai-auto', d, c, err or 'ελλιπής απάντηση'); continue
         top = sorted((AI4_ORDER[x], -v[1], x) for x, v in L.items() if v[2])
-        r = {'L': L, 'k': L[top[0][2]][0] if top else None, 'pc': L[top[0][2]][1] if top else None, 'why': str(j.get('why') or '')[:400],
+        r = {'L': L, 'k': L[top[0][2]][0] if top else None, 'pc': L[top[0][2]][1] if top else None, 'why': artho.fix(str(j.get('why') or '')[:400], m['h'], m['a']),
              'h': m['h'], 'a': m['a'], 't': m['t'], 'l': m['l'], 'v': AIV, 'at': now.strftime('%Y-%m-%dT%H:%M')}
         ai_save(d, c, r)
     return len(T)

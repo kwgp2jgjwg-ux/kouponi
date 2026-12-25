@@ -434,7 +434,9 @@ async function run(){
     const sb = [...sh.querySelectorAll('.sec')].find(x => /SmartBet/.test((x.querySelector('h4') || {}).textContent || '')), st = sb ? sb.innerText : '';
     if (/Φόρμα|Μεταξύ τους|Προϊστορία|📊 .*\d+ος/.test(st.replace(/^📊 SmartBet/, ''))) se.push('καρτέλα ' + m.c + ': φόρμα/προϊστορία/βαθμολογία και μέσα στο κουτί SmartBet');
     if (/Αν έπρεπε|αν έπαιζες|όριο \d|χωρίς απόδοση ΟΠΑΠ/i.test(t)) se.push('καρτέλα ' + m.c + ': παλιά φράση «' + t.match(/Αν έπρεπε|αν έπαιζες|όριο \d|χωρίς απόδοση ΟΠΑΠ/i)[0] + '»');
-    if (new RegExp('(της|του) (' + [m.h, m.a].map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![α-ωά-ώ])').test(t.replace(/του αγώνα|του ΟΠΑΠ/g, ''))) se.push('καρτέλα ' + m.c + ': «της/του» πριν από όνομα ομάδας');
+    if (new RegExp('(της|του) (' + [m.h, m.a].map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![α-ωά-ώ])').test([...sh.querySelectorAll('.why')].reduce((q, x) => /^\s*Γιατί:/.test(x.innerText) ? q.split(x.innerText).join(' ') : q, t).replace(/του αγώνα|του ΟΠΑΠ/g, ''))) se.push('καρτέλα ' + m.c + ': «της/του» πριν από όνομα ομάδας');
+    { const ae = f('aiOf')(d, m), nm = [m.h, m.a].filter(x => !/(ός|ος|ής|ης|άς|ας|ων|ών)(?=\s|$)|ΠΑΟΚ|ΟΦΗ|ΠΑΣ|ΑΠΟΕΛ|ΟΦΙ|ΑΟΚ/.test(x));   /* κείμενο AI: «η/της» ομάδα, όχι «ο/το/του» */
+      const w = nm.length && ae && !ae.na && new RegExp('(^|[^α-ωά-ώΑ-Ω])([Οο]|[Ττ]ο|[Ττ]ον|[Ττ]ου|[Σσ]το|[Σσ]τον) (' + nm.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![α-ωά-ώ])').exec(ae.why || ''); if (w) se.push('καρτέλα ' + m.c + ': λάθος άρθρο στο κείμενο του AI «' + w[0].trim() + '»') }
     const L = f('linesOf')(f('frz')(d, m)); if (L) for (const x of ['w', 'd', 'o', 'g']) if (L[x] && !st.includes(Math.round(L[x].p * 100) + '%')) se.push('καρτέλα ' + m.c + ': η γραμμή ' + x + ' λείπει από το κουτί SmartBet') }
   const rv = S.resV;
   for (const tab of ['slip','lad','stats','res','res:x','res:ai']){ const [tb, v] = tab.split(':'); S.tab = tb; if (v) S.resV = v; else if (tb === 'res') S.resV = 'sb'; try{ f('render')() }catch(e){ se.push('καρτέλα ' + tab + ': σφάλμα ' + e.message); continue }
