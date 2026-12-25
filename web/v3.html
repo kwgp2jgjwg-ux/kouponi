@@ -363,7 +363,7 @@ function rowsFor(d){
 }
 function scoreHtml(d, m){const l = live(d, m); if (!l || l.st === 'sched') return ''; if (OFF[l.st]) return ` <span class="off">${OFF[l.st]}${l.st === 'abn' && l.hg != null ? ` ${l.hg}-${l.ag}` : ''}</span>`; const s = `${l.hg}-${l.ag}`;
   return l.st === 'fin' ? ` <span class="ft">${s} τελ.</span>` : ` <span class="live">${s} ${l.st==='ht'?'ημ.':esc(mn(l.min))}</span>`}
-function whyTxt(w){return String(w||'').replace(/ στο Flashscore/g,'').replace('δεν υπάρχει','δεν υπάρχουν στοιχεία για τον αγώνα').replace('το Flashscore δεν έχει','δεν υπάρχει')}
+function whyTxt(w){return String(w||'').replace(/ στο Flashscore/g,'').replace('δεν υπάρχει','δεν υπάρχουν στοιχεία για τον αγώνα').replace('το Flashscore δεν έχει','δεν υπάρχει').replace(/ ?Flashscore/g, '')}
 function noPick(r){const a = r.a, w = (a && a.why) || '';
   if (a && a.verdict === 'avoid') return 'χωρίς πρόταση';
   if (/δεν υπάρχει στο Flashscore/.test(w)) return 'δεν υπάρχουν στοιχεία';

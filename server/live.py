@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 OUT = os.environ.get('SB_OUT', '/var/www/smartbet/live.json')
 UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
-ROW = re.compile(r'<span(?: class="(live)")?>((?:(?!</span>|</?a\b|<h4).)*)</span>((?:[^<]|<img[^>]*>)*)<a href="/match/([A-Za-z0-9]+)/[^"]*"(?: class="([^"]*)")?>([^<]*)</a>', re.S)   # στο span μπορεί να έχει και ετικέτες: «14:00<br>Abandoned» (25/12)
+ROW = re.compile(r'<span(?:\s[^>]*?class="([^"]*)")?[^>]*>((?:(?!</span>|</?a\b|<h4).)*)</span>((?:[^<]|<img[^>]*>)*)<a href="/match/([A-Za-z0-9]+)/[^"]*"(?: class="([^"]*)")?>([^<]*)</a>', re.S)   # στο span μπορεί να έχει και ετικέτες: «14:00<br>Abandoned» (25/12)
 COMP = re.compile(r'<h4>([^<]*)')
 
 def athens_now():
@@ -44,7 +44,7 @@ def parse(page):
     for _, kind, m in tokens:
         if kind == 'c':
             comp = html.unescape(m.group(1)).strip(); continue
-        live_cls, span, teams, mid, cls, score = m.groups(); cls = next((x for x in ('live', 'fin', 'sched') if x in (cls or '').split()), 'live' if live_cls else 'sched')
+        live_cls, span, teams, mid, cls, score = m.groups(); live_cls = 'live' in (live_cls or '').split(); cls = next((x for x in ('live', 'fin', 'sched') if x in (cls or '').split()), 'live' if live_cls else 'sched')
         teams = html.unescape(re.sub(r'<[^>]+>', '', teams)).strip()
         if ' - ' not in teams: continue
         h, a = teams.split(' - ', 1)

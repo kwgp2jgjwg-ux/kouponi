@@ -254,9 +254,9 @@ async function run(){
   { const og = ['leanOf', 'aiNo', 'aiMark', 'resList', 'MK_NOTE', 'LEAN_K', 'critHtml'].filter(n => g(`typeof ${n}`) !== 'undefined');
     chk(!og.length, 'Δεν έχει μείνει τίποτα από τους παλιούς κανόνες («αν έπαιζες κάτι», παλιά κρίση λιστών AI)', og.join(', ')) }
   { const fe2 = [], fe3 = [];   // «Όλοι» σήμερα/αύριο χωρίς τελικά· «Τελικά» μόνο τελικά
-    for (const d of days){ S.day = d; S.flt = 'all'; for (const r of f('rowsFor')(d).R) if (f('isFin')(d, r.m)) fe2.push(d + ' ' + r.m.c);
-      S.flt = 'fin'; for (const r of f('rowsFor')(d).R) if (!f('isFin')(d, r.m)) fe3.push(d + ' ' + r.m.c) }
-    chk(!fe2.length && !fe3.length, '«Όλοι»: μόνο αγώνες που δεν τελείωσαν · «🏁 Τελικά»: μόνο αγώνες που τελείωσαν', fe2.concat(fe3).join('\n')) }
+    for (const d of days){ S.day = d; S.flt = 'all'; for (const r of f('rowsFor')(d).R) if (f('isOver')(d, r.m)) fe2.push(d + ' ' + r.m.c);
+      S.flt = 'fin'; for (const r of f('rowsFor')(d).R) if (!f('isOver')(d, r.m)) fe3.push(d + ' ' + r.m.c) }
+    chk(!fe2.length && !fe3.length, '«Όλοι»: μόνο αγώνες που δεν τελείωσαν · «🏁 Τελικά»: μόνο όσοι τελείωσαν ή διακόπηκαν', fe2.concat(fe3).join('\n')) }
   { // 🔴 Live: ίδιοι αγώνες με όσους δείχνει σε εξέλιξη το ζωντανό σκορ· κανένας αγώνας «χαμένος» (άρχισε, χωρίς σκορ)
     const le = [], lost = [], now = Date.now(); let ln = 0; const d0 = f('ymd')(0);
     for (const d of days){ S.day = d; S.flt = 'live';
