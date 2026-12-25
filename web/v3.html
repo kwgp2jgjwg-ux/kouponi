@@ -327,19 +327,16 @@ function rowsFor(d){
       const top = r => r.ps.length ? 1 + Math.max(...r.ps.map(v => v.p)) : Math.max(...r.pa.map(v => v.p));
       const by = (p, q) => p.m.t.localeCompare(q.m.t) || top(q) - top(p);
       return {R: o.filter(r => !isOver(d, r.m)).sort(by), done: o.filter(r => isOver(d, r.m)).sort(by), sum: playSum(d, o), note: ''}}
-    case 'win': case 'goals': {   // μόνο τα πράσινα, από όλες τις μέρες του κουπονιού, με τη σειρά που παίζονται (23/12)
+    case 'win': case 'goals': {   // μόνο τα πράσινα, της μέρας που πατάς πάνω, με τη σειρά που παίζονται (25/12)
       const x = S.flt === 'win' ? 'w' : S.gView === 'gg' ? 'g' : 'o', o = [], may = [], fd = [];
-      for (const dd of days().filter(z => z >= ymd(0))){
-        let RR = (D.cp[dd]?.matches || []).map(m => frz(dd, m));
-        if (S.onlyCp) RR = RR.filter(r => !isX(r.m));
-        if (S.q){const q = S.q.toLowerCase(); RR = RR.filter(r => (r.m.h+' '+r.m.a+' '+r.m.l+' '+r.m.c).toLowerCase().includes(q))}
-        for (const r of RR){if (isOver(dd, r.m)){const q = dd === ymd(0) && linesOf(r); if (q && q[x] && q[x].ok) fd.push({...r, x, ln: q[x]}); continue} const L = linesOf(r); if (!L || !L[x]) continue; const v = L[x];
-          if (v.ok) o.push({...r, x, ln: v, sec: dd});
-          // 🟡 Πιθανά, μόνο στο Γκολ-Γκολ: 62-65% (gm, από τον server)· δεν μετράνε πουθενά ως πρόταση
-          else if (x === 'g' && (r.a || {}).gm && !started(dd, r.m)) may.push({...r, x, ln: v, sec: 'm' + dd})}}
+      for (const r of R){const L = linesOf(r), v = L && L[x]; if (!v) continue;
+        if (isOver(d, r.m)){if (v.ok) fd.push({...r, x, ln: v}); continue}
+        if (v.ok) o.push({...r, x, ln: v});
+        // 🟡 Πιθανά, μόνο στο Γκολ-Γκολ: 62-65% (gm, από τον server)· δεν μετράνε πουθενά ως πρόταση
+        else if (x === 'g' && (r.a || {}).gm && !started(d, r.m)) may.push({...r, x, ln: v, sec: 'm'})}
       for (const l of [o, may, fd]) l.sort((p, q) => p.d.localeCompare(q.d) || p.m.t.localeCompare(q.m.t) || p.m.c - q.m.c);
       const K = fd.map(r => {const l = live(r.d, r.m); return isFin(r.d, r.m) && l.hg != null ? settle(r.ln.k, l.hg, l.ag) : null}).filter(z => z !== null);
-      return {R: [...o, ...may], done: fd, sum: K.length ? `Σήμερα, βγήκαν: <b>${K.filter(Boolean).length} από ${K.length}</b>` : '', note: ''}}
+      return {R: [...o, ...may], done: fd, sum: K.length ? `${esc(dayLbl(d))}, βγήκαν: <b>${K.filter(Boolean).length} από ${K.length}</b>` : '', note: ''}}
     case 'x': return {R: [], note: ''};   // η καρτέλα Χ έχει δική της σελίδα (xTabHtml)
     case 'fav': return {R: R.filter(r => fav(r.m.h) || fav(r.m.a)), note: (S.favs.length ? 'Οι αγώνες των ομάδων που ακολουθείς. Προσθέτεις ομάδα με το ☆ μέσα στον αγώνα.' : 'Δεν ακολουθείς ακόμη ομάδες. Άνοιξε έναν αγώνα και πάτα ☆ δίπλα στην ομάδα.') + (ls.get('favImp', false) ? '' : '<br><button class="btn" data-favimp="1" style="margin-top:8px">⭐ Φέρε τις ομάδες της παλιάς εφαρμογής</button>')};
     case 'live': {const L = R.filter(r => {const l = live(d, r.m); return l && (l.st === 'live' || l.st === 'ht')});
@@ -445,7 +442,7 @@ function renderGames(){
    ${S.flt === 'goals' ? `<div class="chips"><button data-gv="over" aria-pressed="${S.gView!=='gg'}">Over/Under 2.5</button><button data-gv="gg" aria-pressed="${S.gView==='gg'}">Γκολ-Γκολ</button></div>` : ''}
    ${S.flt === 'fav' && S.favs.length ? `<div class="chips"><button data-favv="day" aria-pressed="${S.favView!=='all'}">Αγώνες ημέρας</button><button data-favv="all" aria-pressed="${S.favView==='all'}">Όλες οι ομάδες (${favMain().length})</button></div>` : ''}
    ${S.flt === 'play' ? `<div class="chips xnav" style="grid-template-columns:1fr 1fr">${[['', '✅ Προτάσεις'], ['dl', '🎯 Δελτίο ημέρας']].map(([k, l]) => `<button data-pv="${k}" aria-pressed="${(S.pV || '') === k}">${l}</button>`).join('')}</div>` : ''}
-   ${S.flt === 'x' ? xTabHtml() : S.flt === 'play' && S.pV ? dlTabHtml() : S.flt === 'fav' && S.favView === 'all' ? favAllHtml() : (S.flt === 'fav' && S.favs.length ? favAiBox(S.day) : '') + (done && done.length ? `<button class="plb" data-pdone="1" aria-expanded="${!!S.pDone}"><span>${sum || esc(dayLbl(S.day)) + ': τελείωσαν ' + done.length}</span><small>${S.pDone ? 'Κλείσε τα τελειωμένα ▲' : `Δες τα τελειωμένα (${done.length}) ▼`}</small></button>${S.pDone ? `<div class="list" style="margin-bottom:14px">${done.map(rowHtml).join('')}</div>` : ''}` : sum ? `<div class="sumb">${sum}</div>` : '') + (done && R.length ? '<h2 style="margin:8px 2px 6px">Προτάσεις</h2>' : '') + (R.length ? `<div class="list">${R.map((r, i) => (r.sec != null && (i ? R[i-1].sec !== r.sec : r.sec !== 0 || R.some(x => x.sec !== r.sec)) ? `<div class="lsec">${typeof r.sec === 'string' ? (r.sec[0] === 'm' ? '🟡 Πιθανά (όχι πρόταση) · ' + esc(dayLbl(r.sec.slice(1))) : esc(dayLbl(r.sec))) : ''}</div>` : '') + rowHtml(r)).join('')}</div>` : `<div class="empty">${S.flt === 'live' ? '🔴 ' + note : done && done.length ? 'Δεν έμεινε άλλη πρόταση.' : 'Κανένας αγώνας εδώ.'}</div>`)}`;
+   ${S.flt === 'x' ? xTabHtml() : S.flt === 'play' && S.pV ? dlTabHtml() : S.flt === 'fav' && S.favView === 'all' ? favAllHtml() : (S.flt === 'fav' && S.favs.length ? favAiBox(S.day) : '') + (done && done.length ? `<button class="plb" data-pdone="1" aria-expanded="${!!S.pDone}"><span>${sum || esc(dayLbl(S.day)) + ': τελείωσαν ' + done.length}</span><small>${S.pDone ? 'Κλείσε τα τελειωμένα ▲' : `Δες τα τελειωμένα (${done.length}) ▼`}</small></button>${S.pDone ? `<div class="list" style="margin-bottom:14px">${done.map(rowHtml).join('')}</div>` : ''}` : sum ? `<div class="sumb">${sum}</div>` : '') + (done && R.length ? '<h2 style="margin:8px 2px 6px">Προτάσεις</h2>' : '') + (R.length ? `<div class="list">${R.map((r, i) => (r.sec != null && (!i || R[i-1].sec !== r.sec) ? `<div class="lsec">🟡 Πιθανά (όχι πρόταση)</div>` : '') + rowHtml(r)).join('')}</div>` : `<div class="empty">${S.flt === 'live' ? '🔴 ' + note : done && done.length ? 'Δεν έμεινε άλλη πρόταση.' : 'Κανένας αγώνας εδώ.'}</div>`)}`;
 }
 
 const eur = x => x.toLocaleString('el-GR', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' €';
@@ -1141,7 +1138,7 @@ document.addEventListener('click', e => {
   if (b.dataset.close !== undefined) return closeSheet();
   if (b.dataset.open){const [d,c] = b.dataset.open.split('|'); return openMatch(d, c)}
   if (b.dataset.tab){S.tab = b.dataset.tab; ls.set('tab', S.tab); scrollTo(0,0); return render()}
-  if (b.dataset.day){S.day = b.dataset.day; return render()}
+  if (b.dataset.day){S.day = b.dataset.day; S.pDone = false; return render()}
   if (b.dataset.flt){S.flt = b.dataset.flt; S.pV = ''; S.pDone = false; return renderGames()}
   if (b.id === 'aiSave') return aiSave();
   if (b.dataset.favai) return favAiAsk(b.dataset.favai);
