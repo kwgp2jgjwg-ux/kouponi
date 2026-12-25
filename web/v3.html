@@ -652,9 +652,9 @@ function openMatch(d, c, keep){
   if (FT){ H.push(stTable(FT, a, m, 'Βαθμολογία', true)) }
   else if (a && a.own && a.tids){ H.push(ownStHtml(d, m, a)) }
   else if (XS && XS.total){
-    const tab = S.stTab || 'total', rows = XS[tab] || [];
+    const tab = S.stTab || 'total', rows = XS[tab] || [], AN = a && a.agn;   // AN: πώς γράφει αυτός ο πίνακας τις δύο ομάδες (sbfs.ag_names)
     H.push(`<div class="sec"><h4>Βαθμολογία</h4><div class="chips" style="padding-top:0">${[['total','Συνολική'],['home','Εντός'],['away','Εκτός']].map(([k,l]) => `<button data-st="${k}" aria-pressed="${tab===k}">${l}</button>`).join('')}</div>
-      <table class="st"><tr><th>#</th><th>Ομάδα</th><th>Αγ</th><th>Ν-Ι-Η</th><th>Γκολ</th><th>Β</th></tr>${rows.map(t => `<tr class="${t[1]===m.h||t[1]===m.a?'me':''}"><td>${t[0]}</td><td>${esc(t[1])}</td><td>${t[2]}</td><td>${t[4]}-${t[5]}-${t[6]}</td><td>${t[7]}-${t[8]}</td><td><b>${t[3]}</b></td></tr>`).join('')}</table></div>`);
+      <table class="st"><tr><th>#</th><th>Ομάδα</th><th>Αγ</th><th>Ν-Ι-Η</th><th>Γκολ</th><th>Β</th></tr>${rows.map(t => `<tr class="${(AN || [m.h, m.a]).includes(t[1]) ? 'me' : ''}"><td>${t[0]}</td><td>${esc(AN && AN.includes(t[1]) ? [m.h, m.a][AN.indexOf(t[1])] : t[1])}</td><td>${t[2]}</td><td>${t[4]}-${t[5]}-${t[6]}</td><td>${t[7]}-${t[8]}</td><td><b>${t[3]}</b></td></tr>`).join('')}</table></div>`);
   } else {
     const L = D.st && (D.st[m.l] || Object.values(D.st).find(x => x.l && (m.l.startsWith(x.l) || x.l.startsWith(m.l))));
     if (L && L.total && L.total.length)

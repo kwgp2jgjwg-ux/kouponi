@@ -351,6 +351,7 @@ def due(d, m, mid, now):
     if not os.path.exists(p): return 0  # πρώτα όσα δεν έχουν τίποτα
     fd0 = load(p, {}) or {}
     if ' > ' not in (fd0.get('bc') or ''): return 0  # παλιά μορφή διοργάνωσης
+    if fd0.get('re'): return 1  # είχε κατέβει ως αντικαταστάτης: ξανανοίγει μία φορά ως ο ίδιος ο αγώνας
     ko = datetime.fromisoformat(f"{d}T{m['t']}:00")
     age = (time.time() - os.path.getmtime(p)) / 3600
     left = (ko - now).total_seconds() / 3600
@@ -392,6 +393,7 @@ def loop():
             F24 = load(f'{WWW}/f24.json', {}) or {}
             need = []
             for d in days[:2]:
+                if not live.get(d): continue   # το πρόγραμμα της μέρας δεν έχει έρθει ακόμη (λίγο μετά τα μεσάνυχτα): όχι αναζήτηση
                 for m in (coupons.get(d) or {}).get('matches') or []:
                     k = f"{d}|{m['c']}"
                     if k in M or (PX.get(k) or {}).get('mid'): continue
@@ -477,10 +479,14 @@ def loop():
                         # αγώνας (η αναζήτηση τον βρήκε πριν μπει στο πρόγραμμα) → μένει στην αντιστοίχιση (ζωντανά σκορ) και φεύγει από το proxy.json.
                         # Αλλιώς είναι αντικαταστάτης (άλλη μέρα): μόνο στο proxy.json, ποτέ στα ζωντανά σκορ. (24/12)
                         real = bool(v.get('title')) and k in CM2 and not G.check({**v, 'proxy': 0}, k[:10], CM2[k])
-                        if real: PX2.pop(k); chp = True
+                        if real:
+                            PX2.pop(k); chp = True
+                            if v.get('proxy'): v.pop('proxy'); v['re'] = 1; save(f'{OUT}/{mid}.json', v)   # όχι πια αντικαταστάτης· ξανανοίγει για απουσίες
                         else: M.pop(k); ch2 = True
                         continue
                     if not v.get('title') or k not in CM2: continue
+                    if v.get('proxy') and k not in PX2 and not G.check({**v, 'proxy': 0}, k[:10], CM2[k]):   # σημάδι που έμεινε από παλιά
+                        v.pop('proxy'); v['re'] = 1; save(f'{OUT}/{mid}.json', v)
                     why = G.check({**v, 'proxy': 0}, k[:10], CM2[k])
                     if why:
                         BAD2.setdefault(k, []).append(mid); M.pop(k); ch2 = True; print('fsguard: απορρίφθηκε', k, mid, why)

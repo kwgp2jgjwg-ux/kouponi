@@ -135,6 +135,18 @@ def _find(rows, name):
     c = [r for r in rows if n and (_nz(r[1]).startswith(n) or n.startswith(_nz(r[1])))]
     return c[0] if len(c) == 1 else None
 
+def ag_names(m, g=None):
+    """Πώς γράφει ο εφεδρικός πίνακας (agextra) τις δύο ομάδες του αγώνα: [γηπεδούχος, φιλοξενούμενη], ή None αν δεν είναι σίγουρες και οι δύο.
+    Μόνο ίδιο όνομα (του κουπονιού ή της σελίδας του ίδιου αγώνα) ή αρχή ονόματος που ταιριάζει σε ΜΙΑ μόνο ομάδα του πίνακα."""
+    L = AG['st'].get(_nz(m.get('l')))
+    if not L or not L.get('total'): return None
+    T = L['total']; ex = lambda n: next((r for r in T if n and _nz(r[1]) == _nz(n)), None); o = []
+    for k in ('h', 'a'):
+        r = ex((g or {}).get(k)) or ex(m[k]) or (_find(T, g[k]) if g and g.get(k) else None) or _find(T, m[k])
+        if not r: return None
+        o.append(r[1])
+    return o if o[0] != o[1] else None
+
 def ag_rec(m, g=None):
     """Πλήρης βαθμολογία του πρωταθλήματος από το Agones (όλες οι ομάδες) σε μορφή rec του μοντέλου.
     g: τα στοιχεία της σελίδας του αγώνα (βαθμολογία και ονόματα ομάδων όπως τα γράφει το Agones)."""
@@ -650,13 +662,17 @@ def run(now=None):
             mid = M.get(f"{d}|{m['c']}") or (None if g else MX.get(f"{d}|{m['c']}"))
             fd = load(f'{WWW}/fsd/{mid}.json') if mid else None
             ko = datetime.fromisoformat(f"{d}T{m['t']}:00+02:00").timestamp()
+            # σημάδι «αντικαταστάτης» που έμεινε κατά λάθος (25/12: η αναζήτηση έτρεξε στις 00:00, πριν μπει η νέα μέρα στο πρόγραμμα): αν η σελίδα
+            # είναι της ίδιας μέρας με τις ίδιες ομάδες, είναι ο ίδιος ο αγώνας → έχει κανονικά ομάδες (id) και βαθμολογία
+            stale = bool(fd and fd.get('proxy') and not G.check({**fd, 'proxy': 0}, d, m))
+            if stale: fd = {**fd, 'proxy': 0}
             bad = G.check(fd, d, m) if fd else None
             if bad:   # η σελίδα Flashscore είναι άλλου αγώνα (άλλη μέρα ή άλλες ομάδες): ποτέ ανάλυση με ξένα στοιχεία
                 fd = None; mid = None; WRONG.add(str(m['c']))
                 if not g: R[str(m['c'])] = {'verdict': 'pending', 'why': 'τα στοιχεία Flashscore ξαναψάχνονται'}
             if fd:
                 R[str(m['c'])] = analyse(m, fd, ko, MK.get(str(m['c'])), g)
-                if fd.get('proxy'): R[str(m['c'])].pop('out', None); R[str(m['c'])].pop('doubt', None)   # απουσίες άλλου αγώνα: δεν ισχύουν
+                if fd.get('proxy') or stale: R[str(m['c'])].pop('out', None); R[str(m['c'])].pop('doubt', None)   # απουσίες άλλου αγώνα: δεν ισχύουν
                 st = fd.get('st') or {}; rr = R[str(m['c'])]
                 if not fd.get('proxy') and len(fd.get('teams') or []) == 2:
                     rr['tids'] = [t[1] for t in fd['teams']]
@@ -668,6 +684,8 @@ def run(now=None):
             elif str(m['c']) in R: pass
             else:
                 R[str(m['c'])] = {'verdict': 'pending', 'why': 'δεν υπάρχει στο Flashscore' if not mid else ('άρχισε πριν μαζευτούν στοιχεία' if ko <= now.timestamp() else 'τα στοιχεία Flashscore μαζεύονται τώρα')}
+            an = ag_names(m, g)
+            if an: R[str(m['c'])]['agn'] = an
             if g and g.get('u'): R[str(m['c'])]['agu'] = g['u']   # για ζωντανό σκορ από το Agones
         try: lock(d, c, R, WRONG, ath)
         except Exception as e: print('lock', d, e)
