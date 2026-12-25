@@ -275,7 +275,7 @@ def loop():
                 if P: parts.append(f"✅ {len(P)} προτάσεις σήμερα: " + ' · '.join(f"{t} {MS[c]['h']}–{MS[c]['a']} {PK.get(k, k)} {round(100 * p)}%" for t, c, k, p in P[:3]) + (' …' if len(P) > 3 else ''))
                 body = '\n'.join(parts)
                 for sid, sub in subs.items():
-                    if (sub.get('prefs') or {}).get('morning', True): send(sub, '☀️ Καλημέρα από το SmartBet', body, 'morning', dead, f'?v=play&d={today}')
+                    if (sub.get('prefs') or {}).get('morning', True): send(sub, '☀️ Καλημέρα από το SmartBet', body, 'morning', dead, f'?v=play&d={today}' + ('&t=dl' if legs else ''))
             morning = MV
         elif first: morning = (today + '|2') if ath.hour >= 11 else morning
     except Exception as e: print('morning', e)
@@ -324,6 +324,6 @@ if __name__ == '__main__':
             if rq and time.time() >= rq.get('at', 0) + 30:
                 os.remove(f'{LIB}/push_test_req.json')
                 sub = (load(SUBS, {}) or {}).get(rq.get('sid'))
-                if sub: send(sub, '✅ Δοκιμή SmartBet', 'Πάτα εδώ: πρέπει να ανοίξουν οι ✅ Προτάσεις, όπως με την πρωινή ειδοποίηση.', 'test', set(), '?v=play')
+                if sub: send(sub, '✅ Δοκιμή SmartBet', 'Πάτα εδώ: πρέπει να ανοίξει το 🎯 Δελτίο ημέρας, όπως με την πρωινή ειδοποίηση.', 'test', set(), '?v=play&t=dl')
         except Exception as e: print('test', e)
         time.sleep(1)

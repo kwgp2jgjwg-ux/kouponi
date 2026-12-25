@@ -103,8 +103,9 @@ async function run(){
   { const le = [], te = [], pe = []; let nL = 0, nOk = 0;
     const NEEDX = {w: 60, d: 80, o: 62, g: 66}; const MINX = {w: 1.20, d: 1.30, o: 1.30, g: 1.30};
     for (const d of days){ S.day = d; const TAB = {};
-      { S.flt = 'play'; S.gView = ''; const rows = f('rowsFor')(d).R; TAB.play = rows;
-        rows.forEach((r, i) => { if (i && r.sec < rows[i-1].sec) te.push(`${d} Προτάσεις: ${r.m.c} λάθος σειρά (Επόμενοι → Παίζονται → Τελικά)`) });
+      { S.flt = 'play'; S.gView = ''; const Q = f('rowsFor')(d), rows = [...Q.R, ...Q.done]; TAB.play = rows;
+        for (const l of [Q.R, Q.done]) l.forEach((r, i) => { if (i && r.m.t < l[i-1].m.t) te.push(`${d} Προτάσεις: ${r.m.c} λάθος σειρά ώρας`); if (f('isOver')(d, r.m) !== (l === Q.done)) te.push(`${d} Προτάσεις: ${r.m.c} σε λάθος λίστα (τελειωμένα / προτάσεις)`) });
+        for (const r of Q.done){ const l = f('live')(d, r.m); if (l.st !== 'fin' || l.hg == null) continue; const e = W.document.createElement('div'); e.innerHTML = f('playRow')(r); const got = [...e.querySelectorAll('.prs')].map(x => /πιάστηκε/.test(x.textContent)).join(), want = [...r.ps, ...r.pa].map(v => !!f('settle')(v.k, l.hg, l.ag)).join(); if (got !== want) te.push(`${d} Προτάσεις: ${r.m.c} πιάστηκε/χάθηκε [${got}] αντί [${want}]`) }
         const once = new Set(); for (const r of rows){ if (once.has(r.m.c)) te.push(`${d} Προτάσεις: ${r.m.c} δύο φορές`); once.add(r.m.c);
           if (!(r.ps || []).length && !(r.pa || []).length || (r.ps || []).some(v => !v.ok)) te.push(`${d} Προτάσεις: ${r.m.c} δεν είναι ✅`) }
         for (const m of D.cp[d].matches || []){ const A = f('aiOk')(d, m).map(v => v.k).sort().join(), B = ((rows.find(r => r.m.c === m.c) || {}).pa || []).map(v => v.k).sort().join(); if (A !== B) te.push(`${d} ${m.c}: ✅ του AI [${A}] αλλά στις Προτάσεις [${B}]`) } }
@@ -127,13 +128,16 @@ async function run(){
     // 🔥 Νίκες / ⚽ Γκολ: μόνο τα ✅ από όλες τις μέρες του κουπονιού (από σήμερα), μία φορά, με τη σειρά που παίζονται, κανένας τελειωμένος
     { const AD = f('days')().filter(z => z >= f('ymd')(0)); let nlist = 0;
       for (const [flt, gv, x, nm] of [['win', '', 'w', 'Νίκες'], ['goals', 'over', 'o', 'Γκολ Over/Under'], ['goals', 'gg', 'g', 'Γκολ-Γκολ']]){ S.flt = flt; S.gView = gv;
-        const all = f('rowsFor')(S.day).R, rows = all.filter(r => r.ln && r.ln.ok), may = all.filter(r => !(r.ln && r.ln.ok)), seen = new Set();
+        const Q = f('rowsFor')(S.day), all = Q.R, rows = all.filter(r => r.ln && r.ln.ok), may = all.filter(r => !(r.ln && r.ln.ok)), seen = new Set();
         if (may.length && gv !== 'gg') te.push(`${nm}: ${may.length} χωρίς ✅`);
         if (gv === 'gg'){ window.__nmay = may.length; const sm = new Set();
           may.forEach((r, i) => { const pc = Math.round(r.ln.p * 100), k = r.d + '|' + r.m.c; if (sm.has(k)) te.push(`Πιθανά: ${r.m.c} δύο φορές`); sm.add(k);
             if (r.x !== 'g' || pc < 61 || pc > 66 || f('started')(r.d, r.m) || r.sec !== 'm' + r.d) te.push(`Πιθανά: ${r.d} ${r.m.c} λάθος (${pc}%)`);
             if (i){ const p = may[i-1]; if (p.d > r.d || (p.d === r.d && p.m.t > r.m.t)) te.push(`Πιθανά: ${r.d} ${r.m.c} λάθος σειρά ώρας`) } });
           if (all.findIndex(r => !r.ln.ok) >= 0 && all.slice(all.findIndex(r => !r.ln.ok)).some(r => r.ln.ok)) te.push('Πιθανά ανάμεσα στα ✅') }
+        { const T0 = f('ymd')(0), H = [], want = (D.cp[T0]?.matches || []).filter(m => { const L = f('linesOf')(f('frz')(T0, m)); return f('isOver')(T0, m) && L && L[x] && L[x].ok }).map(m => { const l = f('live')(T0, m); if (l && l.st === 'fin' && l.hg != null) H.push(!!f('settle')(f('linesOf')(f('frz')(T0, m))[x].k, l.hg, l.ag)); return m.c });
+          if (Q.done.map(r => r.m.c).sort().join() !== want.sort().join()) te.push(`${nm}: τελειωμένα [${Q.done.map(r => r.m.c)}] αντί [${want}]`);
+          if (H.length && !Q.sum.includes(`${H.filter(Boolean).length} από ${H.length}`)) te.push(`${nm}: απολογισμός «${Q.sum}», σωστό ${H.filter(Boolean).length} από ${H.length}`) }
         rows.forEach((r, i) => { const k = r.d + '|' + r.m.c; if (seen.has(k)) te.push(`${nm}: ${r.m.c} δύο φορές`); seen.add(k);
           if (r.x !== x || !r.ln || !r.ln.ok) te.push(`${nm}: ${r.d} ${r.m.c} δεν είναι ✅ ${x}`);
           if (r.sec !== r.d) te.push(`${nm}: ${r.m.c} σε λάθος μέρα`);
@@ -273,7 +277,7 @@ async function run(){
     const ce = [], isX = f('isX'), xOf = f('xOf'); let nv = 0; S.onlyCp = true;
     for (const d of days){ S.day = d;
       for (const [flt, gv] of [['all'], ['play'], ['win'], ['goals', 'over'], ['goals', 'gg'], ['fav'], ['live'], ['fin'], ['my']]){ S.flt = flt; S.gView = gv;
-        for (const r of f('rowsFor')(d).R){ nv++; if (isX(r.m)) ce.push(`${d} ${flt}${gv ? '/' + gv : ''}: ${r.m.h}–${r.m.a} εκτός κουπονιού`) } }
+        const Q = f('rowsFor')(d); for (const r of [...Q.R, ...(Q.done || [])]){ nv++; if (isX(r.m)) ce.push(`${d} ${flt}${gv ? '/' + gv : ''}: ${r.m.h}–${r.m.a} εκτός κουπονιού`) } }
       const dl = f('dailyOf')(d); for (const l of (dl && dl.legs) || []){ nv++; if (xOf(d, l.c)) ce.push(`${d} Δελτίο ημέρας: ${l.h}–${l.a} εκτός κουπονιού`) }
       for (const l of f('favAiLegs')(d, true)){ nv++; if (xOf(d, l.c)) ce.push(`${d} AI ομάδων: ${l.h}–${l.a} εκτός κουπονιού`) }
       for (const v of ['day', 'all', 'sys']){ S.xV = v; S.xDone = true; const xh = f('xTabHtml')();
@@ -389,13 +393,19 @@ async function run(){
     if (X.alt || X.altc) old.push('εναλλακτικές'); chk(!old.length, 'Χ: δεν έχει μείνει τίποτα από τον παλιό κανόνα (ανάλυση, αρχείο, εφαρμογή)', old.slice(0, 15).join('\n')) }
 
   /* 5γ. 🎯 Δελτίο ημέρας */
-  { const dl = await J('data/daily.json?x=' + Date.now()) || {}, d0 = f('ymd(0)'), L = dl[d0], de = [];
+  { const AR0 = await J('data/arch.json?x=' + Date.now()) || {}, dl = await J('data/daily.json?x=' + Date.now()) || {}, d0 = f('ymd(0)'), L = dl[d0], de = [];
     if (L && (L.legs || []).length){ const seen = new Set(); let od = 1;
       for (const l of L.legs){ od *= l.o; if (seen.has(l.c)) de.push(l.c + ' δύο φορές'); seen.add(l.c); if (l.o < MINK(l.k)) de.push(l.c + ' απόδοση ' + l.o); if (l.k === 'Χ') de.push(l.c + ' Χ στο δελτίο');
         const a = (D.sb[d0] || {})[l.c] || {}, x = Object.keys(a.L || {}).find(x => a.L[x][0] === l.k);
         if (!(x && a.L[x][3])) de.push(l.c + ' ' + l.k + ': δεν είναι ✅ του SmartBet') }
       if (L.legs.length < 2 || L.legs.length > 3 || od < 1.79 || od > 2.61) de.push('απόδοση ' + od.toFixed(2) + ' / ' + L.legs.length + ' επιλογές') }
-    chk(!de.length, `🎯 Δελτίο ημέρας: ${L && (L.legs || []).length ? L.legs.length + ' επιλογές, απόδοση ' + L.odd : 'δεν βρέθηκε ακόμη'} · όλα σύμφωνα με τους κανόνες`, de.join('\n')) }
+    chk(!de.length, `🎯 Δελτίο ημέρας: ${L && (L.legs || []).length ? L.legs.length + ' επιλογές, απόδοση ' + L.odd : 'δεν βρέθηκε ακόμη'} · όλα σύμφωνα με τους κανόνες`, de.join('\n'));
+    { const he = [], sv = {flt: S.flt, pV: S.pV, onlyCp: S.onlyCp}; let k = 0, w = 0, n = 0; S.onlyCp = false;   // καρτέλα Δελτίο ημέρας: κάθε δελτίο φαίνεται, με σωστό αποτέλεσμα και σωστό σύνολο
+      for (const [d, x] of Object.entries(dl)){ if (!(x.legs || []).length || d > d0) continue; k++; const r = x.legs.map(l => { if (l.off) return 'void'; const m = f('mFind')(d, l.c), v = m && f('live')(d, m), q = l.sc || (v && v.st === 'fin' && v.hg != null ? [v.hg, v.ag] : ((AR0[d] || {})[l.c] || {}).s); return q ? !!f('settle')(l.k, q[0], q[1]) : null });
+        if (d < f('ymd(-1)') && r.includes(null)) he.push(d + ': επιλογή χωρίς αποτέλεσμα'); if (r.includes(false)) n++; else if (!r.includes(null) && r.includes(true)){ n++; w++ } }
+      const e = W.document.createElement('div'); e.innerHTML = f('dlTabHtml')(); const T = e.textContent, got = (T.match(/✓ πέρασε|✗ χάθηκε|περιμένει|ακυρώθηκε/g) || []).length;
+      if (got !== k) he.push(`φαίνονται ${got} δελτία αντί για ${k}`); if (n && !T.includes(`Πέρασαν ${w} στα ${n}`)) he.push(`σύνολο: έπρεπε ${w} στα ${n}`);
+      Object.assign(S, sv); chk(!he.length, `Καρτέλα «🎯 Δελτίο ημέρας»: όλα τα δελτία με σωστό αποτέλεσμα και σύνολο (${k} δελτία, πέρασαν ${w} στα ${n})`, he.join('\n')) } }
 
   /* 6. Κύπελλα */
   const ce = [], cw = [];
