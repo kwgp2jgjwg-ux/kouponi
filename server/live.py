@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 OUT = os.environ.get('SB_OUT', '/var/www/smartbet/live.json')
 UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
-ROW = re.compile(r'<span(?: class="(live)")?>((?:[^<]|<del>[^<]*</del>|<s>[^<]*</s>)*)</span>([^<]*)<a href="/match/([A-Za-z0-9]+)/[^"]*"(?: class="(sched|live|fin)")?>([^<]*)</a>')
+ROW = re.compile(r'<span(?: class="(live)")?>((?:(?!</span>|</?a\b|<h4).)*)</span>((?:[^<]|<img[^>]*>)*)<a href="/match/([A-Za-z0-9]+)/[^"]*"(?: class="([^"]*)")?>([^<]*)</a>', re.S)   # στο span μπορεί να έχει και ετικέτες: «14:00<br>Abandoned» (25/12)
 COMP = re.compile(r'<h4>([^<]*)')
 
 def athens_now():
@@ -31,7 +31,7 @@ def OFF_OF(txt):
     """Αγώνας που δεν θα παιχτεί/δεν ολοκληρώθηκε: 'post' αναβολή, 'canc' ακύρωση, 'abn' διακοπή."""
     t = str(txt or '').lower()
     if re.search(r'postp|αναβολ|αναβλ', t): return 'post'
-    if re.search(r'cancel|canc\.|ακυρ', t): return 'canc'
+    if re.search(r'cancel|canc\.|ακυρ|awarded|walkover|w\.o\.', t): return 'canc'
     if re.search(r'abandon|abn\.|interrupt|διακοπ', t): return 'abn'
     return None
 
@@ -44,17 +44,17 @@ def parse(page):
     for _, kind, m in tokens:
         if kind == 'c':
             comp = html.unescape(m.group(1)).strip(); continue
-        live_cls, span, teams, mid, cls, score = m.groups(); cls = cls or 'sched'
-        teams = html.unescape(teams).strip()
+        live_cls, span, teams, mid, cls, score = m.groups(); cls = next((x for x in ('live', 'fin', 'sched') if x in (cls or '').split()), 'live' if live_cls else 'sched')
+        teams = html.unescape(re.sub(r'<[^>]+>', '', teams)).strip()
         if ' - ' not in teams: continue
         h, a = teams.split(' - ', 1)
         off = OFF_OF(re.sub(r'<[^>]+>', ' ', span))   # «18:30 Postponed»: αναβολή / ακύρωση / διακοπή
-        span = html.unescape(re.sub(r'<(del|s)>[^<]*</\1>', '', span)).strip(); score = html.unescape(score).replace('\xa0', ' ').strip()
+        span = ' '.join(html.unescape(re.sub(r'<[^>]+>', ' ', re.sub(r'<(del|s)>[^<]*</\1>', '', span))).split()); score = html.unescape(score).replace('\xa0', ' ').strip()
         g = re.fullmatch(r'(\d+)\s*-\s*(\d+)', score)
         hg, ag = (int(g.group(1)), int(g.group(2))) if g else (None, None)
         t, mnt, st = None, None, cls
-        if re.fullmatch(r'\d\d:\d\d', span):
-            hh, mm = map(int, span.split(':')); t = f'{(hh + 1) % 24:02d}:{mm:02d}'
+        if re.match(r'\d\d:\d\d\b', span):
+            hh, mm = map(int, span[:5].split(':')); t = f'{(hh + 1) % 24:02d}:{mm:02d}'
         elif live_cls:
             if re.match(r'\d+', span): mnt = span
             elif span.upper().startswith(('HALF', 'HT')): st = 'ht'

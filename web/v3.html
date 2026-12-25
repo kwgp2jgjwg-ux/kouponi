@@ -78,7 +78,7 @@ table.rt{width:100%;border-collapse:collapse;font-size:13.5px}table.rt th{color:
 .rsum .r1{font-size:15px;color:var(--mut)}.rsum .r1 b{display:block;font-size:28px;color:var(--okt);margin:2px 0 6px}.rsum .mu{color:var(--mut)}
 .rres{padding:0}.rres .m{padding:10px 14px;border-top:1px solid var(--line);cursor:pointer}.rres .m:first-child{border-top:0}.rres .rsc{color:var(--d);font-weight:700;margin-left:6px}.rres .p{font-size:13.5px;margin-top:3px}.rres .y{color:var(--okt)}.rres .n{color:var(--l)}
 .lite{font-size:13px;color:var(--mut);margin-top:4px}.lite.y{color:var(--okt);font-weight:700}
-.lch span.y{background:var(--okb);color:var(--okt);font-weight:700}.lai{font-size:12px;color:var(--mut);margin-top:4px}
+.lch span.y{background:var(--okb);color:var(--okt);font-weight:700}.lch span.n{background:var(--nob);color:var(--not);font-weight:700}.lai{font-size:12px;color:var(--mut);margin-top:4px}
 .big .c{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font:800 19px system-ui;color:#fff;background:var(--acc);flex:none}
 .big .c.m{background:#3a9cc0}.big .c.lo{background:#94a3b8}
 .big b{font-size:22px;display:block;line-height:1.15}.big span{font-size:13.5px;color:var(--mut)}
@@ -341,7 +341,7 @@ function rowsFor(d){
         let RR = (D.cp[dd]?.matches || []).map(m => frz(dd, m));
         if (S.onlyCp) RR = RR.filter(r => !isX(r.m));
         if (S.q){const q = S.q.toLowerCase(); RR = RR.filter(r => (r.m.h+' '+r.m.a+' '+r.m.l+' '+r.m.c).toLowerCase().includes(q))}
-        for (const r of RR){if (isFin(dd, r.m)) continue; const L = linesOf(r); if (!L || !L[x]) continue; const v = L[x];
+        for (const r of RR){if (isOver(dd, r.m)) continue; const L = linesOf(r); if (!L || !L[x]) continue; const v = L[x];
           if (v.ok) o.push({...r, x, ln: v, sec: dd});
           // 🟡 Πιθανά, μόνο στο Γκολ-Γκολ: 62-65% (gm, από τον server)· δεν μετράνε πουθενά ως πρόταση
           else if (x === 'g' && (r.a || {}).gm && !started(dd, r.m)) may.push({...r, x, ln: v, sec: 'm' + dd})}}
@@ -353,15 +353,15 @@ function rowsFor(d){
       if (L.length) return {R: L, note:'Αγώνες του κουπονιού σε εξέλιξη (ενημέρωση κάθε 30 δευτερόλεπτα το πολύ).'};
       const nx = R.filter(r => {const l = live(d, r.m); return !(l && l.st !== 'sched') && Date.now() < new Date(d+'T'+r.m.t+':00+02:00').getTime()}).sort((x,y) => x.m.t.localeCompare(y.m.t))[0];
       return {R: [], note: (d === ymd(0) ? 'Αυτή τη στιγμή δεν παίζεται κανένας αγώνας του κουπονιού.' : 'Δεν παίζεται κανένας αγώνας αυτής της μέρας τώρα.') + (nx ? ` Επόμενος: <b>${nx.m.c}</b> ${esc(nx.m.h)} – ${esc(nx.m.a)} στις <b>${esc(nx.m.t)}</b>.` : ' Δεν έχει άλλους αγώνες σήμερα.')}}
-    case 'fin': {const F = R.filter(r => isFin(d, r.m)).sort((x,y) => y.m.t.localeCompare(x.m.t) || x.m.c - y.m.c); let n = 0, w = 0;
-      for (const r of F){const L = linesOf(r), l = live(d, r.m); if (L) for (const x of LX) if (L[x] && L[x].ok){n++; if (settle(L[x].k, l.hg, l.ag)) w++}}
-      return {R: F, note: F.length ? `${esc(dayLbl(d))}: <b>${F.length}</b> τελικά${n ? ` · ✅ προτάσεις <b>${w}/${n}</b> σωστές` : ''}. Σε κάθε γραμμή: ✓ βγήκε / ✗ δεν βγήκε.` : 'Δεν έχει τελειώσει ακόμη κανένας αγώνας αυτής της ημέρας.'}}
+    case 'fin': {const F = R.filter(r => isOver(d, r.m)).sort((x,y) => y.m.t.localeCompare(x.m.t) || x.m.c - y.m.c); let n = 0, w = 0;
+      for (const r of F){const L = linesOf(r), l = live(d, r.m); if (L && isFin(d, r.m) && l.hg != null) for (const x of LX) if (L[x] && L[x].ok){n++; if (settle(L[x].k, l.hg, l.ag)) w++}}
+      return {R: F, note: F.length ? `${esc(dayLbl(d))}: <b>${F.filter(r => isFin(d, r.m)).length}</b> τελικά${F.some(r => !isFin(d, r.m)) ? ` · <b>${F.filter(r => !isFin(d, r.m)).length}</b> χωρίς τελικό σκορ (δεν μετράνε)` : ''}${n ? ` · ✅ προτάσεις <b>${w}/${n}</b> σωστές` : ''}. Σε κάθε γραμμή: ✓ βγήκε / ✗ δεν βγήκε.` : 'Δεν έχει τελειώσει ακόμη κανένας αγώνας αυτής της ημέρας.'}}
     case 'my': return {R: myRows(), note:'Οι αγώνες που διάλεξες με 📌 και όσοι έχουν 🔔. Πρώτα όσοι παίζονται τώρα, μετά οι επόμενοι, στο τέλος όσοι τελείωσαν. Φεύγουν μόνοι τους την επόμενη μέρα.'};
-    default: if (d >= ymd(0)) R = R.filter(r => !isFin(d, r.m));   // σήμερα και μετά: οι αγώνες που τελείωσαν είναι στο «🏁 Τελικά»
+    default: if (d >= ymd(0)) R = R.filter(r => !isOver(d, r.m));   // σήμερα και μετά: οι αγώνες που τελείωσαν είναι στο «🏁 Τελικά»
       return {R: R.sort((x,y) => x.m.t.localeCompare(y.m.t) || (isX(x.m) - isX(y.m)) || x.m.c - y.m.c), note:''};
   }
 }
-function scoreHtml(d, m){const l = live(d, m); if (!l || l.st === 'sched') return ''; if (OFF[l.st]) return ` <span class="off">${OFF[l.st]}</span>`; const s = `${l.hg}-${l.ag}`;
+function scoreHtml(d, m){const l = live(d, m); if (!l || l.st === 'sched') return ''; if (OFF[l.st]) return ` <span class="off">${OFF[l.st]}${l.st === 'abn' && l.hg != null ? ` ${l.hg}-${l.ag}` : ''}</span>`; const s = `${l.hg}-${l.ag}`;
   return l.st === 'fin' ? ` <span class="ft">${s} τελ.</span>` : ` <span class="live">${s} ${l.st==='ht'?'ημ.':esc(mn(l.min))}</span>`}
 function whyTxt(w){return String(w||'').replace(/ στο Flashscore/g,'').replace('δεν υπάρχει','δεν υπάρχουν στοιχεία για τον αγώνα').replace('το Flashscore δεν έχει','δεν υπάρχει')}
 function noPick(r){const a = r.a, w = (a && a.why) || '';
@@ -392,6 +392,8 @@ function dailyBox(d){const L = dailyOf(d); if (!L || !(L.legs || []).length) ret
     ${L.legs.map((l, i) => `<div class="fr" data-open="${d}|${l.c}" style="cursor:pointer"><span>${l.c >= 100000 ? '' : '<b>' + l.c + '</b> '}${esc(l.t)} · ${esc(l.h)} – ${esc(l.a)}<br><small style="color:var(--mut)">${esc(PK[l.k] || l.k)} ${Math.round(l.p * 100)}% ✅</small></span><b>${f2(l.o)}${st[i] === null ? '' : st[i] === 'void' ? ' <span class="off">Αναβολή · 1.00</span>' : st[i] ? ' <span class="won">✓</span>' : ' <span class="lost">✗</span>'}</b></div>`).join('')}
     ${d >= ymd(0) && !st.some(x => x !== null) ? (() => { const sk = +ls.get('dStake', 2) || 2;
       return `<div class="kv" style="margin-top:8px"><span>Ποσό <input class="num" data-dst="1" type="number" min="0.5" step="0.5" value="${sk}"> €</span><b>πιθανό κέρδος ${f2(sk * L.odd)} €</b></div><button class="btn" data-daily="${d}" style="margin-top:6px">➕ Βάλ' το στα δελτία μου (${f2(sk)} €)</button>` })() : ''}</div>`}
+// «τέλος για εμάς»: τελικό, ή διακοπή, ή αναβολή/ακύρωση μετά την ώρα του, ή χωρίς σκορ 2,5 ώρες μετά → φεύγει από «Όλοι» και πάει στα «🏁 Τελικά»
+const isOver = (d, m) => {const l = live(d, m); if (l && l.st === 'fin') return true; if (l && OFF[l.st]) return l.st === 'abn' || Date.now() >= koMs(d, m); return (!l || l.st === 'sched') && Date.now() > koMs(d, m) + 150 * 60000};
 const isFin = (d, m) => {const l = live(d, m); return !!(l && l.st === 'fin')};
 /* ===== 📌 My Live: οι αγώνες που διάλεξε ο χρήστης (📌) και όσοι έχουν 🔔 ===== */
 function pinsAll(){const P = S.pins || (S.pins = ls.get('pins', {})), y = ymd(0); let ch = false;
@@ -401,20 +403,21 @@ function pinBtn(d, m){if (d < ymd(0)) return ''; const on = !!pinsAll()[d + '|' 
   return `<button class="bell pin${on ? ' on' : ''}" data-pin="${d}|${m.c}" aria-label="${on ? 'Βγάλε από το My Live' : 'Βάλε στο My Live'}">📌</button>`}
 function myRows(){const K = new Set([...Object.keys(pinsAll()), ...(GATE.chk ? [] : Object.keys(followAll()))]), out = [];
   for (const k of K){const [d, c] = k.split('|'); if (d < ymd(0)) continue; const m = (D.cp[d]?.matches || []).find(x => String(x.c) === c); if (m && !(S.onlyCp && isX(m))) out.push({d, m, ...pick(d, m), P: probs((D.sb[d]||{})[m.c])})}
-  const rank = r => {const l = live(r.d, r.m); return l && (l.st === 'live' || l.st === 'ht') ? 0 : l && l.st === 'fin' ? 2 : 1};
+  const rank = r => {const l = live(r.d, r.m); return l && (l.st === 'live' || l.st === 'ht') ? 0 : isOver(r.d, r.m) ? 2 : 1};
   return out.sort((x, y) => rank(x) - rank(y) || (rank(x) === 2 ? (y.d + y.m.t).localeCompare(x.d + x.m.t) : (x.d + x.m.t).localeCompare(y.d + y.m.t)) || x.m.c - y.m.c)}
 function finMark(r){const l = live(r.d, r.m); if (!r.x || !l || l.st !== 'fin' || l.hg == null) return '';
   const ok = settle(r.ln.k, l.hg, l.ag); return ok === null ? '' : `<b class="${ok ? 'won' : 'lost'}" style="display:block;font-size:15px">${ok ? '✓ βγήκε' : '✗ δεν βγήκε'}</b>`}
 // οι 4 γραμμές σε μικρά κουτάκια (✅ πράσινο, 🟡 γκρι) και η γραμμή του AI· στα τελικά ✓/✗
 function lnChips(r){const L = linesOf(r); if (!L) return ''; const l = live(r.d, r.m), fin = l && l.st === 'fin' && l.hg != null, A = aiLines(r.d, r.m);
-  const mk = k => fin ? (settle(k, l.hg, l.ag) ? '✓' : '✗') : '';
-  return `<div class="lch">${LX.filter(x => L[x]).map(x => {const v = L[x]; return `<span class="${v.ok ? 'y' : ''}">${fin ? mk(v.k) : lnTag(v)} ${esc(lnLbl(x, v.k, v.p, r.m))} ${Math.round(v.p * 100)}%${v.o ? ' · ' + f2(v.o) : ''}</span>`}).join('')}${xIn(r.d, r.m) ? (P => `<span class="y">${fin ? mk('Χ') : '🎯'} Χ ${Math.round((P['Χ'] || 0) * 100)}%${(r.FO || odds(r.d, r.m))['Χ'] ? ' · ' + f2((r.FO || odds(r.d, r.m))['Χ']) : ''}</span>`)(r.P || probs(r.a) || {}) : ''}</div>`
+  const hit = k => settle(k, l.hg, l.ag), mk = k => fin ? `<b class="${hit(k) ? 'won' : 'lost'}">${hit(k) ? '✓' : '✗'}</b>` : '';   // τελικά: ✅ που βγήκε πράσινο, ✅ που χάθηκε κόκκινο (25/12)
+  return `<div class="lch">${LX.filter(x => L[x]).map(x => {const v = L[x]; return `<span class="${v.ok ? (fin && !hit(v.k) ? 'n' : 'y') : ''}">${fin ? mk(v.k) : lnTag(v)} ${esc(lnLbl(x, v.k, v.p, r.m))} ${Math.round(v.p * 100)}%${v.o ? ' · ' + f2(v.o) : ''}</span>`}).join('')}${xIn(r.d, r.m) ? (P => `<span class="${fin && !hit('Χ') ? 'n' : 'y'}">${fin ? mk('Χ') : '🎯'} Χ ${Math.round((P['Χ'] || 0) * 100)}%${(r.FO || odds(r.d, r.m))['Χ'] ? ' · ' + f2((r.FO || odds(r.d, r.m))['Χ']) : ''}</span>`)(r.P || probs(r.a) || {}) : ''}</div>`
     + (A ? `<div class="lai">🤖 AI: ${LX.filter(x => A[x]).map(x => `${fin ? mk(A[x][0]) + ' ' : ''}${esc(lnLbl(x, A[x][0], A[x][1] / 100, r.m))} ${A[x][1]}%`).join(' · ')}</div>` : '')}
 // «Όλοι»: λιτή γραμμή — μόνο οι ✅ (και 🎯 Χ αν είναι στα πιθανά Χ)· αλλιώς οι αποδόσεις 1 · Χ · 2. Οι 4 γραμμές και το AI μόνο μέσα στον αγώνα
 function lnLite(r){const L = linesOf(r), l = live(r.d, r.m), fin = l && l.st === 'fin' && l.hg != null, O = r.FO || odds(r.d, r.m) || {};
   const mk = (k, t) => fin ? (settle(k, l.hg, l.ag) ? '✓' : '✗') : t;
-  const it = L ? LX.filter(x => L[x] && L[x].ok).map(x => {const v = L[x]; return `${mk(v.k, '✅')} ${esc(lnLbl(x, v.k, v.p, r.m))}${v.o ? ' ' + f2(v.o) : ''}`}) : [];
-  if (xIn(r.d, r.m)) it.push(`${mk('Χ', '🎯')} Χ${O['Χ'] ? ' ' + f2(O['Χ']) : ''}`);
+  const cl = (k, t) => fin ? `<span class="${settle(k, l.hg, l.ag) ? 'won' : 'lost'}">${t}</span>` : t;
+  const it = L ? LX.filter(x => L[x] && L[x].ok).map(x => {const v = L[x]; return cl(v.k, `${mk(v.k, '✅')} ${esc(lnLbl(x, v.k, v.p, r.m))}${v.o ? ' ' + f2(v.o) : ''}`)}) : [];
+  if (xIn(r.d, r.m)) it.push(cl('Χ', `${mk('Χ', '🎯')} Χ${O['Χ'] ? ' ' + f2(O['Χ']) : ''}`));
   if (it.length) return `<div class="lite y">${it.join(' · ')}</div>`;
   return O['1'] && O['Χ'] && O['2'] ? `<div class="lite">${f2(O['1'])} · ${f2(O['Χ'])} · ${f2(O['2'])}</div>` : ''}
 // ✅ Προτάσεις: μία γραμμή SmartBet και μία AI σε κάθε αγώνα

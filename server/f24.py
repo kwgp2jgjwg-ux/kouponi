@@ -192,6 +192,7 @@ def merge(r, f, ok=True):
     r = base(r)
     if ok and f and f.get('st') in OFF and r.get('st') in ('sched', None):   # αναβολή/ακύρωση/διακοπή από το Futbol24
         o = dict(r); o.update(st=f['st'], min=None, src='f24', raw=[r.get('hg'), r.get('ag'), r.get('st'), r.get('min')]); return o
+    if r.get('st') in OFF: return r   # διακοπή/αναβολή στο Flashscore: το Futbol24 μπορεί να μείνει κολλημένο στο 70' (25/12)
     if not ok or not f or f.get('st') in OFF + ('sched',) or f.get('hg') is None: return r
     o = dict(r)
     o.update(hg=f['hg'], ag=f['ag'], st=f['st'], min=f.get('min') if f['st'] == 'live' else None, src='f24',

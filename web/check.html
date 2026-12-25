@@ -155,7 +155,7 @@ async function run(){
     for (const d of days) for (const m of D.cp[d].matches || []){ const inX = !!f('xIn')(d, m); if (inX) nx++;
       f('openMatch')(d, m.c, true); const t = W.document.getElementById('sheet').innerText, has = /Χ της ημέρας|Σύστημα Χ|πιθανό Χ/.test(t);
       if (inX !== has) xe.push(`${d} ${m.c} ${m.h}–${m.a}: στα Χ ${inX ? 'ναι' : 'όχι'}, στο φύλλο ${has ? 'ναι' : 'όχι'}`);
-      const ch = f('lnChips')(f('frz')(d, m)), hc = /🎯 Χ |[✓✗] Χ \d/.test(ch);
+      const ch = f('lnChips')(f('frz')(d, m)), hc = /🎯 Χ |[✓✗] Χ \d/.test(ch.replace(/<[^>]*>/g, ''));
       if (f('linesOf')(f('frz')(d, m)) && inX !== hc) xe.push(`${d} ${m.c}: στα Χ ${inX ? 'ναι' : 'όχι'}, στη γραμμή αγώνα ${hc ? 'ναι' : 'όχι'}`);
       const L = f('linesOf')(f('frz')(d, m)); if (L && L.w && L.w.p < .45 && !t.includes('Χωρίς φαβορί')) xe.push(`${d} ${m.c}: νίκη ${Math.round(L.w.p*100)}% χωρίς «Χωρίς φαβορί»`) }
     try{ f('closeSheet')() }catch(e){}
@@ -201,6 +201,16 @@ async function run(){
       if (now - f('koMs')(d, m) < 3 * 3600e3) continue; nn++;
       const l = f('live')(d, m); if (!l || !(l.st === 'fin' || ['post', 'canc', 'abn'].includes(l.st))) ne.push(`${d} ${m.c} ${m.h}–${m.a} (${m.t}) · ${l ? l.st : 'χωρίς σκορ'}`) }
     chk(!ne.length, `Χθες και σήμερα: όλοι οι αγώνες που τελείωσαν έχουν τελικό αποτέλεσμα (${nn} αγώνες)`, ne.slice(0, 30).join('\n')) }
+  { // 🏁 Τελικά: ό,τι τελείωσε/διακόπηκε δεν μένει στο «Όλοι»· ✅ που βγήκε πράσινο, ✅ που χάθηκε κόκκινο
+    const oe = [], ce = [], sv = {...S}; let no = 0, nc = 0; const t0 = f('ymd(0)');
+    S.flt = 'all'; S.q = ''; S.onlyCp = false; const all = f('rowsFor')(t0).R; S.flt = 'fin'; const fin = f('rowsFor')(t0).R; Object.assign(S, sv);
+    for (const r of all){ const l = f('live')(t0, r.m); if ((l && (l.st === 'fin' || l.st === 'abn')) || ((!l || l.st === 'sched') && Date.now() - f('koMs')(t0, r.m) > 2.6 * 3600e3)) oe.push(`${r.m.c} ${r.m.h}–${r.m.a}: μένει στο «Όλοι»`) }
+    no = fin.length; if (all.length + fin.length !== (D.cp[t0]?.matches || []).length) oe.push(`Όλοι ${all.length} + Τελικά ${fin.length} ≠ ${(D.cp[t0]?.matches || []).length}`);
+    for (const d of [f('ymd(-1)'), t0]) for (const m of (D.cp[d] || {}).matches || []){ const l = f('live')(d, m), r = f('frz')(d, m), L = f('linesOf')(r); if (!L || !l || l.st !== 'fin' || l.hg == null) continue; nc++;
+      const e = W.document.createElement('div'); e.innerHTML = f('lnChips')(r); const sp = [...e.querySelectorAll('.lch span')], xs = ['w', 'd', 'o', 'g'].filter(x => L[x]);
+      xs.forEach((x, i) => { const want = !L[x].ok ? '' : f('settle')(L[x].k, l.hg, l.ag) ? 'y' : 'n'; if (!sp[i] || sp[i].className !== want) ce.push(`${d} ${m.c} ${x}: χρώμα «${sp[i] && sp[i].className}» αντί «${want}»`) }) }
+    chk(!oe.length, `Όσοι τελείωσαν ή διακόπηκαν έφυγαν από το «Όλοι» και είναι στα «Τελικά» (${no} σήμερα)`, oe.slice(0, 20).join('\n'));
+    chk(!ce.length, `Τελικά: ✅ που βγήκε πράσινο, ✅ που χάθηκε κόκκινο (${nc} αγώνες)`, ce.slice(0, 20).join('\n')) }
   { // αγώνες μετά τα μεσάνυχτα: μία φορά, στη σωστή μέρα (ο ίδιος αγώνας, ίδια ώρα, σε δύο συνεχόμενες μέρες = λάθος)
     const nd = [], T = s => f('nrm')(s).split(' ').filter(w => w.length >= 4).map(w => w.slice(0, 5));
     const hit = (x, y) => T(x).some(w => T(y).includes(w)), D1 = d => new Date(Date.parse(d + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
