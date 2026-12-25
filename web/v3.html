@@ -455,13 +455,15 @@ const eur = x => x.toLocaleString('el-GR', {minimumFractionDigits:2, maximumFrac
    «Χ της ημέρας» και δύο «Συστήματα Χ 3-4-5-6» (όλοι οι αγώνες / μόνο κουπόνι πρακτορείου) με τους 6 καλύτερους·
    μετά τη σέντρα μένουν για να φαίνεται τι έπιασαν. ===== */
 const XS_K = [3, 4, 5, 6];
-function xLeg(l){const m = (D.cp[l.d]?.matches || []).find(x => x.c === l.c), lv = m && live(l.d, m);
+// ο αγώνας μιας παλιάς επιλογής: αν πήρε στο μεταξύ κωδικό κουπονιού, άλλαξε ο αριθμός του → τον βρίσκουμε από το id του ΟΠΑΠ (25/12)
+function mFind(d, c){const M = D.cp[d]?.matches || []; return M.find(x => x.c === +c) || (+c >= 100000 ? M.find(x => x.xc === +c || (x.oid && 100000 + (+x.oid) % 900000 === +c)) : undefined)}
+function xLeg(l){const m = mFind(l.d, l.c), lv = m && live(l.d, m);
   if (lv && (lv.st === 'post' || lv.st === 'canc')) return {st: 'void', sc: OFF[lv.st]};
   if (lv && lv.st === 'fin' && lv.hg != null) return {st: lv.hg === lv.ag ? 'hit' : 'miss', sc: `${lv.hg}-${lv.ag}`};
   if (l.r) return {st: l.r, sc: ''};
   if (lv && lv.st !== 'sched' && !OFF[lv.st]) return {st: 'live', sc: `${lv.hg}-${lv.ag} ${lv.st === 'ht' ? 'ημ.' : mn(lv.min)}`};
   return {st: 'wait', sc: ''}}
-function xRow(l, dl){const x = xLeg(l), m = (D.cp[l.d]?.matches || []).find(y => y.c === l.c);
+function xRow(l, dl){const x = xLeg(l), m = mFind(l.d, l.c);
   const right = x.st === 'hit' ? '<b class="won" style="display:block">✓</b>' : x.st === 'miss' ? '<b class="lost" style="display:block">✗</b>' : x.st === 'void' ? `<span class="off">${esc(x.sc)}</span>` : '';
   return `<div class="row" ${m ? `data-open="${l.d}|${l.c}"` : ''}><div class="cd">${l.x ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${l.c}</b>`}${dl ? `<small style="display:block">${esc(dayLbl(l.d).replace(/ \d.*$/, ''))}</small>` : ''}<small style="display:block">${esc(l.t)}</small></div>
    <div><div class="tm">${esc(l.h)} – ${esc(l.a)}${x.sc && x.st !== 'void' ? ` <span class="${x.st === 'live' ? 'live' : 'ft'}">${esc(x.sc)}${x.st === 'live' ? '' : ' τελ.'}</span>` : ''}</div><div class="lg">${esc(l.l)}</div></div>
@@ -725,7 +727,7 @@ function badge(){const n = S.slip.length; $('slipn').hidden = !n; $('slipn').tex
 function settle(k, h, a){const t = h + a, R = h > a ? '1' : h < a ? '2' : 'Χ';
   const M = {'1':R==='1','Χ':R==='Χ','2':R==='2','1Χ':R!=='2','Χ2':R!=='1','12':R!=='Χ','Over 1.5':t>1,'Under 1.5':t<2,'Over 2.5':t>2,'Under 2.5':t<3,'Over 3.5':t>3,'Under 3.5':t<4,'GG':h>0&&a>0,'NG':!(h>0&&a>0),
     'Γκολ 0-1':t<=1,'Γκολ 2-3':t>=2&&t<=3,'Γκολ 4-6':t>=4&&t<=6,'Γκολ 7+':t>=7}; return k in M ? M[k] : null}
-function selState(s){const m = (D.cp[s.d]?.matches||[]).find(x => x.c === s.c); const l = m && live(s.d, m); if (!l || l.st === 'sched') return {st:'wait'};
+function selState(s){const m = mFind(s.d, s.c); const l = m && live(s.d, m); if (!l || l.st === 'sched') return {st:'wait'};
   if (l.st === 'post' || l.st === 'canc') return {st:'void', sc: OFF[l.st] + ' · 1.00'};   // κανόνας ΟΠΑΠ: μετράει με απόδοση 1.00
   if (l.st === 'abn') return {st:'wait', sc: OFF.abn};
   const ok = settle(s.k, l.hg, l.ag); if (l.st === 'fin') return {st: ok === null ? 'wait' : ok ? 'won' : 'lost', sc:`${l.hg}-${l.ag}`};

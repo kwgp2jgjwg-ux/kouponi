@@ -36,6 +36,37 @@ def OFF_OF(txt):
     return None
 
 def parse(page):
+    """Οι γραμμές που διαβάζει ο κανονικός τρόπος, και όσες του ξεφεύγουν (διακοπές, αναβολές με άλλη μορφή) με τον χαλαρό (25/12)."""
+    out = parse_row(page)
+    if out is None: return None
+    have = {r['id'] for r in out}
+    for r in parse_any(page):
+        if r['id'] not in have: out.append(r); have.add(r['id'])
+    return out
+
+A_ANY = re.compile(r'<a\b([^>]*)>(.*?)</a>', re.S)
+def parse_any(page):
+    """Χαλαρός τρόπος: ό,τι υπάρχει ανάμεσα σε δύο συνδέσμους αγώνων, όποιες ετικέτες κι αν έχει."""
+    i = page.find('id="score-data"'); body = page[i:] if i >= 0 else ''
+    txt = lambda x: ' '.join(html.unescape(re.sub(r'<[^>]+>', ' ', x)).split())
+    out, comp, last = [], '', 0
+    for m in A_ANY.finditer(body):
+        k = re.search(r'href=["\']?/match/([A-Za-z0-9]{8})\b', m.group(1))
+        if not k: continue
+        seg = body[last:m.start()]; last = m.end()
+        for q in COMP.finditer(seg): comp = html.unescape(q.group(1)).strip()
+        if '</h4>' in seg: seg = seg[seg.rindex('</h4>') + 5:]
+        s = seg.find('<span'); e = seg.rfind('</span>')
+        head, teams = (txt(seg[s:e]), txt(seg[e:])) if 0 <= s < e else ('', txt(seg))
+        q = re.match(r'(\d\d:\d\d)\s*(.*)', head); off = OFF_OF(head)
+        if ' - ' not in teams or not (q or off): continue
+        h, a = teams.split(' - ', 1); g = re.match(r'(\d+)\s*-\s*(\d+)', txt(m.group(2))); t = None
+        if q: hh, mm = map(int, q.group(1).split(':')); t = f'{(hh + 1) % 24:02d}:{mm:02d}'
+        if not off: continue   # μόνο διακοπές/αναβολές/ακυρώσεις: τα υπόλοιπα τα ξέρει ο κανονικός τρόπος
+        out.append({'id': k.group(1), 'comp': comp, 't': t, 'h': h.strip(), 'a': a.strip(), 'st': off, 'min': None, 'hg': int(g.group(1)) if g else None, 'ag': int(g.group(2)) if g else None})
+    return out
+
+def parse_row(page):
     i = page.find('id="score-data"')
     if i < 0: return None
     body = page[i:]
@@ -163,8 +194,11 @@ def run_once(prev):
     err = None
     for d, url in jobs:
         try:
-            rows = parse(fetch(url))
-            if rows and len(rows) >= 5: days[d] = rows; ERRS.pop(url, None)
+            pg = fetch(url); rows = parse(pg)
+            if d == today: q = re.search(r'.{0,160}(?:Abandoned|Postponed|Cancelled|Awarded).{0,200}', pg, re.S); ERRS['off_raw'] = html.escape(q.group(0)) if q else '-'
+            if rows and len(rows) >= 5:
+                days[d] = rows; ERRS.pop(url, None)
+                if d == today: ERRS['off_n'] = f"{sum(1 for r in rows if r['st'] in ('post', 'canc', 'abn'))}"
             else: err = ERRS[url] = f'λίγες γραμμές ({len(rows or [])}) από {url} {time.strftime("%H:%M")}'
         except Exception as e:
             err = ERRS[url] = f'{type(e).__name__}: {e} {url} {time.strftime("%H:%M")}'[:240]

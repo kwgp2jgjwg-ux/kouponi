@@ -82,6 +82,23 @@ def res_of(A, l):
     if s: return 'hit' if s[0] == s[1] else 'miss'
     return None
 
+def cur_of(CP, d, c, h=None, a=None):
+    """Ο αγώνας όπως είναι ΤΩΡΑ στο κουπόνι. Όταν ένας αγώνας «εκτός κουπονιού» παίρνει κωδικό, αλλάζει ο αριθμός του (π.χ. 768144 → 1510):
+    τον βρίσκουμε από το id του ΟΠΑΠ, ή από τις ίδιες ομάδες την ίδια μέρα (25/12: δύο Χ του συστήματος έμειναν χωρίς αποτέλεσμα)."""
+    ms = (CP.get(d) or {}).get('matches') or []; s = str(c)
+    f = next((m for m in ms if str(m['c']) == s), None) or next((m for m in ms if str(m.get('xc') or '') == s), None)
+    if not f and int(c) >= 100000: f = next((m for m in ms if m.get('oid') and str(100000 + int(m['oid']) % 900000) == s), None)
+    if not f and h and a: f = next((m for m in ms if m['h'] == h and m['a'] == a), None)
+    return f
+
+def relink(CP, l):
+    """Ενημερώνει κωδικό, ώρα και «εκτός κουπονιού» μιας επιλογής Χ."""
+    m = cur_of(CP, l['d'], l['c'], l.get('h'), l.get('a'))
+    if m:
+        l['c'] = m['c']; l['x'] = 1 if m.get('xo') else 0
+        if m['t'] != l['t'] and ko_of(l['d'], m['t']): l['t'] = m['t']; l['ko'] = ko_of(l['d'], m['t']).timestamp()
+    return l
+
 def payout(legs):
     """Σύστημα 3-4-5-6: επιστροφή για 1 μονάδα ανά στήλη (αναβολή = απόδοση 1.00)."""
     w = [1.0 if l['r'] == 'void' else l['o'] for l in legs if l['r'] in ('hit', 'void')]
@@ -114,6 +131,17 @@ def build(now=None):
     A = load(f'{WWW}/data/arch.json', {}) or {}
     VETO = load(XAI, {}) or {}
     X = load(OUT, {}) or {}
+    for S in (X.get('sys'), X.get('sysc')):
+        for l in (S or {}).get('legs') or []: relink(CP, l)
+    for K in ('day', 'dayc'):
+        for v in (X.get(K) or {}).values():
+            if v: relink(CP, v)
+    for l in X.get('all') or []: relink(CP, l)
+    for d, M in (X.get('cl') or {}).items():
+        for c in list(M):
+            m = cur_of(CP, d, c, M[c].get('h'), M[c].get('a'))
+            if m and str(m['c']) != c:
+                e = M.pop(c); e['x'] = 1 if m.get('xo') else 0; e['t'] = m['t']; M.setdefault(str(m['c']), e)
     C = candidates(CP, now)
     vet = lambda r: ((VETO.get(r['d']) or {}).get(str(r['c'])) or [0])[0] == 1
     ok = [r for r in C if not vet(r)]
