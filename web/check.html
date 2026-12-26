@@ -246,14 +246,17 @@ async function run(){
       const A = f('oddsOf')(e.o, e); let any = 0; for (const k of ['1', 'Χ', '2', 'Over 2.5', 'GG']){ const v = f('opMv')(d, m, k, O[k]), w = !f('started')(d, m) && A[k] && O[k] && Math.abs(O[k] / A[k] - 1) >= .03;
         if (!!v !== !!w || (v && v.up !== O[k] > A[k])) ze.push(`${d} ${m.c} ${k}: λάθος ένδειξη (${A[k]} → ${O[k]})`); if (v) any = 1 } nm += any }
     chk(D.o0 && !ze.length, `Αλλαγές αποδόσεων ΟΠΑΠ: πρώτη τιμή για ${nz} αγώνες, ${nm} με αλλαγή 3%+`, ze.slice(0, 20).join('\n')); }
-  { // bet365: μόνο δίπλα σε ✅ που δεν άρχισε, με λογική απόδοση (όχι άλλου αγώνα ή άλλης πλευράς), και η καλύτερη ξεχωρίζει
-    const be = [], bw = []; let nb = 0, no = 0;
-    for (const d of Object.keys(D.cp).filter(d => d >= f('ymd(0)'))) for (const m of D.cp[d].matches || []){ const L = f('linesOf')({d, m, a: (D.sb[d] || {})[m.c]}) || {};
-      for (const x of ['w', 'd', 'o', 'g']){ const v = L[x], b = v && f('b3Of')(d, m, v.k), h = v ? f('b3Row')(d, m, v.k, v.o) : ''; if (v && v.ok && !f('started')(d, m) && d <= f('ymd(1)')) b ? nb++ : no++;
-        if (!b) { if (h) be.push(`${d} ${m.c}: δείχνει bet365 χωρίς στοιχείο`); continue }
-        if (v.o && Math.abs(1 / b.o - 1 / v.o) > .12 && !f('opMv')(d, m, v.k, v.o)) be.push(`${d} ${m.c} ${m.h}–${m.a} ${v.k}: ΟΠΑΠ ${v.o}, bet365 ${b.o} (πολύ μακριά: ίσως άλλος αγώνας)`);
-        if (v.o && b.o !== v.o && !(h.includes('<b>' + (b.o > v.o ? 'bet365' : 'ΟΠΑΠ')))) be.push(`${d} ${m.c} ${v.k}: δεν ξεχωρίζει η καλύτερη`) } }
-    chk(!be.length, `bet365 δίπλα στα ✅: ${nb} με απόδοση, ${no} χωρίς (σήμερα και αύριο)`, be.join('\n')) }
+  { // άλλες εταιρείες (bet365, Stoiximan, Novibet): μόνο δίπλα σε ✅ που δεν άρχισε, με λογική απόδοση (όχι άλλου αγώνα ή άλλης πλευράς), και ▲ στην καλύτερη
+    const be = [], N3 = {bet365: 0, Stoiximan: 0, Novibet: 0}; let no = 0;
+    for (const d of Object.keys(D.cp).filter(d => d >= f('ymd(0)'))) for (const m of D.cp[d].matches || []){ const L = f('linesOf')({d, m, a: (D.sb[d] || {})[m.c]}) || {}, st = f('started')(d, m);
+      for (const x of ['w', 'd', 'o', 'g']){ const v = L[x]; if (!v || !v.o) continue; const B = f('bkOf')(d, m, v.k, v.o), h = f('b3Row')(d, m, v.k, v.o);
+        if (B.length < 2){ if (h) be.push(`${d} ${m.c}: δείχνει εταιρεία χωρίς στοιχείο`); if (v.ok && !st && d <= f('ymd(1)')) no++; continue }
+        if (st) be.push(`${d} ${m.c}: αποδόσεις εταιρειών μετά την έναρξη`);
+        const mx = Math.max(...B.map(y => +f('f2')(y[2])));
+        for (const [n, , o, hi] of B){ if (n !== 'ΟΠΑΠ'){ if (v.ok && d <= f('ymd(1)')) N3[n]++; if (Math.abs(1 / o - 1 / v.o) > .12 && !f('opMv')(d, m, v.k, v.o)) be.push(`${d} ${m.c} ${m.h}–${m.a} ${v.k}: ΟΠΑΠ ${v.o}, ${n} ${o} (πολύ μακριά: ίσως άλλος αγώνας)`) }
+          if (hi !== (+f('f2')(o) === mx && B.some(y => +f('f2')(y[2]) < mx)) || !h.includes(`${n} ${f('f2')(o)}`)) be.push(`${d} ${m.c} ${v.k} ${n}: λάθος ▲ ή τιμή`) } } }
+    const AT = ((D.arb || {})._ || {}).at || {}, old = ['s', 'n'].filter(k => !AT[k] || Date.now() - new Date(AT[k] + ':00+02:00') > 18 * 3600e3); if (D.arb && old.length) add('warn', 'Αποδόσεις Stoiximan / Novibet: δεν ανανεώθηκαν εδώ και 18 ώρες', JSON.stringify(AT));
+    chk(!be.length, `Εταιρείες δίπλα στα ✅ (σήμερα και αύριο): bet365 ${N3.bet365}, Stoiximan ${N3.Stoiximan}, Novibet ${N3.Novibet} · ${no} μόνο με ΟΠΑΠ`, be.slice(0, 25).join('\n')) }
   { const FL = f('FLT').map(x => x[0]); chk(!FL.includes('dc') && FL.join() === 'all,play,win,goals,x,fav,live,my,fin', 'Καρτέλες: χωρίς «🛡️ Διπλές», οι υπόλοιπες όπως ήταν', FL.join(', ')) }
   { const og = ['leanOf', 'aiNo', 'aiMark', 'resList', 'MK_NOTE', 'LEAN_K', 'critHtml'].filter(n => g(`typeof ${n}`) !== 'undefined');
     chk(!og.length, 'Δεν έχει μείνει τίποτα από τους παλιούς κανόνες («αν έπαιζες κάτι», παλιά κρίση λιστών AI)', og.join(', ')) }
