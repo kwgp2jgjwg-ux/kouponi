@@ -55,12 +55,23 @@ def same_match(x, y):
     sh, sa = _simx(x, y, 'h'), _simx(x, y, 'a')
     return (max(sh, sa) >= 0.85 and min(sh, sa) >= 0.5) or (sh + sa) / 2 >= 0.75
 
-def dedupe(ms, mk):
+def one_team(x, y):
+    """Μια ομάδα δεν παίζει δύο αγώνες την ίδια ώρα: ίδια ώρα, ίδια χώρα και ΜΙΑ ομάδα σχεδόν ίδια στην ίδια έδρα = ίδιος αγώνας, όπως κι αν γράφεται
+    η άλλη (26/12: «Γιάβα Γιουνάιτεντ – Ντέβα» του Agones = «Μαλούτ Γιουνάιτεντ – Ντέβα» του ΟΠΑΠ)."""
+    ctry = lambda m: _n(str(m.get('l') or '').split(':')[0])
+    if x.get('t') != y.get('t') or not ctry(x) or ctry(x) != ctry(y) or _kind(x) != _kind(y): return False
+    return any(len(_slug(x.get(s))) >= 6 and SequenceMatcher(None, _slug(x.get(s)), _slug(y.get(s))).ratio() >= 0.93 for s in 'ha')
+
+def dedupe(ms, mk, codes=None):
     """Ένας αγώνας μία φορά: αν ο ΟΠΑΠ τον έχει «εκτός κουπονιού» και ο ίδιος υπάρχει με κωδικό, μένει μόνο ο κωδικός,
     με τα στοιχεία ΟΠΑΠ (αγγλικά ονόματα, αποδόσεις) μεταφερμένα σε αυτόν."""
     coded = [m for m in ms if not m.get('xo')]; out = list(coded)
     for x in [m for m in ms if m.get('xo')]:
-        twin = next((m for m in coded if same_match(m, x)), None)
+        # 1) ο κωδικός που του έχουμε ήδη βρει (kc.json) 2) ίδιες ομάδες 3) μία ίδια ομάδα την ίδια ώρα (μόνο για γραμμές που ήρθαν σκέτες από το Agones)
+        k = (codes or {}).get(str(x['c']))
+        twin = next((m for m in coded if k and m['c'] == k and not m.get('oid')), None) or next((m for m in coded if same_match(m, x)), None)
+        if not twin:
+            T = [m for m in coded if not m.get('oid') and one_team(m, x)]; twin = T[0] if len(T) == 1 else None
         if not twin:
             if not any(same_match(o, x) for o in out if o.get('xo')): out.append(x)
             continue
@@ -136,6 +147,10 @@ def ag_codes(rows, ms):
         T.sort(reverse=True)
         if T and T[0][0] >= 0.75 and T[0][1] >= 0.5 and (len(T) < 2 or T[0][0] - T[1][0] >= 0.12): best.setdefault(T[0][2], []).append(k)
     return {c: K[0] for c, K in best.items() if len(K) == 1 and seen[K[0]] == 1}
+def url_codes(ms):
+    """Αγώνες που ήρθαν από το Agones με κωδικό αλλά ο ΟΠΑΠ τους έχει «εκτός»: ζευγάρωμα από τη διεύθυνση του Agones, για να μη μπουν δεύτερη φορά."""
+    A = {m['u']: {'c': m['c']} for m in ms if not m.get('xo') and not m.get('oid') and m.get('u')}
+    return {str(c): k for c, k in ag_codes(A, [m for m in ms if m.get('xo')]).items()} if A else {}
 def put_codes(d, ms, rows, KC):
     """Βάζει τον κωδικό του Agones στο πεδίο kc και ο αγώνας παύει να είναι «εκτός κουπονιού». Ο αριθμός του (c) δεν αλλάζει,
     για να μη χαθούν πρόταση, απολογισμός, ειδοποιήσεις. Όποιος κωδικός βρέθηκε κρατιέται (data/kc.json)."""
@@ -212,7 +227,7 @@ def build():
                 x = e.get('mk') or {}
                 if x.get('dc') or x.get('ou') or x.get('gg'):
                     mk[str(c)] = {k: v for k, v in x.items() if v} | {'at': od.get('updated', '')}
-        ms = [m for m in dedupe(drop_night(d, ms, mk, O), mk) if not FRIENDLY(m.get('l', ''))]   # φιλικά: δεν τα έχουμε καθόλου
+        ms = [m for m in dedupe(drop_night(d, ms, mk, O), mk, {**(KC.get(d) or {}), **url_codes(ms)}) if not FRIENDLY(m.get('l', ''))]   # φιλικά: δεν τα έχουμε καθόλου
         ms = one_pair(d, ms, mk, {str(e.get('id', '')): str(e.get('st') or '').upper() for e in (od or {}).get('matches') or []}, FS)
         if not ms: continue
         try: put_codes(d, ms, AGL.get(d), KC)

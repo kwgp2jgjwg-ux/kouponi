@@ -560,7 +560,12 @@ def archive(d, c, R, M, now, MK=None):
     live = {r['id']: r for r in (LJ.get('days') or {}).get(d, [])}
     agl = (LJ.get('ag') or {}).get(d) or {}
     for m in c.get('matches') or []:
-        k = str(m['c']); a = R.get(k) or {}; e = day.get(k) or {}
+        k = str(m['c']); a = R.get(k) or {}; xc = str(m.get('xc') or '')
+        if xc in day:   # πήρε κωδικό: η πρόταση και το σκορ περνάνε στον κωδικό, ο παλιός αριθμός φεύγει (μία φορά στον απολογισμό)
+            z = day.pop(xc)
+            if not (day.get(k) or {}).get('L'): day[k] = {**z, **{f: v for f, v in (day.get(k) or {}).items() if f in ('s', 'agu')}, 'x': 0}
+            elif z.get('s') and not day[k].get('s'): day[k]['s'] = z['s']
+        e = day.get(k) or {}
         ko = datetime.fromisoformat(f"{d}T{m['t']}:00+02:00")
         if now < ko and (a.get('pick') or a.get('ls') or a.get('p')):   # πριν την έναρξη ενημερώνεται, μετά μένει όπως ήταν
             e.clear()
@@ -622,7 +627,9 @@ def lock(d, c, R, bad, ath):
     for m in c.get('matches') or []:
         k = str(m['c']); at = cplmerge.lock_at(d, m['t'])
         if now < at or k in bad: continue
-        p = prev.get(k) or prev.get(str(m.get('xc') or '')) or {}; r = R.get(k) or {}
+        # αν υπάρχει και με τον παλιό αριθμό (πριν πάρει κωδικό), μένει η πρόταση που κλείδωσε πρώτη
+        P = [q for q in (prev.get(k), prev.get(str(m.get('xc') or ''))) if q]; PL = sorted((q for q in P if q.get('L')), key=lambda q: q.get('lk') or '9')
+        p = (PL or P or [{}])[0]; r = R.get(k) or {}
         ko = f"{d}T{m['t']}"
         if now.strftime('%Y-%m-%dT%H:%M') >= ko and (not p.get('L') or (p.get('lk') or '') > ko):   # πρώτη ανάλυση μετά τη σέντρα (25/12): δεν δίνεται πρόταση για αγώνα που παίζεται ήδη
             for f in ('ls', 'gm', 'sg'): r.pop(f, None)

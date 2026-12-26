@@ -504,7 +504,7 @@ def ai_auto():
             c, xc = str(m['c']), str(m.get('xc') or ''); mins = left(d, m['t'])
             if mins < 3: continue
             e = G.get(c)
-            if not e and xc in G: e = {**G[xc], 'h': m['h'], 'a': m['a'], 'l': m['l']}; ai_save(d, c, e, xc)   # πήρε κωδικό: ίδια γνώμη
+            if xc in G and not (e or {}).get('L'): e = {**G[xc], 'h': m['h'], 'a': m['a'], 'l': m['l']}; ai_save(d, c, e, xc)   # πήρε κωδικό: ίδια γνώμη
             st, txt = apif.source(d, m)
             if st is None: continue
             if st == 'na':

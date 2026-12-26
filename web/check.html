@@ -291,6 +291,13 @@ async function run(){
       add('ok', `Αναβολές / ακυρώσεις / διακοπές: ${offs.length}` + (offs.length ? ' — φαίνονται με κόκκινη ετικέτα, στα δελτία μετράνε 1.00' : ''), offs.join('\n')) }
     chk(!le.length, `🔴 Live: δείχνει ακριβώς τους αγώνες του κουπονιού που παίζονται τώρα (${ln})`, le.join('\n'));
     add(lost.length ? 'warn' : 'ok', 'Ζωντανό σκορ: κάθε αγώνας του κουπονιού που άρχισε φαίνεται στο Live' + (lost.length ? ' (λείπουν ' + lost.length + ')' : ''), lost.join('\n')) }
+  { // Κάθε αγώνας μία φορά: ίδια ώρα, ίδια χώρα και ίδια ομάδα = ο ίδιος αγώνας δύο φορές (26/12: ο 1519 μπήκε και ως «εκτός κουπονιού»)
+    const de = []; let nd = 0; const same = (a, b) => ['h', 'a'].some(s => {const p = f('nrm')(a[s]).replace(/ /g, ''), q = f('nrm')(b[s]).replace(/ /g, ''); return p === q || (p.length > 7 && p.slice(0, 7) === q.slice(0, 7) && p.slice(-4) === q.slice(-4))});
+    for (const d of days){ const M = D.cp[d].matches || [], G = {}; nd += M.length;
+      for (const m of M){ const k = m.t + '|' + String(m.l || '').split(':')[0]; for (const o of G[k] || []) if (same(o, m)) de.push(`${d} ${m.t}: ${f('kOf')(o)} ${o.h}–${o.a} και ${f('kOf')(m)} ${m.h}–${m.a}`); (G[k] = G[k] || []).push(m) } 
+      const X = M.filter(m => m.xc); for (const m of X) if (M.some(o => o !== m && o.c === m.xc)) de.push(`${d}: ${m.c} ${m.h}–${m.a} και με τον παλιό αριθμό ${m.xc}`);
+      for (const m of X){ if ((D.arch[d] || {})[m.xc]) de.push(`${d}: ${m.c} ${m.h}–${m.a} διπλό στον απολογισμό`) } }
+    chk(!de.length, `Κάθε αγώνας μία φορά, και όσοι πήραν κωδικό αργότερα (${nd} αγώνες)`, de.slice(0, 20).join('\n')) }
   { // Κωδικοί: όποιος έχει κωδικό (ΟΠΑΠ ή Agones) τον δείχνει, κανένας κωδικός δύο φορές, ποτέ ο εσωτερικός αριθμός 100000+ (26/12)
     const ke = []; let nk = 0, na = 0, nx = 0; const kOf = f('kOf'), isX = f('isX'); S.onlyCp = false; S.q = '';
     for (const d of days){ const seen = {}; S.day = d;
