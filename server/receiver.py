@@ -798,7 +798,7 @@ class H(BaseHTTPRequestHandler):
                 if not (bool(r and r.get('admin')) or (bool(tok) and hashlib.sha256(tok.encode()).hexdigest() == SHA)):
                     time.sleep(1); return self._send(403, {'err': 'Μόνο ο διαχειριστής.'})
                 import apif; code, msg = apif.save_key(body); return self._send(code, msg)
-            if self.path.startswith('/in/karb'):   # κλειδί RapidAPI (αποδόσεις Stoiximan, Novibet — δοκιμή): μόνο ο διαχειριστής
+            if self.path.startswith('/in/karb'):   # κλειδί RapidAPI (αποδόσεις Stoiximan, Novibet): μόνο ο διαχειριστής
                 if n > 4000: return self._send(413, {'err': 'μέγεθος'})
                 c, r = access.who(self.headers); tok = str(body.get('token', ''))
                 if not (bool(r and r.get('admin')) or (bool(tok) and hashlib.sha256(tok.encode()).hexdigest() == SHA)):
@@ -1389,7 +1389,7 @@ def ai_auto_loop():
 def b365_loop():
     time.sleep(40)
     while True:
-        try: import arb; arb.recheck()
+        try: import arb; arb.feed()
         except Exception as e: print('arb', e)
         try: import apif; apif.feed()
         except Exception as e: print('b365', type(e).__name__, e)

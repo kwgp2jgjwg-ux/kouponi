@@ -1,13 +1,12 @@
-"""ArbPlay μέσω RapidAPI (26/12): αποδόσεις Stoiximan και Novibet. ΔΟΚΙΜΗ: τίποτα δεν φαίνεται στην εφαρμογή και τίποτα δεν αλλάζει στις προτάσεις.
+"""ArbPlay μέσω RapidAPI (26/12): αποδόσεις Stoiximan και Novibet δίπλα στα ✅. Δεν αλλάζει ποτέ τις προτάσεις ή τα ποσοστά.
 Το κλειδί το βάζει ο διαχειριστής από τη σελίδα «Κωδικοί πρόσβασης», μένει μόνο στο KEY (0600) και δεν επιστρέφεται ποτέ.
-Κάθε κλήση μετράει: δωρεάν 100 τον μήνα ανά εταιρεία. Εδώ γίνονται 2 ανά εταιρεία, μόνο όταν μπαίνει το κλειδί."""
+Δωρεάν 100 κλήσεις τον μήνα ανά εταιρεία: μία κλήση φέρνει όλα τα ματς, 3 φορές τη μέρα (SLOTS). Βγαίνουν μόνο τα σημεία που είναι ✅."""
 import gzip, json, os, re, threading, unicodedata, urllib.request, urllib.error
 from datetime import datetime
 from difflib import SequenceMatcher
 from zoneinfo import ZoneInfo
 WWW = '/var/www/smartbet'; LIB = '/var/lib/smartbet'; KEY = f'{LIB}/rapid.key'; CNT = f'{LIB}/arb_state.json'
-REP = f'{WWW}/data/arbtest.json'   # μόνο πλήθη, χωρίς αποδόσεις
-V = 1; CAP = 95; CO = {'stoiximan': 'Stoiximan', 'novibet': 'Novibet'}; ATH = ZoneInfo('Europe/Athens'); LOCK = threading.Lock()
+OUT = f'{WWW}/data/arb.json'; TRY = f'{LIB}/arb_try.json'; SLOTS = ('08:30', '10:45', '16:00'); CAP = 98; CO = {'stoiximan': 'Stoiximan', 'novibet': 'Novibet'}; ATH = ZoneInfo('Europe/Athens'); LOCK = threading.Lock()
 
 def load(p, d=None):
     try: return json.load(open(p, encoding='utf-8'))
@@ -51,20 +50,50 @@ def save_key(b):
         return 502, {'err': f'Η υπηρεσία της {nm} δεν απάντησε τώρα. Δοκίμασε ξανά σε λίγο.'}
     fd = os.open(KEY + '.tmp', os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, 'w') as f: f.write(new)
-    os.replace(KEY + '.tmp', KEY); threading.Thread(target=fetch, daemon=True).start()
+    os.replace(KEY + '.tmp', KEY); threading.Thread(target=feed, args=(True,), daemon=True).start()
     return 200, {'set': True}
 
 def raw_p(co): return f'{LIB}/arb_{co}.json'
-def fetch():
-    with LOCK:
-        I = {}
+def fetch(co):
+    """ένα ολόκληρο αρχείο· κρατιέται μόνο αν η υπηρεσία λέει ότι είναι φρέσκο (status ok)"""
+    body, n, er = ask(co, f'/v1/data/site_pregame_{co}_soccer.json', key()); st = ''
+    if body and not er:
+        try: j = json.loads(body); st = j.get('status'); ok = st == 'ok' and len(parse(co, j)) > 0
+        except Exception: ok = False
+        if ok:
+            with open(raw_p(co) + '.tmp', 'wb') as f: f.write(body)
+            os.replace(raw_p(co) + '.tmp', raw_p(co)); return True
+    print('arb', co, st, er.replace(key(), '***')[:160], flush=True); return False
+
+def feed(now_=False):
+    """κάθε 5 λεπτά: κατεβάζει όταν έρθει η ώρα (και μία δεύτερη προσπάθεια μετά από 20 λεπτά αν αποτύχει) και ξαναγράφει τα ✅"""
+    if not key() or not LOCK.acquire(blocking=False): return
+    try:
+        now = datetime.now(ATH); T = load(TRY, {}) or {}; due = [x for x in SLOTS if x <= now.strftime('%H:%M')]
+        slot = f"{now.date().isoformat()} {due[-1]}" if due else None
         for co in CO:
-            body, n, er = ask(co, f'/v1/data/site_pregame_{co}_soccer.json', key()); I[co] = {'gz': n, 'size': len(body), 'err': er.replace(key(), '***')[:160]}
-            if body and not er:
-                with open(raw_p(co) + '.tmp', 'wb') as f: f.write(body)
-                os.replace(raw_p(co) + '.tmp', raw_p(co))
-        try: report(I)
-        except Exception as e: save(REP, {'v': V, 'info': I, 'err': f'{type(e).__name__}: {e}'[:200]})
+            e = T.get(co) or {}
+            if now_: go = True
+            elif not slot or e.get('done', '') >= slot: go = False
+            else: go = e.get('slot') != slot or (e.get('n', 0) < 2 and now.timestamp() - e.get('ts', 0) > 1200)
+            if not go: continue
+            e = {**e, 'n': e.get('n', 0) + 1 if e.get('slot') == slot else 1, 'slot': slot, 'ts': now.timestamp()}
+            if fetch(co): e['done'] = slot or e.get('done', '')
+            T[co] = e; save(TRY, T)
+        build()
+    finally: LOCK.release()
+
+ROWS = {}
+def rows_of(co):
+    """οι γραμμές της εταιρείας από το τελευταίο αρχείο (διαβάζεται ξανά μόνο όταν αλλάξει)"""
+    try: t = os.path.getmtime(raw_p(co))
+    except OSError: return [], None
+    if ROWS.get(co, (0,))[0] != t:
+        j = load(raw_p(co)) or {}; at = str(j.get('updated_at') or '')
+        try: at = datetime.fromisoformat(at.replace('Z', '+00:00')).astimezone(ATH).strftime('%Y-%m-%dT%H:%M')
+        except ValueError: at = None
+        ROWS[co] = (t, parse(co, j), at)
+    return ROWS[co][1], ROWS[co][2]
 
 def price(x):
     try: x = float(x); return x if x > 1 else None
@@ -136,37 +165,23 @@ def match(rows, cpl, FS, MAP):
             out[f"{d}|{m['c']}"] = best[1]
     return out, bad
 
-def report(I):
-    C = load(f'{WWW}/data/cpl.json', {}) or {}; t0 = datetime.now(ATH).date().isoformat(); cpl = {d: c for d, c in (C.get('coupons') or {}).items() if d >= t0}
+def build():
+    C = load(f'{WWW}/data/cpl.json', {}) or {}; now = datetime.now(ATH).strftime('%Y-%m-%d %H:%M'); cpl = {d: c for d, c in (C.get('coupons') or {}).items() if d >= now[:10]}
     FS = {r['id']: r for rows in ((load(f'{WWW}/live.json', {}) or {}).get('days') or {}).values() for r in rows}; MAP = load(f'{WWW}/fsd/map.json', {}) or {}
-    SB = {d: (load(f'{WWW}/data/sb_{d}.json', {}) or {}).get('m') or {} for d in cpl}; now = datetime.now(ATH).strftime('%Y-%m-%d %H:%M')
-    out = {'v': V, 'at': now, 'info': I, 'calls': {c: used().get(c, 0) for c in CO}, 'co': {}}; ALL = {}
+    if not cpl or not FS or not MAP: return
+    AI = load(f'{WWW}/data/ai.json', {}) or {}; SB = {d: (load(f'{WWW}/data/sb_{d}.json', {}) or {}).get('m') or {} for d in cpl}
+    out = {'_': {'at': {}, 'n': {}, 'bad': {}, 'calls': {c: used().get(c, 0) for c in CO}}}
     for co in CO:
-        j = load(raw_p(co))
-        if not j: continue
-        rows = parse(co, j); M, bad = match(rows, cpl, FS, MAP); ALL[co] = M; q = {'status': j.get('status'), 'upd': j.get('updated_at'), 'rows': len(rows), 'far': max((datetime.fromtimestamp(r['ts'], ATH).strftime('%Y-%m-%d') for r in rows), default=None), 'mk': {k: sum(1 for r in rows if k in r['o']) for k in ('1', 'Over 2.5', 'GG', '1Χ')}, 'bad': bad[:15], 'days': {}, 'miss': []}
+        rows, at = rows_of(co); M, bad = match(rows, cpl, FS, MAP); s = co[0]; out['_']['at'][s] = at; out['_']['bad'][s] = len(bad); n = f = 0
         for d, c in cpl.items():
-            A = [m for m in c.get('matches') or [] if f"{d} {m['t']}" > now]; D = {'n': len(A), 'fs': 0, 'hit': 0, 'cp': 0, 'cphit': 0, 'ok': 0, 'okhit': 0}
-            for m in A:
-                k = f"{d}|{m['c']}"; h = k in M; cp = m['c'] < 100000 and not m.get('xo'); D['fs'] += bool(FS.get(MAP.get(k))); D['hit'] += h; D['cp'] += cp; D['cphit'] += h and cp
-                if cp and not h and len(q['miss']) < 25 and d <= sorted(cpl)[min(1, len(cpl) - 1)]: q['miss'].append(f"{d[5:]} {m['c']} {m['t']} {(FS.get(MAP.get(k)) or {}).get('h', '—')}-{(FS.get(MAP.get(k)) or {}).get('a', '—')}")
-                for v in ((SB[d].get(str(m['c'])) or {}).get('L') or {}).values():
-                    if v and len(v) > 3 and v[3]: D['ok'] += 1; D['okhit'] += bool(h and M[k]['o'].get(v[0]))
-            q['days'][d] = D
-        out['co'][co] = q
-    # στις ✅: ποιος έχει την καλύτερη απόδοση (μόνο πλήθη)
-    W = {'opap': 0, 'stoiximan': 0, 'novibet': 0, 'isa': 0, 'n': 0}; gain = []
-    for d in cpl:
-        for c, a in SB[d].items():
-            for v in (a.get('L') or {}).values():
-                if not (v and len(v) > 3 and v[3] and v[2]): continue
-                X = {'opap': v[2], **{co: ALL[co][f'{d}|{c}']['o'][v[0]] for co in ALL if f'{d}|{c}' in ALL[co] and ALL[co][f'{d}|{c}']['o'].get(v[0])}}
-                if len(X) < 2: continue
-                b = max(X.values()); T = [k for k, y in X.items() if y >= b - .001]; W['n'] += 1; W[T[0] if len(T) == 1 else 'isa'] += 1; gain.append(b / v[2] - 1)
-    out['best'] = {**W, 'gain': round(100 * sum(gain) / len(gain), 1) if gain else None}
-    save(REP, out)
-
-def recheck():
-    """νέα έκδοση του ελέγχου: ξαναμετρά από τα αρχεία που έχουμε, χωρίς νέα κλήση"""
-    R = load(REP)
-    if R and R.get('v') != V and any(os.path.exists(raw_p(c)) for c in CO): report(R.get('info'))
+            for m in c.get('matches') or []:
+                if f"{d} {m['t']}" <= now: continue
+                n += 1; e = M.get(f"{d}|{m['c']}"); f += bool(e); q = str(m['c'])
+                if not e: continue
+                K = {v[0] for v in ((SB[d].get(q) or {}).get('L') or {}).values() if v and len(v) > 3 and v[3]} | {v[0] for v in (((AI.get(d) or {}).get(q) or {}).get('L') or {}).values() if v and len(v) > 2 and v[2]}
+                for k in K:
+                    if e['o'].get(k): out.setdefault(d, {}).setdefault(q, {}).setdefault(k, {})[s] = e['o'][k]
+        out['_']['n'][s] = [f, n]
+    save(OUT, out)
+    try: os.remove(f'{WWW}/data/arbtest.json')
+    except OSError: pass
