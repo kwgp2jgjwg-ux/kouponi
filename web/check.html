@@ -291,6 +291,14 @@ async function run(){
       add('ok', `Αναβολές / ακυρώσεις / διακοπές: ${offs.length}` + (offs.length ? ' — φαίνονται με κόκκινη ετικέτα, στα δελτία μετράνε 1.00' : ''), offs.join('\n')) }
     chk(!le.length, `🔴 Live: δείχνει ακριβώς τους αγώνες του κουπονιού που παίζονται τώρα (${ln})`, le.join('\n'));
     add(lost.length ? 'warn' : 'ok', 'Ζωντανό σκορ: κάθε αγώνας του κουπονιού που άρχισε φαίνεται στο Live' + (lost.length ? ' (λείπουν ' + lost.length + ')' : ''), lost.join('\n')) }
+  { // Κωδικοί: όποιος έχει κωδικό (ΟΠΑΠ ή Agones) τον δείχνει, κανένας κωδικός δύο φορές, ποτέ ο εσωτερικός αριθμός 100000+ (26/12)
+    const ke = []; let nk = 0, na = 0, nx = 0; const kOf = f('kOf'), isX = f('isX'); S.onlyCp = false; S.q = '';
+    for (const d of days){ const seen = {}; S.day = d;
+      for (const m of D.cp[d].matches || []){ if (isX(m)){ nx++; continue } const k = kOf(m); nk++; if (m.kc) na++; if (!(k > 0 && k < 10000)) ke.push(`${d} ${m.h}–${m.a}: κωδικός ${k}`); if (seen[k]) ke.push(`${d}: ο κωδικός ${k} δύο φορές (${seen[k]} / ${m.h})`); seen[k] = m.h }
+      for (const [flt, gv] of [['all', ''], ['play', ''], ['win', ''], ['goals', 'over'], ['goals', 'gg'], ['fin', '']]){ S.flt = flt; S.gView = gv; const R = f('rowsFor')(d).R; if (!R.length) continue; const e = W.document.createElement('div');
+        e.innerHTML = R.map(f('rowHtml')).join('') + (['play', 'win', 'goals'].includes(flt) ? f('grpHtml')(d, R) : '');
+        for (const w of e.querySelectorAll('.row, .tpr')){ const m = f('mFind')(d, w.dataset.open.split('|')[1]), b = w.querySelector('.cd > b, .tc0 > b'), got = b ? b.textContent : /εκτός/.test((w.querySelector('.cd, .tc0') || {}).textContent) ? 'εκτός' : '—', want = isX(m) ? 'εκτός' : String(kOf(m)); if (got !== want) ke.push(`${d} ${flt} ${m.h}–${m.a}: δείχνει ${got}, σωστό ${want}`) } } }
+    chk(!ke.length, `Κωδικοί: ${nk} αγώνες με κωδικό (${na} από το Agones), ${nx} εκτός κουπονιού · φαίνονται σε κάθε γραμμή και στις δυνατές`, ke.slice(0, 20).join('\n')) }
   { // «Με κωδικό»: κανένας αγώνας εκτός κουπονιού σε καμία καρτέλα, στο Χ, στο δελτίο ημέρας, στο AI ομάδων, στον απολογισμό
     const ce = [], isX = f('isX'), xOf = f('xOf'); let nv = 0; S.onlyCp = true;
     for (const d of days){ S.day = d;
@@ -300,7 +308,7 @@ async function run(){
       for (const l of f('favAiLegs')(d, true)){ nv++; if (xOf(d, l.c)) ce.push(`${d} AI ομάδων: ${l.h}–${l.a} εκτός κουπονιού`) }
       for (const v of ['day', 'all', 'sys']){ S.xV = v; S.xDone = true; const xh = f('xTabHtml')();
         if (/<div class="x">εκτός<br>κουπ\.<\/div>/.test(xh)) ce.push(`${d} Χ (${v}): αγώνας εκτός κουπονιού`);
-        for (const q of xh.matchAll(/data-open="(\d{4}-\d\d-\d\d)\|(\d+)"/g)) if (+q[2] >= 100000) ce.push(`${d} Χ (${v}): ${q[2]} εκτός κουπονιού`) }
+        for (const q of xh.matchAll(/data-open="(\d{4}-\d\d-\d\d)\|(\d+)"/g)) if (xOf(q[1], q[2])) ce.push(`${d} Χ (${v}): ${q[2]} εκτός κουπονιού`) }
       S.xV = 'day'; S.xDone = false }
     for (const v of ['sb', 'ai']){ S.resV = v; S.resFav = false; f('renderRes')(); const O = f(v === 'sb' ? 'resSB' : 'resAI')();
       const shown = Object.values(O).flat().filter(r => !r.x).length, rows = W.document.querySelectorAll('#main .rres .m').length;

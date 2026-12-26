@@ -111,6 +111,42 @@ def drop_night(d, ms, mk, O):
         out.append(m)
     return out
 
+# ---- κωδικοί από το Agones για αγώνες που ο ΟΠΑΠ μας δίνει «εκτός κουπονιού» (26/12) ----
+KCF = f'{WWW}/data/kc.json'
+_G2 = (('ου', 'ou'), ('μπ', 'mp'), ('ντ', 'nt'), ('γκ', 'gk'), ('ει', 'i'), ('αυ', 'au'), ('ευ', 'eu'), ('υ', 'i'), ('η', 'i'), ('β', 'b'), ('χ', 'x'))
+def _slug(x):
+    """Όνομα όπως το γράφει το Agones στη διεύθυνση του αγώνα: «Μπάρι Τάουν» → «mparitaoun»."""
+    x = ''.join(ch for ch in unicodedata.normalize('NFD', str(x or '').lower()) if unicodedata.category(ch) != 'Mn').replace('ς', 'σ')
+    for a, b in _G2: x = x.replace(a, b)
+    return re.sub(r'[^0-9a-z]', '', ''.join(_GR.get(ch, ch) for ch in x)).replace('ei', 'i').replace('y', 'i')
+def ag_codes(rows, ms):
+    """{ψευδο-κωδικός: κωδικός}. Μόνο σίγουρα ζευγάρια: και οι δύο ομάδες μοιάζουν, ο δεύτερος καλύτερος είναι μακριά, κάθε αγώνας και κάθε
+    κωδικός μία φορά. Σε αμφιβολία ο αγώνας μένει «εκτός κουπονιού» (λάθος κωδικός = λάθος ποντάρισμα)."""
+    taken = {int(m['c']) for m in ms}; X = [(m, _slug(m['h']), _slug(m['a'])) for m in ms if m.get('xo') and not _kind(m)]
+    r = lambda a, b: SequenceMatcher(None, a, b).ratio()
+    best, seen = {}, {}
+    for u, g in (rows or {}).items():
+        try: k = int(g.get('c') or 0)
+        except (ValueError, TypeError): continue
+        if not 0 < k < 10000 or k in taken: continue
+        seen[k] = seen.get(k, 0) + 1; p = str(u).split('/')[-1].split('-'); T = []
+        for m, h, a in X:
+            v = max(((min(x, y), (x + y) / 2) for x, y in ((r(_slug(''.join(p[:i])), h), r(_slug(''.join(p[i:])), a)) for i in range(1, len(p)))), default=(0, 0), key=lambda z: z[1])
+            T.append((v[1], v[0], m['c']))
+        T.sort(reverse=True)
+        if T and T[0][0] >= 0.75 and T[0][1] >= 0.5 and (len(T) < 2 or T[0][0] - T[1][0] >= 0.12): best.setdefault(T[0][2], []).append(k)
+    return {c: K[0] for c, K in best.items() if len(K) == 1 and seen[K[0]] == 1}
+def put_codes(d, ms, rows, KC):
+    """Βάζει τον κωδικό του Agones στο πεδίο kc και ο αγώνας παύει να είναι «εκτός κουπονιού». Ο αριθμός του (c) δεν αλλάζει,
+    για να μη χαθούν πρόταση, απολογισμός, ειδοποιήσεις. Όποιος κωδικός βρέθηκε κρατιέται (data/kc.json)."""
+    N = {str(c): k for c, k in ag_codes(rows, ms).items()}
+    old = {c: k for c, k in (KC.get(d) or {}).items() if c not in N and k not in N.values()}
+    cur = {**old, **N}; taken = {int(m['c']) for m in ms}
+    for m in ms:
+        k = cur.get(str(m['c']))
+        if k and m.get('xo') and k not in taken: m['kc'] = k; m.pop('xo')
+    if cur: KC[d] = cur
+
 def FRIENDLY(l):
     """Φιλικοί αγώνες (συλλόγων ή εθνικών) — δεν μπαίνουν πουθενά στην εφαρμογή."""
     t = unicodedata.normalize('NFD', str(l or '')).lower()
@@ -144,6 +180,7 @@ def build():
     days = sorted(set(k[8:] for k in B if k.startswith('coupons/')) | set(A) | set(O))
     PRE = load(PREF, {}) or {}; Z0 = load(ODDS0, {}) or {}
     coupons, markets = {}, {}; FS = load(f'{WWW}/fsd/map.json', {}) or {}
+    AGL = (load(f'{WWW}/live.json', {}) or {}).get('ag') or {}; KC = load(KCF, {}) or {}
     for d in days:
         base = B.get(f'coupons/{d}')
         ag = A.get(d)
@@ -178,14 +215,17 @@ def build():
         ms = [m for m in dedupe(drop_night(d, ms, mk, O), mk) if not FRIENDLY(m.get('l', ''))]   # φιλικά: δεν τα έχουμε καθόλου
         ms = one_pair(d, ms, mk, {str(e.get('id', '')): str(e.get('st') or '').upper() for e in (od or {}).get('matches') or []}, FS)
         if not ms: continue
+        try: put_codes(d, ms, AGL.get(d), KC)
+        except Exception as e: print('kc', e)
         hold_start(d, ms, mk, max(upd), PRE, Z0)
-        coupons[d] = {'date': d, 'updated': max(upd), 'source': 'ΟΠΑΠ + Agones' if od else (base or {}).get('source', ''), 'matches': sorted(ms, key=lambda m: (m.get('xo', 0), m['c']))}
+        coupons[d] = {'date': d, 'updated': max(upd), 'source': 'ΟΠΑΠ + Agones' if od else (base or {}).get('source', ''), 'matches': sorted(ms, key=lambda m: (1 if m.get('xo') else 0, m.get('kc') or m['c']))}
         if mk: markets[d] = {'date': d, 'm': mk, 'updated': max(upd)}
     doc = {'updated': max([c['updated'] for c in coupons.values()] or ['']), 'coupons': coupons, 'markets': markets}
     tmp = OUT + '.tmp'
     json.dump(doc, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(tmp, OUT)
     try:
-        old = min(days[-8:] or ['']); json.dump({k: v for k, v in PRE.items() if k >= old}, open(PREF + '.tmp', 'w', encoding='utf-8'), separators=(',', ':')); os.replace(PREF + '.tmp', PREF)
+        old = min(days[-8:] or ['']); json.dump({k: v for k, v in KC.items() if k >= old}, open(KCF + '.tmp', 'w', encoding='utf-8'), separators=(',', ':')); os.replace(KCF + '.tmp', KCF)
+        json.dump({k: v for k, v in PRE.items() if k >= old}, open(PREF + '.tmp', 'w', encoding='utf-8'), separators=(',', ':')); os.replace(PREF + '.tmp', PREF)
     except Exception as e: print('oddsk', e)
     try: first_odds(coupons, markets)
     except Exception as e: print('odds0', e)

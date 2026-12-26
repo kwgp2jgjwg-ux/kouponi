@@ -161,7 +161,7 @@ def build(now=None):
         D[d] = {k: best[k] for k in KEYS} if best else None
     for d, v in D.items():
         if v: v['r'] = res_of(A, v)
-    # ---- Χ της ημέρας μόνο από το κουπόνι του πρακτορείου (για «Μόνο κουπόνι»)· ίδιοι κανόνες ----
+    # ---- Χ της ημέρας μόνο από το κουπόνι του πρακτορείου (για «Με κωδικό»)· ίδιοι κανόνες ----
     DC = X.get('dayc') or {}
     upc = [r for r in up if not r['x']]
     for d in days:

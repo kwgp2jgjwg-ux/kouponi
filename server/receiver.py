@@ -1245,8 +1245,8 @@ def daily_build():
         return {'legs': [dict(l) for l in best[1]], 'odd': round(best[2], 2), 'p': round(best[3], 3), 'at': now.strftime('%Y-%m-%dT%H:%M')} if best else {'legs': [], 'at': now.strftime('%Y-%m-%dT%H:%M')}
     def in_cp(l):
         m = MS.get(str(l['c'])) or {}
-        return not m.get('xo') and int(l['c']) < 100000
-    # δύο δελτία: από όλους τους αγώνες και μόνο από το κουπόνι του πρακτορείου («Μόνο κουπόνι»)
+        return not m.get('xo') and (int(l['c']) < 100000 or bool(m.get('kc')))
+    # δύο δελτία: από όλους τους αγώνες και μόνο από το κουπόνι του πρακτορείου («Με κωδικό»)
     if lock_all: new = {k: v for k, v in old.items() if k != 'cp'}
     else: new = slip(pool)
     if lock_cp: new['cp'] = old['cp']

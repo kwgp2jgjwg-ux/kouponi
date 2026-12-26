@@ -565,6 +565,7 @@ def archive(d, c, R, M, now, MK=None):
         if now < ko and (a.get('pick') or a.get('ls') or a.get('p')):   # πριν την έναρξη ενημερώνεται, μετά μένει όπως ήταν
             e.clear()
             e.update(h=m['h'], a=m['a'], t=m['t'], l=m.get('l', ''), x=1 if m.get('xo') else 0)
+            if m.get('kc'): e['kc'] = m['kc']   # κωδικός από το Agones
             if a.get('pick'): e.update(k=a['pick'], p=a.get('pp'), o=a.get('odd'), v=a.get('verdict'))
             if a.get('sg'): e['sg'] = a['sg']   # 🛡️ (διπλή ευκαιρία 80%+, απόδοση 1.10-1.29)
             if a.get('L'): e['L'] = a['L']   # οι 4 γραμμές, κλειδωμένες στη σέντρα
