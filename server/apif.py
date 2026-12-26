@@ -92,6 +92,40 @@ def _b365(x):
     return o
 
 def _lines_ok(L): return any(v and len(v) > 3 and v[3] for v in (L or {}).values())
+PROBE = f'{WWW}/data/apif_probe.json'
+def probe(S, CP, ids, d='2026-12-27'):
+    """ΠΡΟΣΩΡΙΝΟ (26/12, με έγκριση): μία φορά, έως 10 ερωτήματα, για να δούμε τι άλλο δίνει το API (απουσίες, βαθμολογία, στατιστικά). Δεν αλλάζει τίποτα στην εφαρμογή."""
+    if os.path.exists(PROBE) or S['n'] + 10 > DAY_MAX: return
+    M = [(m, ids[f"{d}|{m['c']}"]) for m in (CP.get(d) or {}).get('matches') or [] if ids.get(f"{d}|{m['c']}")]
+    if len(M) < 6: return
+    R = []; save(PROBE, {'start': S['n']}); left = [10]
+    def cut(x, n=3):   # μικρό δείγμα: λίγα στοιχεία από κάθε λίστα, χωρίς εικόνες
+        if isinstance(x, dict): return {k: cut(v, n) for k, v in x.items() if k not in ('logo', 'flag', 'photo')}
+        return [cut(v, n) for v in x[:n]] if isinstance(x, list) else x
+    def q(path, f=cut):
+        if left[0] <= 0: return None
+        left[0] -= 1; j, e = ask(S, path); r = j.get('response')
+        R.append({'q': path, 'err': e, 'n': j.get('results'), 'pg': j.get('paging'), 'r': f(r) if r else None}); save(PROBE, {'n': S['n'], 'R': R, 'M': [[m['c'], m['l'], m['h'], m['a'], f_] for m, f_ in M]}); return r
+    big = next((x for x in M if re.match(r'(ΑΓΓΛΙΑ: Πρέμιερ Λιγκ|ΙΤΑΛΙΑ: Σέριε Α|ΙΣΠΑΝΙΑ|ΓΕΡΜΑΝΙΑ|ΓΑΛΛΙΑ|ΠΟΡΤΟΓΑΛΙΑ: Πριμέιρα)', x[0]['l'])), M[0])
+    small = next((x for x in reversed(M) if x[0]['l'] != big[0]['l']), M[-1])
+    cnt = lambda r: {'ανά αγώνα': {str(k): sum(1 for x in r if (x.get('fixture') or {}).get('id') == k) for k in {(x.get('fixture') or {}).get('id') for x in r}},
+                     'πρωταθλήματα': sorted({f"{x['league'].get('country')}: {x['league'].get('name')}" for x in r if x.get('league')}), 'δείγμα': cut(r)}
+    q(f'/injuries?date={d}&timezone=Europe/Athens', cnt)
+    q('/injuries?ids=' + '-'.join(str(f) for _, f in M[:20]), cnt)
+    P = {}
+    for x in (big, small): P[x[1]] = (q(f'/predictions?fixture={x[1]}') or [None])[0]
+    p = P.get(big[1]) or P.get(small[1])
+    if p:
+        L, t = p['league'], p['teams']['home']['id']
+        q(f"/standings?league={L['id']}&season={L['season']}")
+        q(f"/teams/statistics?league={L['id']}&season={L['season']}&team={t}", lambda r: cut(r))
+        r = q(f'/fixtures?team={t}&last=5')
+        if not r: r = q(f"/fixtures?team={t}&season={L['season']}&from=2026-11-20&to=2026-12-25")
+        if r: q('/fixtures?ids=' + '-'.join(str(x['fixture']['id']) for x in r[:5]), lambda r: [{'fixture': x['fixture']['id'], 'lg': x['league']['name'], 'stats': [[s['team']['name'], s['statistics']] for s in x.get('statistics') or []], 'lineups': len(x.get('lineups') or []), 'events': len(x.get('events') or [])} for x in r])
+    l2 = (P.get(small[1]) or {}).get('league')
+    if l2: q(f"/leagues?id={l2['id']}&season={l2['season']}")
+    print('apif δοκιμή: τέλος', S['n'])
+
 def feed():
     """Τα 100 ερωτήματα της ημέρας (24/12), σήμερα και αύριο. Σειρά: αποδόσεις για τα σημερινά ✅, στοιχεία για το AI για όλους τους σημερινούς,
     ανανέωση αποδόσεων κοντά στην έναρξη (μέρες με λίγα ✅), και με ό,τι περισσεύει τα αυριανά: πρώτα στοιχεία για το AI, μετά αποδόσεις.
@@ -123,6 +157,8 @@ def feed():
             if any_ok and e is None: W.append(((0 if OK[d] <= 12 else 2) if t0 else 5, so, 'o', d, m, k))
             elif any_ok and t0 and OK[d] <= 8 and ko(d, m) <= 2.5 and (now - datetime.fromisoformat(e['q'])).total_seconds() > 9000: W.append((3, so, 'o', d, m, k))
             if k not in P or P[k].get('nf'): W.append((1 if t0 else 4, so, 'p', d, m, k))
+        try: probe(S, CP, ids)
+        except Exception as e: print('apif δοκιμή', type(e).__name__, e)
         if not W: return
         T = S.setdefault('fx', {})
         for d in sorted({w[3] for w in W if w[5] not in ids}):   # πρόγραμμα της μέρας: το πολύ κάθε 8 ώρες
