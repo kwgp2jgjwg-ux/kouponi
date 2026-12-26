@@ -142,6 +142,12 @@ def build(now=None):
             m = cur_of(CP, d, c, M[c].get('h'), M[c].get('a'))
             if m and str(m['c']) != c:
                 e = M.pop(c); e['x'] = 1 if m.get('xo') else 0; e['t'] = m['t']; M.setdefault(str(m['c']), e)
+    # διπλό σύστημα της 26/12 17:55 (ξανάπαιζε 1517 και 1519 που ήταν ήδη σε άλλο, επειδή είχαν μπει δύο φορές στο κουπόνι): σβήστηκε με έγκριση
+    X['run'] = [S for S in X.get('run') or [] if not (S.get('id') == '202612261555' and S.get('kind') == 'all')]
+    # ο ίδιος αγώνας μία φορά στη λίστα (όταν ένας «εκτός κουπονιού» πήρε κωδικό)
+    seen = {}
+    for l in X.get('all') or []: seen.setdefault((l['d'], str(l['c'])), l)
+    X['all'] = list(seen.values())
     C = candidates(CP, now)
     vet = lambda r: ((VETO.get(r['d']) or {}).get(str(r['c'])) or [0])[0] == 1
     ok = [r for r in C if not vet(r)]
