@@ -1210,8 +1210,9 @@ def daily_build():
     MK = ((CPL.get('markets') or {}).get(d) or {}).get('m') or {}
     try: OPS = {str(x.get('id')): str(x.get('st') or '').upper() for x in ((json.load(open(OPAP, encoding='utf-8')) or {}).get('days') or {}).get(d, {}).get('matches') or []}
     except Exception: OPS = {}
-    # από τις 11:00 (κλείδωμα προτάσεων, 24/12) το δελτίο δεν αλλάζει· μόνο αν ακυρώθηκε ή έφυγε από το κουπόνι κάποια επιλογή του
-    if now.hour >= 11:
+    # βγαίνει μία φορά, λίγο πριν τις 13:00 (26/12), και δεν αλλάζει· μόνο αν ακυρώθηκε ή έφυγε από το κουπόνι κάποια επιλογή του
+    if (now.hour, now.minute) < (12, 55) and not old: return
+    if old:
         fixed = lambda S: bool(S and S.get('legs') and all(str(l['c']) in MS and OPS.get(str(MS[str(l['c'])].get('oid')), '') != 'CANCELLED' for l in S['legs']))
         lock_all, lock_cp = lock_all or fixed(old), lock_cp or fixed(old.get('cp'))
     if lock_all and lock_cp: return
@@ -1367,8 +1368,6 @@ def ai_upgrade_loop():
         except Exception as e: print('ai-reok', e)
         try: ai_upgrade()
         except Exception as e: print('ai-upgrade', e)
-        try: daily_build()
-        except Exception as e: print('daily', e)
         try: xai_check()
         except Exception as e: print('xai', e)
         time.sleep(300)
@@ -1395,7 +1394,15 @@ def b365_loop():
         except Exception as e: print('b365', type(e).__name__, e)
         time.sleep(300)
 
+def daily_loop():
+    time.sleep(20)
+    while True:
+        try: daily_build()
+        except Exception as e: print('daily', type(e).__name__, e)
+        time.sleep(60)
+
 if __name__ == '__main__':
+    threading.Thread(target=daily_loop, daemon=True).start()
     threading.Thread(target=b365_loop, daemon=True).start()
     threading.Thread(target=ai_auto_loop, daemon=True).start()
     threading.Thread(target=learn_loop, daemon=True).start()

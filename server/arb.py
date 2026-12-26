@@ -6,7 +6,7 @@ from datetime import datetime
 from difflib import SequenceMatcher
 from zoneinfo import ZoneInfo
 WWW = '/var/www/smartbet'; LIB = '/var/lib/smartbet'; KEY = f'{LIB}/rapid.key'; CNT = f'{LIB}/arb_state.json'
-OUT = f'{WWW}/data/arb.json'; TRY = f'{LIB}/arb_try.json'; SLOTS = ('08:30', '10:45', '16:00'); CAP = 98; CO = {'stoiximan': 'Stoiximan', 'novibet': 'Novibet'}; ATH = ZoneInfo('Europe/Athens'); LOCK = threading.Lock()
+OUT = f'{WWW}/data/arb.json'; TRY = f'{LIB}/arb_try.json'; SLOTS = ('12:45', '16:30', '19:00'); CAP = 98; CO = {'stoiximan': 'Stoiximan', 'novibet': 'Novibet'}; ATH = ZoneInfo('Europe/Athens'); LOCK = threading.Lock()
 
 def load(p, d=None):
     try: return json.load(open(p, encoding='utf-8'))
