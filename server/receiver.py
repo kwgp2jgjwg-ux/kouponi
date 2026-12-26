@@ -502,9 +502,9 @@ def ai_auto():
         d = (now.date() + timedelta(days=i)).isoformat(); SB = J(f'/var/www/smartbet/data/sb_{d}.json').get('m') or {}; G = ALL.get(d) or {}
         for m in (CP.get(d) or {}).get('matches') or []:
             c, xc = str(m['c']), str(m.get('xc') or ''); mins = left(d, m['t'])
-            if mins < 3: continue
             e = G.get(c)
-            if xc in G and not (e or {}).get('L'): e = {**G[xc], 'h': m['h'], 'a': m['a'], 'l': m['l']}; ai_save(d, c, e, xc)   # πήρε κωδικό: ίδια γνώμη
+            if xc in G and not (e or {}).get('L'): e = {**G[xc], 'h': m['h'], 'a': m['a'], 'l': m['l']}; ai_save(d, c, e, xc)   # πήρε κωδικό: ίδια γνώμη, και αν άρχισε ήδη (26/12)
+            if mins < 3: continue
             st, txt = apif.source(d, m)
             if st is None: continue
             if st == 'na':
