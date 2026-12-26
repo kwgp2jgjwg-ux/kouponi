@@ -998,7 +998,8 @@ function resAI(){const O = {};
       if (P.length) L.push({d, c, t: e.t || '', h: e.h, a: e.a, x: xOf(d, c), sc, P})}
     if (L.length) O[d] = resDedup(L)}
   return O}
-const resIn = r => !(S.onlyCp && r.x) && !(S.resFav && !(fav(r.h) || fav(r.a)));
+// «⭐ Μόνο οι ομάδες μου» ισχύει μόνο στο AI, εκεί που φαίνεται το κουμπί του (26/12)
+const resIn = r => !(S.onlyCp && r.x) && !(S.resV === 'ai' && S.resFav && !(fav(r.h) || fav(r.a)));
 function resCount(O){const T = {N: 0, W: 0}; for (const k of LX) T[k] = {n: 0, w: 0};   // N/W: σύνολο, T[είδος]: ανά είδος
   for (const L of Object.values(O)) for (const r of L) if (resIn(r)) for (const p of r.P) if (p.ok !== null){T.N++; T[p.x].n++; if (p.ok){T.W++; T[p.x].w++}}
   return T}
@@ -1019,7 +1020,7 @@ function renderRes(){
   if (V === 'x') return $('main').innerHTML = tabs + cpT + xResHtml();
   if (V === 'ai'){const O = resAI(), T = resCount(O);
     return $('main').innerHTML = tabs + cpT + resBox('🤖 Οι προτάσεις (✅) του AI βγήκαν', T, from.replace('23/12', '24/12')) + (resRows(O) || '<div class="empty">Δεν έχει τελειώσει ακόμη αγώνας με ✅ του AI.</div>')}
-  const O = resSB(), T = resCount(O), TA = (f => {const s = S.resFav; S.resFav = false; const t = resCount(resAI()); S.resFav = s; return t})();
+  const O = resSB(), T = resCount(O), TA = resCount(resAI());
   $('main').innerHTML = tabs + cpT + resBox('✅ Οι προτάσεις του SmartBet βγήκαν', T, `🤖 Το AI: ${TA.N ? resPc(TA.W, TA.N) : '—'} · ${from}`) + (resRows(O) || '<div class="empty">Δεν έχει τελειώσει ακόμη αγώνας με ✅.</div>');
 }
 

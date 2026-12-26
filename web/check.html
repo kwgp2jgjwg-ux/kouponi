@@ -321,6 +321,9 @@ async function run(){
       const shown = Object.values(O).flat().filter(r => !r.x).length, rows = W.document.querySelectorAll('#main .rres .m').length;
       if (Object.values(O).flat().some(r => r.x) && rows !== shown) ce.push(`Απολογισμός ${v}: με «Με κωδικό» δείχνει ${rows} αγώνες αντί για ${shown}`) }
     { S.resV = 'x'; f('renderRes')(); }
+    { // SmartBet → AI με «⭐ Μόνο οι ομάδες μου» → πάλι SmartBet: ίδια αποτελέσματα (26/12)
+      const cp0 = S.onlyCp; S.onlyCp = false; const txt = () => { f('renderRes')(); return W.document.getElementById('main').textContent }; S.resV = 'sb'; S.resFav = false; const a1 = txt(); S.resV = 'ai'; S.resFav = true; txt(); S.resV = 'sb'; const a2 = txt(); S.resFav = false; S.onlyCp = cp0;
+      if (a1 !== a2) ce.push('Απολογισμός SmartBet: αλλάζει μετά το «⭐ Μόνο οι ομάδες μου» του AI') }
     S.onlyCp = save.onlyCp; S.resV = undefined; try{ f('renderGames')() }catch(e){}
     chk(!ce.length, `«Με κωδικό»: κανένας αγώνας εκτός κουπονιού σε καρτέλες, Χ, δελτίο ημέρας, AI ομάδων και απολογισμό (${nv} έλεγχοι)`, ce.slice(0, 20).join('\n')) }
   Object.assign(S, save);
