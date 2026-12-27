@@ -1431,7 +1431,7 @@ def b365_loop():
 def coupon_loop():
     """Το κουπόνι χωρίς υπολογιστή (27/12): spb.py κύρια πηγή, opst.py συμπλήρωμα και εφεδρεία. Κάθε 2 λεπτά κοιτά αν είναι ώρα."""
     import spb, opst
-    for f in ('spb_probe', 'opst_probe', 'oddsp_probe'):
+    for f in ('spb_probe', 'opst_probe', 'oddsp_probe', 'spb_p2'):
         try: os.remove(f'/var/www/smartbet/data/{f}.json')   # τέλος δοκιμών (27/12)
         except OSError: pass
     def days():
@@ -1439,8 +1439,6 @@ def coupon_loop():
         except Exception: return {}
     def write(D):
         with IN_LOCK: r = save_opap(D); rebuild(); return r
-    try: spb.probe()
-    except Exception as e: print('spb p2', e, flush=True)
     time.sleep(15)
     while True:
         try:
