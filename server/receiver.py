@@ -67,6 +67,26 @@ def _odds(v, n):
     except Exception: return []
     return v if len(v) == n and all(1.0 < x < 1000 for x in v) else []
 
+IN_LOCK = threading.Lock()
+def heal_opap():
+    """Χαλασμένο opap.json: κρατιέται κάθε αγώνας που διαβάζεται ολόκληρος, στη μέρα του. Επιστρέφει {μέρα: αγώνες} ή None αν το αρχείο είναι εντάξει."""
+    try: raw = open(OPAP, encoding='utf-8', errors='replace').read()
+    except Exception: return None
+    try: json.loads(raw); return None
+    except Exception: pass
+    H = [(m.start(), m.group(1), m.group(2)) for m in re.finditer(r'"date":"(\d{4}-\d\d-\d\d)","updated":"([^"]+)"', raw)]; J = json.JSONDecoder(); days = {}
+    for i, (p, d, up) in enumerate(H):
+        part = raw[p:H[i + 1][0] if i + 1 < len(H) else len(raw)]; ms, seen = [], set()
+        for x in re.finditer(r'\{"id":"', part):
+            try: e = J.raw_decode(part[x.start():])[0]
+            except Exception: continue
+            if e.get('id') and e['id'] not in seen and re.fullmatch(r'\d\d:\d\d', str(e.get('t', ''))) and e.get('h') and e.get('a'): seen.add(e['id']); ms.append(e)
+        if len(ms) > len((days.get(d) or {}).get('matches') or []): days[d] = {'date': d, 'updated': up, 'source': 'ΟΠΑΠ (Pamestoixima)', 'matches': ms}
+    if not days: return None
+    doc = {'updated': max(v['updated'] for v in days.values()), 'days': days}
+    json.dump(doc, open(OPAP + '.heal', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(OPAP + '.heal', OPAP)
+    return {d: len(v['matches']) for d, v in days.items()}
+
 def save_opap(days):
     """Επίσημα δεδομένα ΟΠΑΠ (Pamestoixima) ανά μέρα: κωδικός (ή εκτός κουπονιού), ώρα, ομάδες, όλες οι βασικές αγορές."""
     try: prev = json.load(open(OPAP, encoding='utf-8')).get('days') or {}
@@ -840,36 +860,37 @@ class H(BaseHTTPRequestHandler):
                 if n > 200_000: return self._send(413, {'err': 'μέγεθος'})
                 return self._send(200, {'ok': save_sub(body)})
             if hashlib.sha256(str(body.get('token', '')).encode()).hexdigest() != SHA: return self._send(403, {'err': 'κλειδί'})
-            if body.get('stats'):
-                return self._send(200, {'ok': save_stats(body['stats'])})
-            if body.get('agm'):
-                return self._send(200, {'ok': save_agm(body['agm'])})
-            if body.get('extra'):
-                return self._send(200, {'ok': save_extra(body['extra'])})
-            if body.get('opap'):
-                r = save_opap(body['opap']); rebuild()
-                return self._send(200, {'ok': r})
-            try: prev = json.load(open(OUT, encoding='utf-8'))
-            except Exception: prev = {'days': {}}
-            now = ath_now(); res = {}
-            days = dict(prev.get('days') or {})
-            for D, doc in (body.get('days') or {}).items():
-                ms, err = check_day(D, doc)
-                if err: res[D] = err; continue
-                old = (days.get(D) or {}).get('matches') or []
-                if old and len(ms) < 0.7 * len(old): res[D] = f'λίγοι αγώνες ({len(ms)}/{len(old)})'; continue
-                have = {m['c'] for m in ms}
-                for m in old:  # όσοι έχουν ξεκινήσει και έφυγαν από τη λίστα μένουν (χρειάζονται για αποτελέσματα)
-                    if m['c'] not in have and datetime.fromisoformat(f"{D}T{m['t']}:00") <= now.replace(tzinfo=None):
-                        ms.append(m)
-                days[D] = {'date': D, 'updated': now.strftime('%Y-%m-%dT%H:%M:%S+02:00'), 'source': 'agones.gr (Chrome χρήστη)', 'matches': sorted(ms, key=lambda x: x['c'])}
-                res[D] = len(ms)
-            keep = (now.date() - timedelta(days=1)).isoformat()
-            days = {k: v for k, v in days.items() if k >= keep}
-            doc = {'updated': now.strftime('%Y-%m-%dT%H:%M:%S+02:00'), 'days': days}
-            json.dump(doc, open(OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(OUT + '.tmp', OUT)
-            rebuild()
-            self._send(200, {'ok': res})
+            with IN_LOCK:   # μία αποστολή τη φορά: δύο μαζί έγραψαν το ένα πάνω στο άλλο και χάλασε το κουπόνι (27/12, 02:17)
+                if body.get('stats'):
+                    return self._send(200, {'ok': save_stats(body['stats'])})
+                if body.get('agm'):
+                    return self._send(200, {'ok': save_agm(body['agm'])})
+                if body.get('extra'):
+                    return self._send(200, {'ok': save_extra(body['extra'])})
+                if body.get('opap'):
+                    r = save_opap(body['opap']); rebuild()
+                    return self._send(200, {'ok': r})
+                try: prev = json.load(open(OUT, encoding='utf-8'))
+                except Exception: prev = {'days': {}}
+                now = ath_now(); res = {}
+                days = dict(prev.get('days') or {})
+                for D, doc in (body.get('days') or {}).items():
+                    ms, err = check_day(D, doc)
+                    if err: res[D] = err; continue
+                    old = (days.get(D) or {}).get('matches') or []
+                    if old and len(ms) < 0.7 * len(old): res[D] = f'λίγοι αγώνες ({len(ms)}/{len(old)})'; continue
+                    have = {m['c'] for m in ms}
+                    for m in old:  # όσοι έχουν ξεκινήσει και έφυγαν από τη λίστα μένουν (χρειάζονται για αποτελέσματα)
+                        if m['c'] not in have and datetime.fromisoformat(f"{D}T{m['t']}:00") <= now.replace(tzinfo=None):
+                            ms.append(m)
+                    days[D] = {'date': D, 'updated': now.strftime('%Y-%m-%dT%H:%M:%S+02:00'), 'source': 'agones.gr (Chrome χρήστη)', 'matches': sorted(ms, key=lambda x: x['c'])}
+                    res[D] = len(ms)
+                keep = (now.date() - timedelta(days=1)).isoformat()
+                days = {k: v for k, v in days.items() if k >= keep}
+                doc = {'updated': now.strftime('%Y-%m-%dT%H:%M:%S+02:00'), 'days': days}
+                json.dump(doc, open(OUT + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(OUT + '.tmp', OUT)
+                rebuild()
+                self._send(200, {'ok': res})
         except Exception as e:
             self._send(400, {'err': str(e)[:200]})
 
@@ -1402,6 +1423,12 @@ def daily_loop():
         time.sleep(60)
 
 if __name__ == '__main__':
+    try:
+        r = heal_opap()
+        if r: print('opap: επισκευή', r); rebuild()
+    except Exception as e: print('opap', type(e).__name__, e)
+    try: os.remove('/var/www/smartbet/data/apif_probe.json')   # τέλος δοκιμής API (27/12)
+    except OSError: pass
     threading.Thread(target=daily_loop, daemon=True).start()
     threading.Thread(target=b365_loop, daemon=True).start()
     threading.Thread(target=ai_auto_loop, daemon=True).start()

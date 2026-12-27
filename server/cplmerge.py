@@ -12,6 +12,7 @@ from difflib import SequenceMatcher
 WWW = '/var/www/smartbet'
 OUT = f'{WWW}/data/cpl.json'
 
+TMP = f'.{os.getpid()}.tmp'   # το γράφουν δύο υπηρεσίες: η καθεμία δικό της προσωρινό αρχείο
 def load(p, d=None):
     try: return json.load(open(p, encoding='utf-8'))
     except Exception: return d
@@ -236,11 +237,11 @@ def build():
         coupons[d] = {'date': d, 'updated': max(upd), 'source': 'ΟΠΑΠ + Agones' if od else (base or {}).get('source', ''), 'matches': sorted(ms, key=lambda m: (1 if m.get('xo') else 0, m.get('kc') or m['c']))}
         if mk: markets[d] = {'date': d, 'm': mk, 'updated': max(upd)}
     doc = {'updated': max([c['updated'] for c in coupons.values()] or ['']), 'coupons': coupons, 'markets': markets}
-    tmp = OUT + '.tmp'
+    tmp = OUT + TMP
     json.dump(doc, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(tmp, OUT)
     try:
-        old = min(days[-8:] or ['']); json.dump({k: v for k, v in KC.items() if k >= old}, open(KCF + '.tmp', 'w', encoding='utf-8'), separators=(',', ':')); os.replace(KCF + '.tmp', KCF)
-        json.dump({k: v for k, v in PRE.items() if k >= old}, open(PREF + '.tmp', 'w', encoding='utf-8'), separators=(',', ':')); os.replace(PREF + '.tmp', PREF)
+        old = min(days[-8:] or ['']); json.dump({k: v for k, v in KC.items() if k >= old}, open(KCF + TMP, 'w', encoding='utf-8'), separators=(',', ':')); os.replace(KCF + TMP, KCF)
+        json.dump({k: v for k, v in PRE.items() if k >= old}, open(PREF + TMP, 'w', encoding='utf-8'), separators=(',', ':')); os.replace(PREF + TMP, PREF)
     except Exception as e: print('oddsk', e)
     try: first_odds(coupons, markets)
     except Exception as e: print('odds0', e)
@@ -273,7 +274,7 @@ def first_odds(coupons, markets):
                 if not e.get(q) and x.get(q) and all(x[q]): e[q] = x[q]
             if e: n[k] = e
     if N == Z: return
-    json.dump(N, open(ODDS0 + '.tmp', 'w', encoding='utf-8'), separators=(',', ':')); os.replace(ODDS0 + '.tmp', ODDS0)
+    json.dump(N, open(ODDS0 + TMP, 'w', encoding='utf-8'), separators=(',', ':')); os.replace(ODDS0 + TMP, ODDS0)
 
 def coupons(B=None):
     """Για sbfs/fscollect: κουπόνι + αγορές ανά μέρα (ξαναχτίζει αν λείπει)."""
