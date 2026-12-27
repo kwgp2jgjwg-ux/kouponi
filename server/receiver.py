@@ -62,6 +62,11 @@ def save_stats(st):
 
 OPAP = '/var/www/smartbet/data/opap.json'
 
+def _dc(v):
+    """διπλή [1Χ, 12, Χ2]· το 12 μπορεί να λείπει"""
+    v = list(v or [])
+    if len(v) == 3 and not v[1]: z = _odds([v[0], v[2]], 2); return [z[0], None, z[1]] if z else []
+    return _odds(v, 3)
 def _odds(v, n):
     try: v = [round(float(x), 2) for x in (v or [])]
     except Exception: return []
@@ -94,22 +99,23 @@ def save_opap(days):
     now = ath_now(); res = {}
     for D, doc in (days or {}).items():
         if not re.fullmatch(r'\d{4}-\d\d-\d\d', D): continue
-        out, seen = [], set()
+        out, seen = [], set(); PV = {str(z.get('id')): z for z in (prev.get(D) or {}).get('matches') or []}
         for e in (doc.get('matches') or [])[:400]:
             eid = str(e.get('id', ''))[:20]
             if not eid.isdigit() or eid in seen: continue
             t = str(e.get('t', ''))
             if not re.fullmatch(r'\d\d:\d\d', t) or not e.get('h') or not e.get('a'): continue
             seen.add(eid)
-            c = int(e.get('c') or 0)
+            c = int(e.get('c') or 0); pv = PV.get(eid) or {}; k = int(e.get('k') or 0) or (c if 0 < c < 10000 and not e.get('x') else 0) or int(pv.get('k') or 0)
+            if pv.get('x') and 0 < c < 10000 and not e.get('x'): c, e = 0, {**e, 'x': 1}   # μπήκε «εκτός» και πήρε κωδικό: ο αριθμός του μένει, ο κωδικός πάει στο k (27/12)
             o = _odds(e.get('o'), 3)
             if o and not (1.0 < sum(1 / x for x in o) < 1.25): o = []
             mk = e.get('mk') or {}
-            mk = {'dc': _odds(mk.get('dc'), 3), 'gg': _odds(mk.get('gg'), 2), 'ou': _odds(mk.get('ou'), 2), 'ou15': _odds(mk.get('ou15'), 2),
+            mk = {'dc': _dc(mk.get('dc')), 'gg': _odds(mk.get('gg'), 2), 'ou': _odds(mk.get('ou'), 2), 'ou15': _odds(mk.get('ou15'), 2),
                   'ou35': _odds(mk.get('ou35'), 2), 'g': _odds(mk.get('g'), 4), 'ht': _odds(mk.get('ht'), 9)}
             out.append({'id': eid, 'c': c if 0 < c < 10000 and not e.get('x') else 0, 'x': 1 if e.get('x') or not (0 < c < 10000) else 0,
                         't': t, 'st': str(e.get('st', ''))[:12], 'l': str(e.get('l', ''))[:80], 'h': str(e['h'])[:80], 'a': str(e['a'])[:80],
-                        'he': str(e.get('he', ''))[:80], 'ae': str(e.get('ae', ''))[:80], 'o': o, 'mk': {k: v for k, v in mk.items() if v}})
+                        'he': str(e.get('he', ''))[:80], 'ae': str(e.get('ae', ''))[:80], 'o': o, 'mk': {q: v for q, v in mk.items() if v}, **({'k': k} if 0 < k < 10000 else {})})
         old = (prev.get(D) or {}).get('matches') or []
         if old and len(out) < 0.6 * len(old): res[D] = f'λίγοι αγώνες ({len(out)}/{len(old)})'; continue
         prev[D] = {'date': D, 'updated': now.strftime('%Y-%m-%dT%H:%M:%S+02:00'), 'source': 'ΟΠΑΠ (Pamestoixima)', 'matches': out}
@@ -1254,6 +1260,7 @@ def daily_build():
     for c, a in R.items():
         m = MS.get(c)
         if not m or now.replace(tzinfo=None) >= datetime.strptime(f"{d} {m['t']}", '%Y-%m-%d %H:%M') - timedelta(minutes=15): continue
+        if a.get('mv'): continue   # άλλαξε πολύ η απόδοση από όταν κλείδωσε η πρόταση (27/12): όχι στο δελτίο ημέρας
         if OPS.get(str(m.get('oid')), 'ACTIVE') not in ('ACTIVE', ''): continue   # ο ΟΠΑΠ τον έχει παγώσει/ακυρώσει: όχι στο δελτίο ημέρας
         opts = [(v[0], v[1], '', x) for x, v in (a.get('L') or {}).items() if v[3]]   # όλες οι ✅ γραμμές του SmartBet (χωρίς AI)
         for k, p, why, x in opts:
@@ -1414,16 +1421,36 @@ def ai_auto_loop():
 
 def b365_loop():
     time.sleep(40)
-    try: os.remove('/var/www/smartbet/data/opst_probe.json')   # τέλος δοκιμής (27/12)
-    except OSError: pass
-    try: import spb; spb.probe()   # δοκιμή 1-Χ-2 (27/12): μία ανάγνωση, δεν αλλάζει την εφαρμογή
-    except Exception as e: print('spb', type(e).__name__, e, flush=True)
     while True:
         try: import arb; arb.feed()
         except Exception as e: print('arb', e)
         try: import apif; apif.feed()
         except Exception as e: print('b365', type(e).__name__, e)
         time.sleep(300)
+
+def coupon_loop():
+    """Το κουπόνι χωρίς υπολογιστή (27/12): spb.py κύρια πηγή, opst.py συμπλήρωμα και εφεδρεία. Κάθε 2 λεπτά κοιτά αν είναι ώρα."""
+    import spb, opst
+    for f in ('spb_probe', 'opst_probe', 'oddsp_probe'):
+        try: os.remove(f'/var/www/smartbet/data/{f}.json')   # τέλος δοκιμών (27/12)
+        except OSError: pass
+    def days():
+        try: return json.load(open(OPAP, encoding='utf-8')).get('days') or {}
+        except Exception: return {}
+    def write(D):
+        with IN_LOCK: r = save_opap(D); rebuild(); return r
+    time.sleep(15)
+    while True:
+        try:
+            t = ath_now(); v = (days().get(t.date().isoformat()) or {}).get('updated') or ''
+            old = (t.replace(tzinfo=None) - datetime.fromisoformat(v[:19])).total_seconds() / 60 if v else 999
+            new = opst.feed(old > 75)
+            ok = spb.step(write, days, opst.data)
+            if new and old > 75 and not ok:
+                B = opst.backup(days(), t.replace(tzinfo=None))
+                if B: write(B); print('κουπόνι: εφεδρεία', list(B), flush=True)
+        except Exception as e: print('κουπόνι', type(e).__name__, str(e)[:200], flush=True)
+        time.sleep(120)
 
 def daily_loop():
     time.sleep(20)
@@ -1440,6 +1467,7 @@ if __name__ == '__main__':
     try: os.remove('/var/www/smartbet/data/apif_probe.json')   # τέλος δοκιμής API (27/12)
     except OSError: pass
     threading.Thread(target=daily_loop, daemon=True).start()
+    threading.Thread(target=coupon_loop, daemon=True).start()
     threading.Thread(target=b365_loop, daemon=True).start()
     threading.Thread(target=ai_auto_loop, daemon=True).start()
     threading.Thread(target=learn_loop, daemon=True).start()

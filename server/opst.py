@@ -1,59 +1,80 @@
-"""ΔΟΚΙΜΗ (27/12, με έγκριση): αποδόσεις πρακτορείου ΟΠΑΠ από την υπηρεσία ArbPlay, για να μη χρειάζεται ο υπολογιστής.
-Μία κλήση, μία φορά. Γράφει μόνο data/opst_probe.json· η εφαρμογή δεν το διαβάζει και δεν αλλάζει τίποτα."""
-import json, os, re, time
-from collections import Counter
+"""Αρχείο πρακτορείων ΟΠΑΠ από το ArbPlay (RapidAPI, 27/12): αγγλικά ονόματα, κωδικός, διπλή, Over/Under, Γκολ-Γκολ — όχι 1-Χ-2.
+2 κλήσεις τη μέρα (10:40, 21:40). Εφεδρεία: αν το κουπόνι δεν έχει ανανεωθεί 75΄, ανανεώνει τις αποδόσεις του από εδώ (έως κάθε 3 ώρες).
+Δωρεάν 100 κλήσεις τον μήνα, όριο arb.CAP. Κρατιέται μόνο στον server (LIB)."""
+import json, os, time
+from datetime import datetime
 import arb
-WWW, LIB = '/var/www/smartbet', '/var/lib/smartbet'; RAW = f'{LIB}/opst_raw.json'; OUT = f'{WWW}/data/opst_probe.json'; TRY = f'{LIB}/opst_try.json'; VER = 3
+LIB = '/var/lib/smartbet'; OUT = f'{LIB}/opst.json'; ST = f'{LIB}/opst_state.json'; SLOTS = ('10:40', '21:40')
 
-def events(x, path='', L=None):
-    """όλες οι λίστες events μέσα στον φάκελο της υπηρεσίας, ενωμένες ανά αγώνα (οι αγορές είναι μοιρασμένες σε πολλές λίστες)"""
-    top = L is None; L = [] if top else L
-    if isinstance(x, dict):
-        for k, v in x.items():
-            if k == 'events' and isinstance(v, list): L.append((path, v))
-            else: events(v, f'{path}/{k}', L)
-    elif isinstance(x, list):
-        for i, v in enumerate(x): events(v, f'{path}[]', L)
-    if not top: return
+def events(x):
+    """όλες οι λίστες events, ενωμένες ανά αγώνα (οι αγορές είναι μοιρασμένες)"""
     by = {}
-    for _, evs in L:
-        for e in evs:
-            if not isinstance(e, dict) or not e.get('id'): continue
-            b = by.setdefault(e['id'], {**e, 'markets': []}); have = {m.get('id') for m in b['markets']}
-            b['markets'] += [m for m in e.get('markets') or [] if m.get('id') not in have]
-            if e.get('retailCode') and not b.get('retailCode'): b['retailCode'] = e['retailCode']
-    PATHS[:] = [[p, len(v)] for p, v in L][:60]
-    return list(by.values())
-PATHS = []
+    def go(v):
+        if isinstance(v, dict):
+            for k, w in v.items():
+                if k == 'events' and isinstance(w, list):
+                    for e in w:
+                        if not isinstance(e, dict) or not e.get('id'): continue
+                        b = by.setdefault(str(e['id']), {**e, 'markets': []}); b['markets'] += e.get('markets') or []
+                        if e.get('retailCode') and not b.get('retailCode'): b['retailCode'] = e['retailCode']
+                else: go(w)
+        elif isinstance(v, list):
+            for w in v: go(w)
+    go(x); return by
 
-def cut(x, n=4): 
-    if isinstance(x, dict): return {k: cut(v, n) for k, v in x.items()}
-    return [cut(v, n) for v in x[:n]] if isinstance(x, list) else x
+def parse(j):
+    """{id: {he, ae, k, mk: {dc: [1Χ, Χ2], 12, ou, ou15, ou35, gg}, o}}"""
+    R = {}
+    for i, e in events(j).items():
+        t = {x.get('side'): ' '.join(str(x.get('name') or '').split()) for x in e.get('teams') or [] if isinstance(x, dict)}; mk, o3 = {}, []
+        for m in e.get('markets') or []:
+            if m.get('status') != 'ACTIVE': continue
+            P = {}
+            for o in m.get('outcomes') or []:
+                v = next((p.get('decimal') for p in o.get('prices') or [] if isinstance(p, dict) and p.get('decimal')), None)
+                if v and o.get('active', True): P[str(o.get('subType'))] = P[str(o.get('name'))] = float(v)
+            g, n = m.get('groupCode'), m.get('handicapValue')
+            if g == 'DOUBLE_CHANCE' and all(P.get(k) for k in '12'): mk['dc'] = [P['1'], P['2']]; mk['12'] = P.get('3')
+            elif g == 'BOTH_TEAMS_TO_SCORE' and P.get('Yes') and P.get('No'): mk['gg'] = [P['Yes'], P['No']]
+            elif g == 'TOTAL_GOALS_OVER/UNDER' and n in (1.5, 2.5, 3.5) and P.get('Over') and P.get('Under'): mk[{1.5: 'ou15', 2.5: 'ou', 3.5: 'ou35'}[n]] = [P['Over'], P['Under']]
+            elif g == 'MATCH_RESULT' and all(P.get(k) for k in 'HDA'): o3 = [P['H'], P['D'], P['A']]
+        c = str(e.get('retailCode') or '')
+        R[i] = {'he': t.get('HOME') or '', 'ae': t.get('AWAY') or '', 'k': int(c) if c.isdigit() else 0, 'mk': mk, **({'o': o3} if o3 else {})}
+    return R
 
-def nm(x): return x.get('name') if isinstance(x, dict) else x
-def row(e):
-    M = []
-    for m in e.get('markets') or []:
-        if re.search('Corner|Handicap|Draw No Bet|Half', str(m.get('name'))): continue
-        extra = {k: v for k, v in m.items() if isinstance(v, (int, float, str, bool)) and k not in ('id', 'name', '__typename') and k in ('status', 'groupCode', 'handicapValue')}
-        M.append([m.get('name'), extra, [[o.get('name'), o.get('subType'), next((p.get('decimal') for p in o.get('prices') or [] if isinstance(p, dict)), None), o.get('active', o.get('status'))] for o in m.get('outcomes') or []][:12]])
-    return [e.get('id'), e.get('startTime'), e.get('name'), nm(e.get('class')), nm(e.get('type')), e.get('retailCode'), M, e.get('status')]
+def data(): return (arb.load(OUT, {}) or {}).get('m') or {}
 
-def probe():
-    """2η δοκιμή (27/12, με έγκριση): μία κλήση στο αρχείο live πρακτορείων — έχει 1-Χ-2 και για αγώνες που δεν άρχισαν;"""
-    T = arb.load(TRY, {}) or {}
-    if T.get('v') == VER or not arb.key(): return
-    L = f'{LIB}/opst_live.json'; n = 0
-    if not os.path.exists(L):
-        if T.get('ln', 0) >= 1: return
-        T['ln'] = 1; arb.save(TRY, T)
-        body, n, er = arb.ask('allwyn', '/v1/data/site_live_opapstore_soccer.json', arb.key())
-        if er or not body: arb.save(OUT, {'err': (er or 'κενό').replace(arb.key(), '***')[:300]}); return
-        fd = os.open(L, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, 'wb') as f: f.write(body)
-    j = arb.load(L) or {}; E = events(j.get('data') or j)
-    arb.save(OUT, {'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'bytes': n, 'top': {k: v for k, v in j.items() if not isinstance(v, (dict, list))}, 'n': len(E), 'paths': PATHS, 'keys': {k: (type(v).__name__ if isinstance(v, (dict, list)) else str(v)[:60]) for k, v in (j.get('data') or {}).items()} if isinstance(j.get('data'), dict) else None,
-                   'groups': Counter(str(m.get('groupCode')) for e in E for m in e.get('markets') or []).most_common(20),
-                   'rows': [[e.get('id'), e.get('startTime'), e.get('name'), e.get('started'), e.get('liveNow'), e.get('status'), e.get('retailCode'),
-                             next(([[o.get('subType'), next((p.get('decimal') for p in o.get('prices') or []), None)] for o in m.get('outcomes') or []] for m in e.get('markets') or [] if m.get('groupCode') == 'MATCH_RESULT'), None)] for e in E]})
-    T['v'] = VER; arb.save(TRY, T); print('opst δοκιμή live', len(E), n, flush=True)
+def feed(stale):
+    """κατεβάζει όταν είναι ώρα του· stale=True: το κουπόνι έχει μείνει πίσω. Επιστρέφει True αν ήρθαν νέα στοιχεία"""
+    if not arb.key(): return False
+    now = datetime.now(arb.ATH); S = arb.load(ST, {}) or {}; due = [x for x in SLOTS if x <= now.strftime('%H:%M')]
+    slot = f"{now.date().isoformat()} {due[-1]}" if due else ''
+    if not ((slot and S.get('slot', '') < slot) or (stale and time.time() - S.get('ts', 0) > 3 * 3600) or not os.path.exists(OUT)): return False
+    if time.time() - S.get('ts', 0) < 1200: return False
+    S['ts'] = time.time(); arb.save(ST, S)
+    body, n, er = arb.ask('allwyn', '/v1/data/site_pregame_opapstore_soccer.json', arb.key())
+    try: j = json.loads(body) if body and not er else {}; R = parse(j.get('data') or {}) if j.get('status') == 'ok' else {}
+    except ValueError: R = {}
+    if len(R) < 5: print('opst', (er or 'κενό').replace(arb.key(), '***')[:160], flush=True); return False
+    arb.save(OUT, {'at': now.strftime('%Y-%m-%dT%H:%M'), 'm': R}); S['slot'] = slot or S.get('slot', ''); arb.save(ST, S); print('opst', len(R), n, flush=True)
+    return True
+
+def backup(D, now):
+    """Εφεδρεία: {μέρα: αγώνες} του opap.json με φρέσκες τιμές πρακτορείου. Το 1-Χ-2 μένει μόνο αν ταιριάζει με τη νέα διπλή (κάτω από 3 μονάδες)· αλλιώς φεύγει, δεν υπολογίζεται."""
+    R = data(); out = {}; nowk = now.strftime('%Y-%m-%dT%H:%M')
+    for d, v in D.items():
+        ms, ch = [], 0
+        for e in v.get('matches') or []:
+            x = R.get(str(e['id']))
+            if not x or f"{d}T{e['t']}" <= nowk: ms.append(e); continue
+            q = x['mk']; mk = {**(e.get('mk') or {})}; ch += 1; o = x.get('o') or e.get('o') or []
+            for k in ('ou', 'ou15', 'ou35', 'gg'):
+                if q.get(k): mk[k] = q[k]
+            for k in ('g', 'ht'): mk.pop(k, None)
+            if q.get('dc'): mk['dc'] = [q['dc'][0], q.get('12'), q['dc'][1]]
+            if not x.get('o') and len(o) == 3 and q.get('dc') and q.get('12'):
+                a, b, c = 1 / q['dc'][0], 1 / q['dc'][1], 1 / q['12']; s = (a + b + c) / 2; t = sum(1 / z for z in o)
+                if max(abs(u - w) for u, w in zip([(s - b) / s, (s - c) / s, (s - a) / s], [1 / z / t for z in o])) >= .03: o = []
+            ms.append({**e, 'o': o, 'mk': mk, 'k': x['k'] or e.get('k') or 0})
+        if ch: out[d] = {'matches': ms}
+    return out

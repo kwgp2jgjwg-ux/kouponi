@@ -103,7 +103,7 @@ def tier_of(cc, comp):
     return t
 
 # ---------- δεύτερη πηγή: βαθμολογίες και στατιστικά Agones ----------
-AG = {'st': {}, 'facts': {}, 'tx': {}, 'lx': {}}
+AG = {'st': {}, 'facts': {}}
 CUR = {'d': ''}
 AGM = {}
 def _nz(x):
@@ -120,13 +120,6 @@ def ag_load():
         for r in rows or []:
             if r[1]: F.setdefault((d, int(r[1])), []).append(str(r[6] or ''))
     AG['facts'] = F
-    # λίστες του Agones με τις ομάδες/πρωταθλήματα με τις περισσότερες ισοπαλίες (ποσοστό, θέση στη λίστα)
-    TX = {}
-    for k in ('ties', 'home_ties', 'away_ties'):
-        for i, r in enumerate((S.get('x12') or {}).get(k) or []):
-            TX.setdefault(_nz(r[0]), {})[k] = (r[2], i + 1)
-    AG['tx'] = TX
-    AG['lx'] = {_nz(r[0]): (r[2], i + 1) for i, r in enumerate((S.get('lg') or {}).get('x12_X') or [])}
 
 def _find(rows, name):
     n = _nz(name)
@@ -161,15 +154,20 @@ def ag_rec(m, g=None):
            'away': {ren(r[1]): [r[4], r[5], r[6], r[7], r[8]] for r in L.get('away') or []}}
     return rec if rec['home'] and rec['away'] else None
 
-def xinfo(m, g, h2hs):
+def fs_draws(fd):
+    """[Χ, αγώνες] της σεζόν για κάθε ομάδα από τις βαθμολογίες του Flashscore (27/12: αντί για το Agones, που ήταν 1-2 αγωνιστικές πίσω)."""
+    st = (fd or {}).get('st') or {}; T = (fd or {}).get('teams') or []
+    if len(T) != 2: return [None, None]
+    out = []
+    for i, t in enumerate(T):
+        k = st.get('k') or ((st.get('own') or [None, None]) + [None, None])[i]
+        r = next((r for r in ((load(f'{WWW}/fsd/st/{k}.json') or {}).get('total') or []) if r[2] == t[1]), None) if k else None
+        out.append([r[5], r[3]] if r and r[3] else None)
+    return out
+
+def xinfo(m, g, h2hs, fd=None):
     """Στοιχεία για τον βαθμό Χ (xsys.py): ισοπαλίες των ομάδων στη σεζόν [Χ, αγώνες] και στην προϊστορία."""
-    L = (g or {}).get('st') if g and (g.get('st') or {}).get('total') else AG['st'].get(_nz(m.get('l')))
-    out = {}
-    if L and L.get('total'):
-        th = _find(L['total'], (g or {}).get('h') or m['h']) or _find(L['total'], m['h'])
-        ta = _find(L['total'], (g or {}).get('a') or m['a']) or _find(L['total'], m['a'])
-        if th and th[2]: out['htr'] = [th[5], th[2]]
-        if ta and ta[2]: out['atr'] = [ta[5], ta[2]]
+    out = {k: v for k, v in zip(('htr', 'atr'), fs_draws(fd)) if v}
     h2 = list(h2hs or [])
     if not h2 and g:
         for r in g.get('h2') or []:
@@ -440,7 +438,7 @@ def analyse(m, fd, now_ts, mk=None, g=None):
     mix(m, mk, res, mt, lead1)
     if h2h_over(h2hs): res['h2o'] = 1
     try:
-        xd = xinfo(m, g, h2hs)
+        xd = xinfo(m, g, h2hs, fd)
         if xd: res['xd'] = xd
     except Exception as e:
         print('xinfo', m.get('c'), e)
@@ -617,13 +615,19 @@ def stkey(k):
     import hashlib
     return 'p_' + hashlib.sha1(json.dumps([t.get('total'), t.get('home'), t.get('away')]).encode()).hexdigest()[:12]
 
+def moved(o0, o1):
+    """Άλλαξε πολύ το 1-Χ-2 (27/12): 8+ μονάδες πιθανότητας σε κάποιο σημείο, ή άλλαξε το φαβορί με 5+."""
+    if not (o0 and o1 and len(o0) == len(o1) == 3 and all(o0) and all(o1)): return False
+    q = [[1 / x / sum(1 / y for y in o) for x in o] for o in (o0, o1)]; df = max(abs(a - b) for a, b in zip(*q))
+    return df >= .08 or (df >= .05 and q[0].index(max(q[0])) != q[1].index(max(q[1])))
+
 LKF = ('p', 'pa', 'mix', 'L', 'sg', 'ls', 'gm', 'pick', 'pp', 'odd', 'tops', 'fav', 'verdict', 'nopick', 'lh', 'la', 'top', 'h2o', 'lead1', 'mt', 'season')
 def lock(d, c, R, bad, ath):
     """Κλείδωμα προτάσεων (24/12): μετά την ώρα του (cplmerge.lock_at) ο αγώνας κρατά ποσοστά, γραμμές και ✅ όπως ήταν στον τελευταίο υπολογισμό πριν.
     Αλλάζουν μόνο η απόδοση (από το κουπόνι) και οι πληροφορίες (απουσίες, φόρμα). Αγώνας που μπήκε αργότερα κλειδώνει στην πρώτη του ανάλυση.
     Εξαίρεση: αν βρεθεί ότι τα στοιχεία ήταν άλλου αγώνα (bad), ξαναβγαίνει."""
     import cplmerge
-    prev = (load(f'{WWW}/data/sb_{d}.json', {}) or {}).get('m') or {}; now = ath.replace(tzinfo=None)
+    prev = (load(f'{WWW}/data/sb_{d}.json', {}) or {}).get('m') or {}; now = ath.replace(tzinfo=None); Z0 = (load(cplmerge.ODDS0, {}) or {}).get(d) or {}
     for m in c.get('matches') or []:
         k = str(m['c']); at = cplmerge.lock_at(d, m['t'])
         if now < at or k in bad: continue
@@ -642,8 +646,9 @@ def lock(d, c, R, bad, ath):
             for f in LKF:
                 r.pop(f, None)
                 if f in p: r[f] = p[f]
-            r['lk'] = p.get('lk') or at.strftime('%Y-%m-%dT%H:%M')
-        elif r.get('L'): r['lk'] = now.strftime('%Y-%m-%dT%H:%M')
+            r['lk'] = p.get('lk') or at.strftime('%Y-%m-%dT%H:%M'); r['ol'] = p.get('ol') or (Z0.get(k) or {}).get('o') or m.get('o') or []   # το 1-Χ-2 όταν κλείδωσε
+            if now.strftime('%Y-%m-%dT%H:%M') < ko and moved(r['ol'], m.get('o')): r['mv'] = 1
+        elif r.get('L'): r['lk'] = now.strftime('%Y-%m-%dT%H:%M'); r['ol'] = m.get('o') or []
 
 def run(now=None):
     B = (load(f'{WWW}/data/bundle.json', {}) or {}).get('docs') or {}

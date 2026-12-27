@@ -2,7 +2,7 @@
 """SmartBet – ενιαίο κουπόνι (data/cpl.json) από τρεις πηγές:
   1. bundle.json (ενημέρωση Claude, παλαιότερη),
   2. agones.json (Chrome του χρήστη: κωδικοί, ελληνικά ονόματα όπως στο Agones, σύνδεσμος αγώνα),
-  3. opap.json  (Chrome του χρήστη, επίσημα δεδομένα Pamestoixima: κωδικοί, όλες οι αποδόσεις ΟΠΑΠ, αγώνες εκτός κουπονιού).
+  3. opap.json  (ο server μόνος του: spb.py, opst.py· και ο Chrome του χρήστη όταν στέλνει): κωδικοί, αποδόσεις ΟΠΑΠ, αγώνες εκτός κουπονιού.
 Αποδόσεις: πάντα του ΟΠΑΠ όταν υπάρχουν. Αγώνες εκτός κουπονιού: ψευδο-κωδικός 100000+ και x=1."""
 import json, os, re, unicodedata
 from datetime import datetime
@@ -157,10 +157,12 @@ def put_codes(d, ms, rows, KC):
     για να μη χαθούν πρόταση, απολογισμός, ειδοποιήσεις. Όποιος κωδικός βρέθηκε κρατιέται (data/kc.json)."""
     N = {str(c): k for c, k in ag_codes(rows, ms).items()}
     old = {c: k for c, k in (KC.get(d) or {}).items() if c not in N and k not in N.values()}
-    cur = {**old, **N}; taken = {int(m['c']) for m in ms}
+    own = {str(m['c']): m['k'] for m in ms if m.get('xo') and m.get('k')}   # ο κωδικός της ίδιας της πηγής ΟΠΑΠ μετράει πρώτος
+    cur = {**{c: k for c, k in {**old, **N}.items() if k not in own.values()}, **own}; taken = {int(m['c']) for m in ms}
     for m in ms:
         k = cur.get(str(m['c']))
         if k and m.get('xo') and k not in taken: m['kc'] = k; m.pop('xo')
+        m.pop('k', None)
     if cur: KC[d] = cur
 
 def FRIENDLY(l):
@@ -224,6 +226,7 @@ def build():
                         ms.append(m); byc[c] = m
                 if e.get('he'): m['he'], m['ae'] = e['he'], e.get('ae', '')
                 m['oid'] = str(e.get('id', ''))
+                if m.get('xo') and e.get('k'): m['k'] = int(e['k'])   # κωδικός που ήρθε μαζί με τον αγώνα (27/12)
                 if len(e.get('o') or []) == 3: m['o'] = e['o']
                 x = e.get('mk') or {}
                 if x.get('dc') or x.get('ou') or x.get('gg'):
@@ -271,7 +274,7 @@ def first_odds(coupons, markets):
             e = dict(z.get(k) or z.get(str(m.get('xc') or '')) or {}); x = mk.get(k) or {}
             if not e.get('o') and len(m.get('o') or []) == 3 and all(m['o']): e['o'] = m['o']
             for q in ('dc', 'ou15', 'ou', 'ou35', 'gg'):
-                if not e.get(q) and x.get(q) and all(x[q]): e[q] = x[q]
+                if not e.get(q) and x.get(q) and all(x[q][::2] if q == 'dc' else x[q]): e[q] = x[q]
             if e: n[k] = e
     if N == Z: return
     json.dump(N, open(ODDS0 + TMP, 'w', encoding='utf-8'), separators=(',', ':')); os.replace(ODDS0 + TMP, ODDS0)

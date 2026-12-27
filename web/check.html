@@ -51,7 +51,11 @@ async function run(){
   const GL = await J('goal_log.json?' + Date.now()) || [];
   add('ok', 'Τελευταία γκολ που εντοπίστηκαν: ' + GL.length + (GL.length ? ' · από Futbol24 πρώτα: ' + GL.filter(g => g.src === 'f24').length : ''), GL.slice(-15).map(g => `${g.at} ${g.sc} (${g.min || ''}) πηγή: ${g.src === 'f24' ? 'Futbol24' : 'Flashscore'}`).join('\n'));
   const cpm = mins(D.upd);
-  add(cpm < 60 ? 'ok' : 'warn', 'Κουπόνι ΟΠΑΠ από τον υπολογιστή: ' + (D.upd ? 'τελευταία ενημέρωση πριν από ' + Math.round(cpm/60) + ' ώρες' : 'άγνωστο'), cpm < 60 ? '' : 'Η επέκταση στον υπολογιστή δεν έστειλε πρόσφατα. Χρειάζεται ανοιχτός υπολογιστής με Chrome και ξαναφόρτωμα της v1.4.');
+add(cpm < 60 ? 'ok' : 'bad', 'Κουπόνι ΟΠΑΠ (χωρίς υπολογιστή): ' + (D.upd ? 'τελευταία ανανέωση πριν από ' + Math.round(cpm) + ' λεπτά' : 'άγνωστο'), cpm < 60 ? '' : 'Ο server δεν πήρε νέο κουπόνι.');
+  { // 27/12: κάθε αγώνας που δεν άρχισε έχει 1-Χ-2, και κάθε μέρα του κουπονιού είναι φρέσκια
+    const no = [], late = []; let n = 0; for (const d of days) for (const m of D.cp[d].matches || []){ if (f('started')(d, m)) continue; n++; if (!(m.o || []).length) no.push(`${d} ${f('kOf')(m)} ${m.h}–${m.a}`) }
+    for (const d of days) if (mins((D.cp[d] || {}).updated) > 260) late.push(d + ': ' + D.cp[d].updated);
+    chk(no.length <= Math.max(6, n * .05), `1-Χ-2 του ΟΠΑΠ: ${n - no.length} από ${n} αγώνες που δεν άρχισαν`, no.slice(0, 20).join('\n')); chk(!late.length, 'Κάθε μέρα του κουπονιού ανανεώθηκε τις τελευταίες 4 ώρες', late.join('\n')) }
 
   /* 2. Ανάλυση για κάθε αγώνα */
   let miss = [], pend = [];

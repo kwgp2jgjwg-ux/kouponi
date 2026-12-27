@@ -240,19 +240,20 @@ def loop():
             if not (sub.get('prefs') or {}).get('comeback', True): continue
             for mid, t, b in CB: send(sub, t, b, f'cb{mid}', dead)
     cbs = {k: v for k, v in cbs.items() if time.time() - v < 86400}
-    # 🖥️ Ο υπολογιστής σταμάτησε να στέλνει κουπόνι (πάνω από 60' χωρίς αποστολή): ειδοποίηση, ξανά κάθε 3 ώρες, και όταν ξαναρχίσει
+    # 📋 Το κουπόνι δεν ανανεώνεται (πάνω από 2 ώρες για σήμερα, απ' όπου κι αν έρχεται): ειδοποίηση, ξανά κάθε 6 ώρες, και όταν ξαναρχίσει (27/12)
     pc = st.get('pc') or {}
     try:
-        last = max([os.path.getmtime(f'{WWW}/data/{f}') for f in ('agones.json', 'opap.json') if os.path.exists(f'{WWW}/data/{f}')] or [0])
-        gap = (time.time() - last) / 60 if last else 0
-        if last and gap > 60 and time.time() - (pc.get('sent') or 0) > 3 * 3600:
+        from datetime import datetime as _d0; from zoneinfo import ZoneInfo as _z0; n0 = _d0.now(_z0('Europe/Athens')).replace(tzinfo=None)
+        v0 = (((load(f'{WWW}/data/opap.json', {}) or {}).get('days') or {}).get(n0.date().isoformat()) or {}).get('updated') or ''
+        gap = (n0 - _d0.fromisoformat(v0[:19])).total_seconds() / 60 if v0 else 0
+        if gap > 120 and time.time() - (pc.get('sent') or 0) > 6 * 3600:
             for sid, sub in subs.items():
                 if (sub.get('prefs') or {}).get('sys', True):
-                    send(sub, '🖥️ Το κουπόνι δεν ενημερώνεται', f'Ο υπολογιστής δεν έχει στείλει κουπόνι εδώ και {int(gap // 60)} ώρ. {int(gap % 60)} λεπ. Άνοιξέ τον με το Chrome (και δες ότι υπάρχει η επέκταση SmartBet).', 'pcdown', dead)
+                    send(sub, '📋 Το κουπόνι δεν ανανεώνεται', f'Οι αποδόσεις είναι πριν από {int(gap // 60)} ώρ. {int(gap % 60)} λεπ. Δες την τιμή πριν παίξεις.', 'pcdown', dead)
             pc = {'sent': time.time(), 'down': 1}
-        elif last and gap <= 15 and pc.get('down'):
+        elif v0 and gap <= 45 and pc.get('down'):
             for sid, sub in subs.items():
-                if (sub.get('prefs') or {}).get('sys', True): send(sub, '✅ Το κουπόνι ενημερώνεται ξανά', 'Ο υπολογιστής στέλνει κανονικά.', 'pcdown', dead)
+                if (sub.get('prefs') or {}).get('sys', True): send(sub, '✅ Το κουπόνι ανανεώνεται ξανά', 'Οι αποδόσεις είναι φρέσκες.', 'pcdown', dead)
             pc = {}
     except Exception as e: print('pc', e)
     # 🎯 Ειδοποίηση των 13:00 (26/12): το δελτίο ημέρας και οι προτάσεις που μένουν· περιμένει το δελτίο ως τις 13:10
@@ -269,10 +270,12 @@ def loop():
             P = sorted([(MS[c]['t'], c, v[0], v[1]) for c, a in R.items() if up(c) for v in (a.get('L') or {}).values() if v and len(v) > 3 and v[3]])
             DL = (load(f'{WWW}/data/daily.json', {}) or {}).get(today) or {}
             legs = [l for l in DL.get('legs') or [] if l.get('t', '') > ath.strftime('%H:%M')] if len([l for l in DL.get('legs') or [] if l.get('t', '') > ath.strftime('%H:%M')]) == len(DL.get('legs') or []) else []
+            def kod(c):
+                m = MS.get(str(c)) or {}; return 'εκτός' if m.get('xo') else str(m.get('kc') or c)
             if P or legs:
                 parts = []
-                if legs: parts.append(f"🎯 Πρόταση ημέρας (απόδοση {DL['odd']:.2f}): " + ' + '.join(f"{l['h']}–{l['a']} {PK.get(l['k'], l['k'])} ({l['t']})" for l in legs))
-                if P: parts.append(f"✅ {len(P)} προτάσεις σήμερα: " + ' · '.join(f"{t} {MS[c]['h']}–{MS[c]['a']} {PK.get(k, k)} {round(100 * p)}%" for t, c, k, p in P[:3]) + (' …' if len(P) > 3 else ''))
+                if legs: parts.append(f"🎯 Πρόταση ημέρας (απόδοση {DL['odd']:.2f}): " + ' + '.join(f"{kod(l['c'])} {l['h']}–{l['a']} {PK.get(l['k'], l['k'])} ({l['t']})" for l in legs))
+                if P: parts.append(f"✅ {len(P)} προτάσεις σήμερα: " + ' · '.join(f"{t} {kod(c)} {MS[c]['h']}–{MS[c]['a']} {PK.get(k, k)} {round(100 * p)}%" for t, c, k, p in P[:3]) + (' …' if len(P) > 3 else ''))
                 body = '\n'.join(parts)
                 for sid, sub in subs.items():
                     if (sub.get('prefs') or {}).get('morning', True): send(sub, '🎯 Το δελτίο ημέρας' if legs else '✅ Οι προτάσεις της ημέρας', body, 'morning', dead, f'?v=play&d={today}' + ('&t=dl' if legs else ''))
