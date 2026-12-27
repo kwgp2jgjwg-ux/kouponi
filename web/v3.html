@@ -21,7 +21,8 @@ header h1{margin:0;font-size:21px;flex:1}header h1 i{color:var(--hi);font-style:
 .days button,.chips button{flex:none;border:0;border-radius:999px;padding:7px 13px;font-weight:700;font-size:14px;white-space:nowrap;min-height:36px}
 .days button{background:rgba(255,255,255,.13);color:#fff}.days button[aria-pressed=true]{background:var(--hi);color:#122019}
 /* Η σελίδα δεν κυλά ποτέ· κυλά μόνο το μεσαίο κομμάτι (#scr). Έτσι η πάνω και η κάτω μπάρα δεν μετακινούνται όταν κλείνει το πληκτρολόγιο του iPhone */
-html,body{height:100%;overflow:hidden}body{display:flex;flex-direction:column;height:100vh;height:100dvh}@media (display-mode:standalone){body{height:100vh}}
+html,body{height:100%;overflow:hidden}body{display:flex;flex-direction:column;height:100%}
+#vpm{position:fixed;top:0;bottom:0;left:0;width:0;visibility:hidden;pointer-events:none}
 #scr{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
 main{max-width:760px;margin:0 auto;padding:8px 10px 24px}
 .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:4px 0 8px}
@@ -160,7 +161,7 @@ html:not(.dark) .pk .pp.lo,html:not(.dark) .big .c.lo,html:not(.dark) .pk.low .p
  <div class="hrow"><h1>SmartBet<i>.</i></h1><div class="upd" id="upd">Φόρτωση…</div><button class="thm" id="thm" aria-label="Φωτεινό / σκούρο">☀️</button></div>
  <div class="days" id="days"></div>
 </header>
-<div id="scr"><main id="main"><div class="empty">Φόρτωση…</div></main></div>
+<div id="vpm"></div><div id="scr"><main id="main"><div class="empty">Φόρτωση…</div></main></div>
 <nav class="tabs" id="tabs">
  <button data-tab="games" aria-pressed="true"><span>⚽</span>Αγώνες</button>
  <button data-tab="slip" aria-pressed="false"><span>🎫</span>Δελτία<em class="bdg" id="slipn" hidden></em></button>
@@ -1283,8 +1284,18 @@ $('gform').addEventListener('submit', async e => {e.preventDefault(); const v = 
     else $('gerr').textContent = (x.j && x.j.err) || 'Δεν έγινε. Δοκίμασε ξανά.'}
   catch(e){$('gerr').textContent = 'Δεν υπάρχει σύνδεση. Δοκίμασε ξανά.'}
   $('gbtn').disabled = false});
+// Ύψος εφαρμογής = όσο φαίνεται στ' αλήθεια στην οθόνη (στο iPhone το 100vh βγαίνει μεγαλύτερο και έκρυβε την κάτω μπάρα).
+// Μετριέται όσο δεν γράφεις κάπου· αφού ανοίξει το πληκτρολόγιο δεν μικραίνει, εκτός αν γυρίσει η οθόνη.
+const VP = {h: 0, w: 0, kb: false, app: navigator.standalone === true || matchMedia('(display-mode:standalone)').matches};
+const typing = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) };
+function vpSet(){ if (typing()) return; const h = $('vpm').getBoundingClientRect().height, w = innerWidth; if (!(h > 200)) return;
+  if (VP.app && VP.kb && w === VP.w && h < VP.h) return;
+  VP.h = h; VP.w = w; document.body.style.height = h + 'px' }
+document.addEventListener('focusin', () => { if (typing()) VP.kb = true });
+vpSet(); [100, 400, 1200].forEach(t => setTimeout(vpSet, t));
+['load', 'pageshow', 'resize', 'orientationchange'].forEach(e => addEventListener(e, () => setTimeout(vpSet, 80)));
 // iPhone: όταν κλείνει το πληκτρολόγιο, η σελίδα γυρίζει στη θέση της
-const vpFix = () => { const a = document.activeElement; if (!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && (window.scrollY || document.body.scrollTop)){ window.scrollTo(0, 0); document.body.scrollTop = 0 } };
+const vpFix = () => { vpSet(); if (!typing() && (window.scrollY || document.body.scrollTop)){ window.scrollTo(0, 0); document.body.scrollTop = 0 } };
 document.addEventListener('focusout', () => { setTimeout(vpFix, 60); setTimeout(vpFix, 400) });
 if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(vpFix, 60));
 gateCheck(); if (!GATE.chk) swReg();
