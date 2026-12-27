@@ -198,7 +198,7 @@ def build():
     days = sorted(set(k[8:] for k in B if k.startswith('coupons/')) | set(A) | set(O))
     PRE = load(PREF, {}) or {}; Z0 = load(ODDS0, {}) or {}
     coupons, markets = {}, {}; FS = load(f'{WWW}/fsd/map.json', {}) or {}
-    AGL = (load(f'{WWW}/live.json', {}) or {}).get('ag') or {}; KC = load(KCF, {}) or {}
+    AGL = (load(f'{WWW}/live.json', {}) or {}).get('ag') or {}; KC = load(KCF, {}) or {}; AGK = load('/var/lib/smartbet/aglinks.json', {}) or {}
     for d in days:
         base = B.get(f'coupons/{d}')
         ag = A.get(d)
@@ -236,6 +236,9 @@ def build():
         if not ms: continue
         try: put_codes(d, ms, AGL.get(d), KC)
         except Exception as e: print('kc', e)
+        for m in ms:   # σελίδα και ονόματα στο Agones, όπως τα βρήκε ο server (agst.py, 27/12)
+            x = AGK.get(f"{d}|{m['c']}")
+            if x: m['u'] = x[0]; m['an'] = x[1:]
         hold_start(d, ms, mk, max(upd), PRE, Z0)
         coupons[d] = {'date': d, 'updated': max(upd), 'source': 'ΟΠΑΠ + Agones' if od else (base or {}).get('source', ''), 'matches': sorted(ms, key=lambda m: (1 if m.get('xo') else 0, m.get('kc') or m['c']))}
         if mk: markets[d] = {'date': d, 'm': mk, 'updated': max(upd)}

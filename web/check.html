@@ -55,6 +55,7 @@ add(cpm < 60 ? 'ok' : 'bad', 'Κουπόνι ΟΠΑΠ (χωρίς υπολογι
   { // 27/12: κάθε αγώνας που δεν άρχισε έχει 1-Χ-2, και κάθε μέρα του κουπονιού είναι φρέσκια
     const no = [], late = []; let n = 0; for (const d of days) for (const m of D.cp[d].matches || []){ if (f('started')(d, m)) continue; n++; if (!(m.o || []).length) no.push(`${d} ${f('kOf')(m)} ${m.h}–${m.a}`) }
     for (const d of days) if (mins((D.cp[d] || {}).updated) > 260) late.push(d + ': ' + D.cp[d].updated);
+    const ast = await J('data/agst.json?' + Date.now()), ag0 = (D.ag || {}).updated; chk(mins(ag0) < 200, 'Στατιστικά, τζίροι, tipsters από τον server: πριν από ' + Math.round(mins(ag0)) + ' λεπτά', JSON.stringify((ast || {}).err || '')); chk(ast && !(ast.err || []).length, 'Ανάγνωση στατιστικών χωρίς λάθος', JSON.stringify((ast || {}).err || 'δεν έτρεξε'));
     chk(no.length <= Math.max(6, n * .05), `1-Χ-2 του ΟΠΑΠ: ${n - no.length} από ${n} αγώνες που δεν άρχισαν`, no.slice(0, 20).join('\n')); chk(!late.length, 'Κάθε μέρα του κουπονιού ανανεώθηκε τις τελευταίες 4 ώρες', late.join('\n')) }
 
   /* 2. Ανάλυση για κάθε αγώνα */

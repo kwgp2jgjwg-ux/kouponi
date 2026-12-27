@@ -323,7 +323,7 @@ function agIx(){if (!D.ag) return null; if (D.agIx) return D.agIx; const ix = {t
   for (const [k,l,g] of [['x12_X','Πρωτάθλημα με πολλά Χ','X'],['overl_25','Πρωτάθλημα με πολλά Over','O'],['underl_25','Πρωτάθλημα με πολλά Under','U']]) (D.ag.lg[k]||[]).forEach((r,i) => (ix.l[r[0]] = ix.l[r[0]] || []).push({l, pct:r[2], n:r[3], c:r[4], rk:i+1, g}));
   return D.agIx = ix}
 function agChips(m){const ix = agIx(); if (!ix) return []; const o = [];
-  for (const [n,s] of [[m.h,'h'],[m.a,'a']]) for (const e of ix.t[n]||[]) if (e.rk <= 30 && (e.s === '*' || e.s === s)) o.push({...e, who:n});
+  const an = m.an || []; for (const [n,s,z] of [[m.h,'h',an[0]],[m.a,'a',an[1]]]) for (const e of ix.t[n]||ix.t[z]||[]) if (e.rk <= 30 && (e.s === '*' || e.s === s)) o.push({...e, who:n});
   const L = String(m.l||''); for (const [n,E] of Object.entries(ix.l)) if (L && (L === n || n.startsWith(L) || L.startsWith(n))) for (const e of E) if (e.rk <= 10) o.push({...e, who:''});
   return o.sort((x,y) => x.rk - y.rk)}
 function agFacts(d, m){if (!D.ag) return []; const u = String(m.u||'').replace('https://www.','https://'), o = [];
@@ -732,7 +732,7 @@ function openMatch(d, c, keep){
       H.push(`<div class="sec"><h4>Βαθμολογία</h4><table class="st"><tr><th>#</th><th>Ομάδα</th><th>Αγ</th><th>Ν-Ι-Η</th><th>Γκολ</th><th>Β</th></tr>${L.total.map(t => `<tr class="${t.name===m.h||t.name===m.a?'me':''}"><td>${t.pos}</td><td>${esc(t.name)}</td><td>${t.p}</td><td>${t.w}-${t.d}-${t.l}</td><td>${t.gf}-${t.ga}</td><td><b>${t.pts}</b></td></tr>`).join('')}</table></div>`);
   }
   // 8. Agones
-  const tz = !isX(m) && D.ex && ((D.ex.tz||{})[d]||{})[m.c], tp = !isX(m) && D.ex && ((D.ex.tips||{})[d]||{})[m.c];
+  const tz = !isX(m) && D.ex && ((D.ex.tz||{})[d]||{})[m.kc || m.c], tp = !isX(m) && D.ex && ((D.ex.tips||{})[d]||{})[m.kc || m.c];
   if (tz && tz.some(x => x[0])){const tot = tz[0][0] + tz[1][0] + tz[2][0];
     H.push(`<div class="sec"><h4>Τζίροι</h4><div class="bars" style="grid-template-columns:repeat(5,1fr);margin:0">${['1','Χ','2','Over','Under'].map((k,i) => `<div>${k}<b>${Math.round(tz[i][1])}%</b></div>`).join('')}</div><div class="note" style="margin:6px 0 0">Σύνολο 1-Χ-2: ${tot.toLocaleString('el-GR')} € — πού παίζει ο κόσμος, όχι πρόβλεψη.</div></div>`)}
   if (tp && tp.length){const cnt = {}; tp.forEach(t => {const k = tipk(t[2]); cnt[k] = (cnt[k]||0) + 1});

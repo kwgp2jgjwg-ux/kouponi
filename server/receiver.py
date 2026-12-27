@@ -151,7 +151,7 @@ def save_extra(x):
 
 AGM = '/var/www/smartbet/data/agmatch.json'
 
-def save_agm(x):
+def save_agm(x, merge=False):
     """Agones: σελίδα κάθε αγώνα (κουπόνι + εκτός κουπονιού): βαθμολογία, τελευταίοι αγώνες των δύο ομάδων, προϊστορία."""
     import cplmerge
     try: prev = json.load(open(AGM, encoding='utf-8'))
@@ -161,7 +161,7 @@ def save_agm(x):
     rowok = lambda r: isinstance(r, list) and len(r) == 5 and re.fullmatch(r'\d{1,2}/\d{1,2}/\d{4}', S(r[0]))
     for D, o in (x or {}).items():
         if not re.fullmatch(r'\d{4}-\d\d-\d\d', D): continue
-        out = {}
+        out = dict(days.get(D) or {}) if merge else {}
         for k, g in list((o or {}).items())[:200]:
             if re.fullmatch(r'\d{1,4}', k): key = k
             elif re.fullmatch(r'o\d{1,15}', k): key = str(cplmerge.pseudo(k[1:]))
@@ -1452,6 +1452,17 @@ def coupon_loop():
         except Exception as e: print('κουπόνι', type(e).__name__, str(e)[:200], flush=True)
         time.sleep(120)
 
+def agst_loop():
+    """Στατιστικά, Top Facts, τζίροι, tipsters Agones κάθε ώρα από τον server (27/12): agst.py, με τους ίδιους ελέγχους όπως όταν στέλνει η επέκταση."""
+    import agst
+    def put(k, v):
+        with IN_LOCK: return rebuild() if k == 'links' else save_stats(v) if k == 'stats' else save_extra(v) if k == 'extra' else save_agm(v, True)
+    time.sleep(90)
+    while True:
+        try: agst.feed(put)
+        except Exception as e: print('agst', type(e).__name__, str(e)[:200], flush=True)
+        time.sleep(60)
+
 def daily_loop():
     time.sleep(20)
     while True:
@@ -1468,6 +1479,7 @@ if __name__ == '__main__':
     except OSError: pass
     threading.Thread(target=daily_loop, daemon=True).start()
     threading.Thread(target=coupon_loop, daemon=True).start()
+    threading.Thread(target=agst_loop, daemon=True).start()
     threading.Thread(target=b365_loop, daemon=True).start()
     threading.Thread(target=ai_auto_loop, daemon=True).start()
     threading.Thread(target=learn_loop, daemon=True).start()
