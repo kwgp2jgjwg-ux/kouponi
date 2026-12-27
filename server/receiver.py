@@ -1414,10 +1414,10 @@ def ai_auto_loop():
 
 def b365_loop():
     time.sleep(40)
-    try: os.remove('/var/www/smartbet/data/opst_probe.json')   # τέλος πρώτης δοκιμής (27/12)
+    try: os.remove('/var/www/smartbet/data/oddsp_probe.json')   # τέλος δοκιμής (27/12)
     except OSError: pass
-    try: import oddsp; oddsp.probe()   # δοκιμή 1-Χ-2 (27/12): μία φορά, δεν αλλάζει την εφαρμογή
-    except Exception as e: print('oddsp', type(e).__name__, flush=True)
+    try: import opst; opst.probe()   # δοκιμή αρχείου live πρακτορείων (27/12): μία κλήση, δεν αλλάζει την εφαρμογή
+    except Exception as e: print('opst', type(e).__name__, flush=True)
     while True:
         try: import arb; arb.feed()
         except Exception as e: print('arb', e)
