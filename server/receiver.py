@@ -1502,9 +1502,8 @@ if __name__ == '__main__':
     threading.Thread(target=b365_loop, daemon=True).start()
     threading.Thread(target=ai_auto_loop, daemon=True).start()
     threading.Thread(target=learn_loop, daemon=True).start()
-    try:
-        import aitest; threading.Thread(target=aitest.start, args=(sys.modules[__name__],), daemon=True).start()   # ΠΡΟΣΩΡΙΝΟ 28/12
-    except Exception as e: print('aitest', e)
+    for p in ('/var/www/smartbet/data/aitest.json', '/var/www/smartbet/data/aitest.json.tmp'):   # τέλος δοκιμής 28/12
+        if os.path.exists(p): os.remove(p)
     threading.Thread(target=cup_loop, daemon=True).start()
     threading.Thread(target=ai_upgrade_loop, daemon=True).start()
     ThreadingHTTPServer(('127.0.0.1', 8091), H).serve_forever()
