@@ -98,3 +98,12 @@ def step(write, days_of, en, log=print):
         A[d] = t0; S['fail'] = 0; S.pop('err', None); S.pop('wait', None); save(ST, S); save(LGM, L); time.sleep(4)
     S['at'] = {k: v for k, v in A.items() if k >= now.date().isoformat()}; save(ST, S)
     return done
+
+def probe():
+    """ΔΟΚΙΜΗ (27/12, με έγκριση): πώς φορτώνει η σελίδα τις υπόλοιπες αγορές ενός αγώνα (Σύνολο γκολ, Ημίχρονο/Τελικό). Μία φορά."""
+    O, F = f'{WWW}/data/spb_p2.json', f'{LIB}/spb_p2.done'
+    if os.path.exists(F): return
+    open(F, 'w').close(); d = (datetime.now(ATH).date() + timedelta(days=1)).isoformat(); st, h = get(f'{URL}?kday={d}')
+    r = re.search(r'<tr class="m\b[^>]*>.*?</tr>(.{0,1500})', h, re.S); sc = re.findall(r'<script\b([^>]*)>(.*?)</script>', h, re.S)
+    S = [x[1] for x in sc if re.search(r'data-eid|dataset\.eid|kday|mkt|Ημί', x[1])]
+    save(O, {'st': st, 'row': r[0][:6000] if r else '', 'src': [m[1] for x in sc for m in [re.search(r'src="([^"]+)"', x[0])] if m and 'sportbet.gr' in m[1]][:60], 'js': [x[:60000] for x in S][:6]})

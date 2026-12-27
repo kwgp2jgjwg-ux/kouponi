@@ -1439,6 +1439,8 @@ def coupon_loop():
         except Exception: return {}
     def write(D):
         with IN_LOCK: r = save_opap(D); rebuild(); return r
+    try: spb.probe()
+    except Exception as e: print('spb p2', e, flush=True)
     time.sleep(15)
     while True:
         try:
