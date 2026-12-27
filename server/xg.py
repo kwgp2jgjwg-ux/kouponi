@@ -6,7 +6,7 @@ import json, os, time
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 WWW, LIB = '/var/www/smartbet', '/var/lib/smartbet'; XGF = f'{LIB}/xg.json'; ATH = ZoneInfo('Europe/Athens')
-ON = False                 # μπαίνει True αφού ελεγχθούν τα πρώτα στοιχεία
+ON = True                  # ελέγχθηκε 27/12: 45 κοινοί αγώνες με δεύτερη πηγή, μέση διαφορά 0,09
 LAST, MIN, SH, DEC = 12, 6, 5, .95   # τελευταίοι αγώνες, ελάχιστοι με xG, βάρος μέσου όρου, οι πιο παλιοί μετράνε λιγότερο
 PAUSE, TRY = 4, 4          # δευτερόλεπτα ανάμεσα σε σελίδες· τόσοι αγώνες χωρίς xG και η διοργάνωση θεωρείται χωρίς xG για μια εβδομάδα
 DAY = 86400
@@ -108,6 +108,5 @@ def feed(limit=60):
     D['m'] = {k: v for k, v in D['m'].items() if v['t'] > time.time() - 400 * DAY}
     if n: save(XGF, D)
     left = max(0, len(T) - n)
-    save(f'{WWW}/data/xgst.json', {'at': datetime.now(ATH).strftime('%Y-%m-%dT%H:%M'), 'on': ON, 'm': len(D['m']), 'x': sum(1 for v in D['m'].values() if v.get('x')), 'left': left, 'err': err,
-         'lg': {k: [v['yes'], v['no']] for k, v in D['lg'].items()}, **({} if ON else {'chk': [[v['t'], v['h'], v['a'], *v['g'], *v['x']] for v in D['m'].values() if v.get('x')]})})
+    save(f'{WWW}/data/xgst.json', {'at': datetime.now(ATH).strftime('%Y-%m-%dT%H:%M'), 'on': ON, 'm': len(D['m']), 'x': sum(1 for v in D['m'].values() if v.get('x')), 'left': left, 'err': err, 'lg': {k: [v['yes'], v['no']] for k, v in D['lg'].items()}})
     return left if not err else -1
