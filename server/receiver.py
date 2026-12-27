@@ -616,6 +616,7 @@ def claude_call(system, text, tool, max_tokens=1200, search=0):
         open('/var/lib/smartbet/ai_usage.log', 'a').write(json.dumps({'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'tool': tool['name'], 'in': UT['in'], 'out': UT['out'],
                                                                      'search': UT['search'], 'usd': round(UT['usd'], 4)}) + '\n')
     except Exception: pass
+    if (r or {}).get('stop_reason') == 'max_tokens' and tool['name'] in ('mathimata', 'epiloges'): return None, 'Η απάντηση του AI κόπηκε στη μέση. Δοκίμασε ξανά.'   # μισή απάντηση δεν κρατιέται ποτέ (27/12)
     j = next((x.get('input') for x in (r or {}).get('content') or [] if x.get('type') == 'tool_use'), None)
     if not isinstance(j, dict):
         out = ''.join(x.get('text', '') for x in (r or {}).get('content') or [] if x.get('type') == 'text')
@@ -730,7 +731,7 @@ def ai_fav(b):
         if b.get('peek'): return 200, {'ok': True, 'fav': None}
         if not keep: return 400, {'err': 'Το AI δεν έχει ακόμη στοιχεία για αγώνες των ομάδων σου αυτής της ημέρας (βγαίνουν μία μέρα πριν).'}
         if not ai_budget(bool(b.get('_up'))): return 429, {'err': 'Έφτασε το όριο των 60 ερωτήσεων AI για σήμερα.'}
-        j, err = claude_call(FAV_PROMPT, '\n\n'.join(parts), FAV_TOOL, 4000)
+        j, err = claude_call(FAV_PROMPT, '\n\n'.join(parts), FAV_TOOL, 12000)
         if err: return 502, {'err': err}
         M = {c: D for c, D in keep}
         def row(x, need_k):
@@ -980,21 +981,28 @@ def lessons_text():
             + '\n- '.join(L['lessons']) + (f"\nΒαθμονόμηση: {b}. Προσάρμοσε ανάλογα το «pc»." if b else ''))
 
 def ai_learn(force=False):
-    """Μία φορά όταν έχουν κριθεί αρκετές νέες προβλέψεις: το AI ξαναδιαβάζει τα αποτελέσματά του και γράφει μαθήματα."""
+    """Μία φορά την ημέρα, όταν έχουν κριθεί αρκετές νέες προβλέψεις: το AI ξαναδιαβάζει τα αποτελέσματά του και γράφει μαθήματα."""
     rows = ai_graded()
     try: old = json.load(open(LESSONS, encoding='utf-8'))
     except Exception: old = {}
     if old.get('v') != AIV: old = {}
     if len(rows) < 10: return None
     if not force and len(rows) - (old.get('n') or 0) < 5 and old.get('lessons'): return None
+    tp, today = '/var/lib/smartbet/ai_learn.json', ath_now().date().isoformat()   # μία φορά την ημέρα· αν αποτύχει, άλλη μία και μετά αύριο
+    try: tr = json.load(open(tp, encoding='utf-8'))
+    except Exception: tr = {}
+    if tr.get('d') != today: tr = {'d': today, 'n': 0, 'ok': 0}
+    if not force and (tr['ok'] or tr['n'] >= 2): return None
     st = ai_stats(rows)
     lines = [f"Σύνολο: {st['ok']}/{st['n']} σωστές."] + [f"{x['m']}: {x['ok']}/{x['n']}" for x in st['markets']] + \
             [f"Σιγουριά {x['b']} (μέσος όρος {x['said']}%): βγήκαν {x['ok']}/{x['n']}" for x in st['buckets']] + \
             [f"Όταν το κριτήριο «{x['name']}» ήταν {x['v']}: βγήκαν {x['ok']}/{x['n']}" for x in st['crit']]
     lst = [f"{r['d']} {r['h']} – {r['a']} ({r['l']}): {r['k']} {r['pc']}% → {r['sc'][0]}-{r['sc'][1]} {'ΣΩΣΤΟ' if r['ok'] else 'ΛΑΘΟΣ'} · {r['why']}" + (' · κριτήρια ' + ' '.join(f"{k}{'+' if v > 0 else '-' if v < 0 else '0'}" for k, v in r['crit'].items()) if r.get('crit') else '') for r in rows[-120:]]
     if not ai_budget(): return None
-    j, err = claude_call(LEARN_PROMPT, 'Μετρήσεις:\n' + '\n'.join(lines) + '\n\nΠροβλέψεις:\n' + '\n'.join(lst), LEARN_TOOL, 1500)
-    if err: return None
+    tr['n'] += 1; json.dump(tr, open(tp, 'w', encoding='utf-8'))
+    j, err = claude_call(LEARN_PROMPT, 'Μετρήσεις:\n' + '\n'.join(lines) + '\n\nΠροβλέψεις:\n' + '\n'.join(lst), LEARN_TOOL, 12000)
+    if err or not [x for x in (j.get('lessons') or []) if str(x).strip()]: print('learn', err or 'χωρίς μαθήματα'); return None   # κρατιούνται τα προηγούμενα
+    tr['ok'] = 1; json.dump(tr, open(tp, 'w', encoding='utf-8'))
     out = {'v': AIV, 'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'n': st['n'], 'ok': st['ok'], 'stats': st,
            'lessons': [str(x)[:240] for x in (j.get('lessons') or [])[:8] if str(x).strip()], 'calibration': str(j.get('calibration') or '')[:300]}
     json.dump(out, open(LESSONS + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False); os.replace(LESSONS + '.tmp', LESSONS)
