@@ -13,14 +13,17 @@
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 button{font:inherit;color:inherit}
-header{background:#0e1830;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;position:sticky;top:0;z-index:20}
+header{background:#0e1830;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;position:relative;flex:none;z-index:20}
 .hrow{display:flex;align-items:center;gap:10px}
 header h1{margin:0;font-size:21px;flex:1}header h1 i{color:var(--hi);font-style:normal}
 .upd{font-size:12.5px;opacity:.75;text-align:right}
 .days{display:flex;gap:6px;margin-top:8px;overflow-x:auto;scrollbar-width:none}
 .days button,.chips button{flex:none;border:0;border-radius:999px;padding:7px 13px;font-weight:700;font-size:14px;white-space:nowrap;min-height:36px}
 .days button{background:rgba(255,255,255,.13);color:#fff}.days button[aria-pressed=true]{background:var(--hi);color:#122019}
-main{max-width:760px;margin:0 auto;padding:8px 10px calc(90px + env(safe-area-inset-bottom))}
+/* Η σελίδα δεν κυλά ποτέ· κυλά μόνο το μεσαίο κομμάτι (#scr). Έτσι η πάνω και η κάτω μπάρα δεν μετακινούνται όταν κλείνει το πληκτρολόγιο του iPhone */
+html,body{height:100%;overflow:hidden}body{display:flex;flex-direction:column;height:100vh;height:100dvh}@media (display-mode:standalone){body{height:100vh}}
+#scr{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
+main{max-width:760px;margin:0 auto;padding:8px 10px 24px}
 .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:4px 0 8px}
 .chips button{background:#e8edf3;color:var(--ink)}.chips button[aria-pressed=true]{background:var(--acc);color:#fff}
 .tools{display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
@@ -54,7 +57,7 @@ main{max-width:760px;margin:0 auto;padding:8px 10px calc(90px + env(safe-area-in
 .ag{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}.ag span{background:#fff4c2;color:#5a4800;border-radius:6px;padding:0 5px;font:600 12px system-ui}
 .empty{color:var(--mut);padding:22px;text-align:center}
 h2{font-size:15px;margin:16px 4px 6px;color:var(--mut)}
-nav.tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:30}
+nav.tabs{position:relative;flex:none;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:30}
 nav.tabs button{border:0;background:none;padding:8px 2px 9px;font-size:12.5px;font-weight:700;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:1px;position:relative}
 nav.tabs button span{font-size:20px;line-height:1.1}nav.tabs button[aria-pressed=true]{color:var(--acc)}
 nav.tabs .bdg{position:absolute;top:4px;left:55%;background:var(--live);color:#fff;border-radius:999px;font-size:12.5px;padding:0 5px;min-width:16px}
@@ -157,7 +160,7 @@ html:not(.dark) .pk .pp.lo,html:not(.dark) .big .c.lo,html:not(.dark) .pk.low .p
  <div class="hrow"><h1>SmartBet<i>.</i></h1><div class="upd" id="upd">Φόρτωση…</div><button class="thm" id="thm" aria-label="Φωτεινό / σκούρο">☀️</button></div>
  <div class="days" id="days"></div>
 </header>
-<main id="main"><div class="empty">Φόρτωση…</div></main>
+<div id="scr"><main id="main"><div class="empty">Φόρτωση…</div></main></div>
 <nav class="tabs" id="tabs">
  <button data-tab="games" aria-pressed="true"><span>⚽</span>Αγώνες</button>
  <button data-tab="slip" aria-pressed="false"><span>🎫</span>Δελτία<em class="bdg" id="slipn" hidden></em></button>
@@ -1049,7 +1052,7 @@ function bellOpen(d, c){const m = (D.cp[d]?.matches || []).find(x => String(x.c)
     <div class="bt">${cur ? '<button class="btn g" data-bstop>Σταμάτα</button>' : '<button class="btn g" data-bclose>Άκυρο</button>'}<button class="btn" data-bsave>${cur ? 'Αποθήκευση' : 'Παρακολούθηση'}</button></div></div>`;
   $('bellm').hidden = false; S.bell = {d, c}}
 function bellClose(){$('bellm').hidden = true; S.bell = null}
-function bellRefresh(){if (S.open && $('sheet').classList.contains('on')) openMatch(S.open.d, S.open.c, true); if (S.tab === 'games'){const y = window.scrollY; renderGames(); window.scrollTo(0, y)}}
+function bellRefresh(){if (S.open && $('sheet').classList.contains('on')) openMatch(S.open.d, S.open.c, true); if (S.tab === 'games'){const y = $('scr').scrollTop; renderGames(); $('scr').scrollTop = y}}
 async function bellSave(){const {d, c} = S.bell || {}; if (!d) return;
   const ev = [...$('bellm').querySelectorAll('input[data-ev]:checked')].map(x => x.dataset.ev); if (!ev.length) return bellStop();
   if (!S.push){await pushOn(); if (!S.push) return}
@@ -1145,12 +1148,12 @@ document.addEventListener('change', e => {const t = e.target; if (!t.dataset || 
   const [d, c] = t.dataset.favleg.split('|'); S.favSel = S.favSel || {};
   const cur = S.favSel[d] || favAiLegs(d).map(l => String(l.c));
   S.favSel[d] = t.checked ? [...new Set([...cur, c])] : cur.filter(x => x !== c);
-  const y = window.scrollY; renderGames(); window.scrollTo(0, y)});
+  const y = $('scr').scrollTop; renderGames(); $('scr').scrollTop = y});
 document.addEventListener('click', e => {
   const b = e.target.closest('button,[data-open],[data-close],[data-fxo],[data-ladpick],[data-lgo],[data-xop],[data-fxnone],[data-lgg]'); if (!b) return;
   if (b.dataset.lgg !== undefined){const g = b.dataset.lgg, L = S.lgg || []; S.lgg = L.includes(g) ? L.filter(x => x !== g) : [...L, g]; if (!S.lgg.includes(g)) S.fxOpen = null; ls.set('lgg', S.lgg); return renderGames()}
   if (b.dataset.fxnone){e.stopPropagation(); return toast('Η ανάλυση βγαίνει όταν ο αγώνας μπει στο πρόγραμμα των επόμενων ημερών')}
-  if (b.dataset.favt){const n = b.dataset.favt; S.favs = fav(n) ? S.favs.filter(x => nrm(x) !== nrm(n)) : [...S.favs, n]; ls.set('favs', S.favs); pushSync(); postFavs(); toast(fav(n) ? '⭐ Την ακολουθείς: ' + n : 'Δεν την ακολουθείς πια: ' + n); const y = scrollY; renderGames(); scrollTo(0, y); return}
+  if (b.dataset.favt){const n = b.dataset.favt; S.favs = fav(n) ? S.favs.filter(x => nrm(x) !== nrm(n)) : [...S.favs, n]; ls.set('favs', S.favs); pushSync(); postFavs(); toast(fav(n) ? '⭐ Την ακολουθείς: ' + n : 'Δεν την ακολουθείς πια: ' + n); const y = $('scr').scrollTop; renderGames(); $('scr').scrollTop = y; return}
   if (b.dataset.lgo !== undefined){S.lgOpen = S.lgOpen === b.dataset.lgo ? null : b.dataset.lgo; const L = $('lgList'); if (L) L.innerHTML = lgBrowseList(); return}
   if (b.dataset.ladpick && S.ladSel){const k = b.dataset.ladpick, K = S.ladSel.keys, mk = k.split('|').slice(0, 2).join('|');
     S.ladSel.keys = K.includes(k) ? K.filter(x => x !== k) : [...K.filter(x => x.split('|').slice(0, 2).join('|') !== mk), k]; return renderLad()}
@@ -1163,7 +1166,7 @@ document.addEventListener('click', e => {
   if (b.dataset.bell){e.stopPropagation(); const [d, c] = b.dataset.bell.split('|'); return bellOpen(d, c)}
   if (b.dataset.close !== undefined) return closeSheet();
   if (b.dataset.open){const [d,c] = b.dataset.open.split('|'); return openMatch(d, c)}
-  if (b.dataset.tab){S.tab = b.dataset.tab; ls.set('tab', S.tab); scrollTo(0,0); return render()}
+  if (b.dataset.tab){S.tab = b.dataset.tab; ls.set('tab', S.tab); $('scr').scrollTop = 0; return render()}
   if (b.dataset.day){S.day = b.dataset.day; S.pDone = false; return render()}
   if (b.dataset.flt){S.flt = b.dataset.flt; S.pV = ''; S.pDone = false; return renderGames()}
   if (b.id === 'aiSave') return aiSave();
@@ -1280,6 +1283,10 @@ $('gform').addEventListener('submit', async e => {e.preventDefault(); const v = 
     else $('gerr').textContent = (x.j && x.j.err) || 'Δεν έγινε. Δοκίμασε ξανά.'}
   catch(e){$('gerr').textContent = 'Δεν υπάρχει σύνδεση. Δοκίμασε ξανά.'}
   $('gbtn').disabled = false});
+// iPhone: όταν κλείνει το πληκτρολόγιο, η σελίδα γυρίζει στη θέση της
+const vpFix = () => { const a = document.activeElement; if (!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && (window.scrollY || document.body.scrollTop)){ window.scrollTo(0, 0); document.body.scrollTop = 0 } };
+document.addEventListener('focusout', () => { setTimeout(vpFix, 60); setTimeout(vpFix, 400) });
+if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(vpFix, 60));
 gateCheck(); if (!GATE.chk) swReg();
 /* Ειδοποίηση → συγκεκριμένο παράθυρο (των 13:00, ανοίγει το Δελτίο ημέρας: ?v=play&t=dl) */
 const GO_V = ['play'];
@@ -1287,7 +1294,7 @@ function goTo(u){ try{ const q = new URL(u, location.href).searchParams, v = q.g
   if (!GO_V.includes(v)) return false;
   if (S.open) closeSheet();
   S.tab = 'games'; ls.set('tab', 'games'); S.flt = v; S.pV = q.get('t') === 'dl' ? 'dl' : ''; if (d && D.cp[d]) S.day = d; else if (d) S.goDay = d;
-  scrollTo(0, 0); render(); return true }catch(e){ return false } }
+  $('scr').scrollTop = 0; render(); return true }catch(e){ return false } }
 { const q = new URLSearchParams(location.search); if (GO_V.includes(q.get('v'))){ S.tab = 'games'; S.flt = q.get('v'); S.pV = q.get('t') === 'dl' ? 'dl' : ''; S.goDay = q.get('d'); history.replaceState(null, '', location.pathname) } }
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.open){ goTo(e.data.open); goDrop() } });
 // ο προορισμός της ειδοποίησης που πατήθηκε, όπως τον άφησε το sw.js (ισχύει 2 λεπτά, μία φορά)
