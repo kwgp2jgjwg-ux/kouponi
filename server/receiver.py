@@ -1408,6 +1408,8 @@ def ai_auto_loop():
 
 def b365_loop():
     time.sleep(40)
+    try: import opst; opst.probe()   # δοκιμή ΟΠΑΠ χωρίς υπολογιστή (27/12): μία φορά, δεν αλλάζει την εφαρμογή
+    except Exception as e: print('opst', type(e).__name__, e, flush=True)
     while True:
         try: import arb; arb.feed()
         except Exception as e: print('arb', e)
