@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
 from zoneinfo import ZoneInfo
 WWW, LIB = '/var/www/smartbet', '/var/lib/smartbet'; KEY = f'{LIB}/oddsp.key'; CNT = f'{LIB}/oddsp_state.json'; RAW = f'{LIB}/oddsp_raw.json'
-OUT = f'{WWW}/data/oddsp_probe.json'; CAP = 245; TESTMAX = 9; VER = 1; ATH = ZoneInfo('Europe/Athens'); LOCK = threading.Lock(); BM = 'pamestoixima.gr'
+OUT = f'{WWW}/data/oddsp_probe.json'; CAP = 245; VER = 2; ATH = ZoneInfo('Europe/Athens'); LOCK = threading.Lock(); BM = 'pamestoixima.gr'
 
 def load(p, d=None):
     try: return json.load(open(p, encoding='utf-8'))
@@ -60,43 +60,26 @@ def sim(a, b):
 def rows(x): return x if isinstance(x, list) else next((v for v in (x or {}).values() if isinstance(v, list)), []) if isinstance(x, dict) else []
 
 def probe():
+    """2η δοκιμή (27/12, με έγκριση): αριθμοί Flashscore από το πρόγραμμα που έχει ήδη κατέβει + 2 κλήσεις για το πόσο φρέσκες είναι οι άλλες εταιρείες"""
     if not key() or not LOCK.acquire(blocking=False): return
     try:
         R = load(RAW, {}) or {}
-        if R.get('v') == VER: return
-        k = key(); left = lambda: TESTMAX - R.get('calls', 0); err = R.setdefault('err', [])
-        def get(name, path, **q):
-            if name in R: return R[name]
-            if left() <= 0: return None
-            R['calls'] = R.get('calls', 0) + 1; j, er = ask(path, k, **q)
-            if er: err.append([name, er[:250]])
-            else: R[name] = j
-            save(RAW, R, True); time.sleep(2.5); return j
-        now = datetime.now(ATH); D = [(now.date() + timedelta(days=i)).isoformat() for i in (0, 1)]
-        fx = rows(get('fixtures', 'fixtures', sportId=10, **{'from': now.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'to': (now + timedelta(days=2)).astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}))
-        O = (load(f'{WWW}/data/opap.json', {}) or {}).get('days') or {}; M, T, miss = {}, {}, []
-        for d in D:
-            for m in (O.get(d) or {}).get('matches') or []:
-                if datetime.fromisoformat(f"{d}T{m['t']}:00").replace(tzinfo=ATH) <= now: continue
-                best = None
-                for f in fx:
-                    try: t = datetime.fromisoformat(str(f.get('startTime')).replace('Z', '+00:00')).astimezone(ATH).strftime('%Y-%m-%dT%H:%M')
-                    except ValueError: continue
-                    if t != f"{d}T{m['t']}": continue
-                    a, b = sim(f.get('participant1Name'), m['he']), sim(f.get('participant2Name'), m['ae'])
-                    if a + b >= 1.2 and min(a, b) >= .45 and (not best or a + b > best[0]): best = (a + b, f)
-                if best: M[m['id']] = best[1]['fixtureId']; x = best[1]['tournamentId']; T[x] = T.get(x, 0) + 1
-                else: miss.append([d, m['t'], m['l'], m['he'], m['ae']])
-        ids = [str(x) for x, _ in sorted(T.items(), key=lambda z: -z[1])]; od = []
-        for i in range(0, len(ids), 5): od += rows(get('odds' + str(i), 'odds-by-tournaments', tournamentIds=','.join(ids[i:i + 5]), bookmaker=BM, verbosity=3))
-        res = []
-        for f in od:
-            b = (f.get('bookmakerOdds') or {}).get(BM) or {}
-            mk = {mi: {oi: [p.get('price'), p.get('active'), p.get('bookmakerOutcomeId'), p.get('changedAt')] for oi, o in (x.get('outcomes') or {}).items() for p in list((o.get('players') or {}).values())[:1]} for mi, x in (b.get('markets') or {}).items() if len(x.get('outcomes') or {}) == 3 or mi in ('101', '104')}
-            res.append([f.get('fixtureId'), f.get('startTime'), f.get('tournamentId'), b.get('bookmakerFixtureId'), b.get('bookmakerIsActive'), dict(list(mk.items())[:6])])
-        cut = lambda x, n=2: {a: cut(v, n) for a, v in list(x.items())[:30]} if isinstance(x, dict) else [cut(v, n) for v in x[:n]] if isinstance(x, list) else x
-        save(OUT, {'at': now.strftime('%Y-%m-%dT%H:%M'), 'calls': R.get('calls'), 'month': used()['n'], 'err': err, 'fixtures': len(fx), 'fxs': cut(fx[:2]), 'match': M, 'T': T, 'miss': miss, 'n': len(od), 'sample': cut(od[:1]), 'rows': res})
-        if fx: R['v'] = VER
-        save(RAW, R, True); print('oddsp δοκιμή', len(fx), len(od), R.get('calls'), flush=True)
-    except Exception as e: save(OUT, {'err': f'{type(e).__name__} {str(e)[:200]}'.replace(key() or '§', '***')})
+        if R.get('v') == VER or 'fixtures' not in R: return
+        k = key(); err = []; fx = {f['fixtureId']: f for f in rows(R['fixtures'])}; M = (load(OUT, {}) or {}).get('match') or R.get('match') or {}; R['match'] = M; B = {}
+        for oid in ('13256205', '13744694'):
+            f = M.get(oid)
+            if not f: err.append([oid, 'χωρίς αγώνα']); continue
+            if 'one' + oid not in R:
+                j, er = ask('odds', k, fixtureId=f, verbosity=3)
+                if er: err.append([oid, er[:250]]); continue
+                R['one' + oid] = j; save(RAW, R, True); time.sleep(3)
+            for b, v in ((R['one' + oid] or {}).get('bookmakerOdds') or {}).items():
+                P = [[(list((o.get('players') or {}).values()) or [{}])[0].get(z) for z in ('price', 'active', 'changedAt')] for _, o in sorted(((v.get('markets') or {}).get('101') or {}).get('outcomes', {}).items())]
+                T = [p.get('changedAt') or '' for x in (v.get('markets') or {}).values() for o in (x.get('outcomes') or {}).values() for p in (o.get('players') or {}).values()]
+                B.setdefault(oid, {})[b] = [v.get('bookmakerIsActive'), v.get('suspended'), P, max(T or [''])]
+        ids = {o: [f, (fx.get(f) or {}).get('externalProviders'), (fx.get(f) or {}).get('participant1Name'), (fx.get(f) or {}).get('participant2Name'), (fx.get(f) or {}).get('updatedAt')] for o, f in M.items()}
+        save(OUT, {'at': datetime.now(ATH).strftime('%Y-%m-%dT%H:%M'), 'month': used()['n'], 'err': err, 'match': M, 'ids': ids, 'books': B})
+        if not err: R['v'] = VER
+        save(RAW, R, True); print('oddsp δοκιμή 2', len(ids), {a: len(b) for a, b in B.items()}, flush=True)
+    except Exception as e: print('oddsp', type(e).__name__, str(e)[:200].replace(key() or '§', '***'), flush=True)
     finally: LOCK.release()
