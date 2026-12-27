@@ -177,9 +177,10 @@ def feed(put, force=False):
             except Stop: raise
             except Exception as e: err.append(f'{name}: {type(e).__name__} {str(e)[:120]}')
         def stats():
+            PF = (load(f'{WWW}/data/agstats.json', {}) or {}).get('facts') or {}
             Q = {'x12': {}, 'ou': {}, 'lg': {}, 'facts': {}}; tables_x12(get('/1_x_2'), Q); tables_ou(get('/over_under'), Q)
             for d in D:
-                for ty in (1, 2, 3, 4): Q['facts'][f'{d}_{ty}'] = facts(get(f'/facts?date={d}&type={ty}'))
+                for ty in (1, 2, 3, 4): Q['facts'][f'{d}_{ty}'] = facts(get(f'/facts?date={d}&type={ty}')) or PF.get(f'{d}_{ty}') or []   # άδεια σελίδα στο Agones: μένουν τα προηγούμενα
             n = sum(len(v) for z in ('x12', 'ou') for v in Q[z].values())
             if n < 200: raise ValueError(f'λίγες γραμμές ({n})')   # άλλαξε η σελίδα: μένουν τα προηγούμενα
             return put('stats', Q)
