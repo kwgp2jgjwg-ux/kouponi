@@ -1452,6 +1452,16 @@ def coupon_loop():
         except Exception as e: print('κουπόνι', type(e).__name__, str(e)[:200], flush=True)
         time.sleep(120)
 
+def xg_loop():
+    """xG των τελευταίων αγώνων κάθε ομάδας (27/12): xg.py, λίγες σελίδες κάθε φορά"""
+    import xg
+    time.sleep(60)
+    while True:
+        left = 0
+        try: left = xg.feed()
+        except Exception as e: print('xg', type(e).__name__, str(e)[:200], flush=True)
+        time.sleep(20 if left > 0 else 1800)
+
 def agst_loop():
     """Στατιστικά, Top Facts, τζίροι, tipsters Agones κάθε ώρα από τον server (27/12): agst.py, με τους ίδιους ελέγχους όπως όταν στέλνει η επέκταση."""
     import agst
@@ -1480,6 +1490,7 @@ if __name__ == '__main__':
     threading.Thread(target=daily_loop, daemon=True).start()
     threading.Thread(target=coupon_loop, daemon=True).start()
     threading.Thread(target=agst_loop, daemon=True).start()
+    threading.Thread(target=xg_loop, daemon=True).start()
     threading.Thread(target=b365_loop, daemon=True).start()
     threading.Thread(target=ai_auto_loop, daemon=True).start()
     threading.Thread(target=learn_loop, daemon=True).start()

@@ -435,6 +435,9 @@ def analyse(m, fd, now_ts, mk=None, g=None):
                    pick=k, pp=round(P[k], 3) if k else None, verdict='avoid' if not k else 'play',
                    tops=[f'{i}-{j}' for _, i, j in sorted(((M[i][j], i, j) for i in range(n) for j in range(n) if C.sb_grade(k, i, j)), reverse=True)[:3]] if k else None)
     if isinstance(res.get('_ai'), dict): res['_ai'].update(mt=mt, **({'neutral': 1} if neutral else {}), **({'lead1': list(lead1)} if lead1 else {}))
+    try:
+        import xg; xg.adjust(res, fd, C)   # xG στο Over/Under και στο Γκολ-Γκολ, όπου υπάρχει και για τις δύο ομάδες (27/12)
+    except Exception as e: print('xg', m.get('c'), e)
     mix(m, mk, res, mt, lead1)
     if h2h_over(h2hs): res['h2o'] = 1
     try:
