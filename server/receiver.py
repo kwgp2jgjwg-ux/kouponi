@@ -824,6 +824,12 @@ class H(BaseHTTPRequestHandler):
                 if not (bool(r and r.get('admin')) or (bool(tok) and hashlib.sha256(tok.encode()).hexdigest() == SHA)):
                     time.sleep(1); return self._send(403, {'err': 'Μόνο ο διαχειριστής.'})
                 import arb; code, msg = arb.save_key(body); return self._send(code, msg)
+            if self.path.startswith('/in/kodds'):   # κλειδί OddsPapi (1-Χ-2 του Πάμε Στοίχημα): μόνο ο διαχειριστής
+                if n > 4000: return self._send(413, {'err': 'μέγεθος'})
+                c, r = access.who(self.headers); tok = str(body.get('token', ''))
+                if not (bool(r and r.get('admin')) or (bool(tok) and hashlib.sha256(tok.encode()).hexdigest() == SHA)):
+                    time.sleep(1); return self._send(403, {'err': 'Μόνο ο διαχειριστής.'})
+                import oddsp; code, msg = oddsp.save_key(body); return self._send(code, msg)
             GATED = ('/in/scan', '/in/aicheck', '/in/aifav', '/in/ai', '/in/favs', '/in/sub')
             if self.path.startswith(GATED) and not self.path.startswith('/in/aikey'):
                 uc, ur = access.who(self.headers)
@@ -1408,8 +1414,10 @@ def ai_auto_loop():
 
 def b365_loop():
     time.sleep(40)
-    try: import opst; opst.probe()   # δοκιμή ΟΠΑΠ χωρίς υπολογιστή (27/12): μία φορά, δεν αλλάζει την εφαρμογή
-    except Exception as e: print('opst', type(e).__name__, e, flush=True)
+    try: os.remove('/var/www/smartbet/data/opst_probe.json')   # τέλος πρώτης δοκιμής (27/12)
+    except OSError: pass
+    try: import oddsp; oddsp.probe()   # δοκιμή 1-Χ-2 (27/12): μία φορά, δεν αλλάζει την εφαρμογή
+    except Exception as e: print('oddsp', type(e).__name__, flush=True)
     while True:
         try: import arb; arb.feed()
         except Exception as e: print('arb', e)

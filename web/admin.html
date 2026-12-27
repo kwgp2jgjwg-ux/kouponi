@@ -40,6 +40,10 @@ a{color:#67dcf2}
   <div class="mut" style="margin-top:6px">Βάλε εδώ το κλειδί (Application Key). Πηγαίνει κατευθείαν στον server και δεν εμφανίζεται ξανά πουθενά.</div>
   <div class="row" style="margin-top:8px"><input id="rpk" type="password" autocomplete="off" placeholder="Κλειδί" style="flex:1;min-width:200px"><button id="rpb">Αποθήκευση</button></div>
   <div id="rps" class="mut" style="margin-top:6px"></div></div>
+ <div class="sec"><b>Κλειδί OddsPapi (1-Χ-2 του Πάμε Στοίχημα)</b>
+  <div class="mut" style="margin-top:6px">Βάλε εδώ το κλειδί (API Key). Πηγαίνει κατευθείαν στον server και δεν εμφανίζεται ξανά πουθενά.</div>
+  <div class="row" style="margin-top:8px"><input id="opk" type="password" autocomplete="off" placeholder="Κλειδί" style="flex:1;min-width:200px"><button id="opb">Αποθήκευση</button></div>
+  <div id="ops" class="mut" style="margin-top:6px"></div></div>
 </div>
 <script>
 'use strict';
@@ -85,5 +89,10 @@ $('rpb').onclick = async () => {const key = $('rpk').value.trim(); if (!key) ret
   catch(e){$('rps').className = 'er'; $('rps').textContent = e.message}
   $('rpb').disabled = false};
 apif({status: 1}, 'in/karb').then(j => {if (j.set) $('rps').textContent = `✓ Υπάρχει ήδη αποθηκευμένο κλειδί. Κλήσεις αυτόν τον μήνα: Stoiximan ${j.n.stoiximan}, Novibet ${j.n.novibet} από 100.`}).catch(() => {});
+$('opb').onclick = async () => {const key = $('opk').value.trim(); if (!key) return $('opk').focus(); $('opb').disabled = true; $('ops').className = 'mut'; $('ops').textContent = 'Έλεγχος…';
+  try{await apif({key}, 'in/kodds'); $('opk').value = ''; $('ops').className = 'ok'; $('ops').textContent = '✓ Το κλειδί δουλεύει και αποθηκεύτηκε.'}
+  catch(e){$('ops').className = 'er'; $('ops').textContent = e.message}
+  $('opb').disabled = false};
+apif({status: 1}, 'in/kodds').then(j => {if (j.set) $('ops').textContent = `✓ Υπάρχει ήδη αποθηκευμένο κλειδί. Κλήσεις αυτόν τον μήνα: ${j.n} από 250.`}).catch(() => {});
 refresh();
 </script></body></html>
