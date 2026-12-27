@@ -3,20 +3,28 @@
 import json, os, re, time
 from collections import Counter
 import arb
-WWW, LIB = '/var/www/smartbet', '/var/lib/smartbet'; RAW = f'{LIB}/opst_raw.json'; OUT = f'{WWW}/data/opst_probe.json'; TRY = f'{LIB}/opst_try.json'; VER = 1
+WWW, LIB = '/var/www/smartbet', '/var/lib/smartbet'; RAW = f'{LIB}/opst_raw.json'; OUT = f'{WWW}/data/opst_probe.json'; TRY = f'{LIB}/opst_try.json'; VER = 2
 
-def events(x):
-    """η λίστα events, όπου κι αν βρίσκεται μέσα στον φάκελο της υπηρεσίας"""
+def events(x, path='', L=None):
+    """όλες οι λίστες events μέσα στον φάκελο της υπηρεσίας, ενωμένες ανά αγώνα (οι αγορές είναι μοιρασμένες σε πολλές λίστες)"""
+    top = L is None; L = [] if top else L
     if isinstance(x, dict):
-        if isinstance(x.get('events'), list) and x['events']: return x['events']
-        for v in x.values():
-            r = events(v)
-            if r: return r
+        for k, v in x.items():
+            if k == 'events' and isinstance(v, list): L.append((path, v))
+            else: events(v, f'{path}/{k}', L)
     elif isinstance(x, list):
-        for v in x[:50]:
-            r = events(v)
-            if r: return r
-    return []
+        for i, v in enumerate(x): events(v, f'{path}[]', L)
+    if not top: return
+    by = {}
+    for _, evs in L:
+        for e in evs:
+            if not isinstance(e, dict) or not e.get('id'): continue
+            b = by.setdefault(e['id'], {**e, 'markets': []}); have = {m.get('id') for m in b['markets']}
+            b['markets'] += [m for m in e.get('markets') or [] if m.get('id') not in have]
+            if e.get('retailCode') and not b.get('retailCode'): b['retailCode'] = e['retailCode']
+    PATHS[:] = [[p, len(v)] for p, v in L][:60]
+    return list(by.values())
+PATHS = []
 
 def cut(x, n=4): 
     if isinstance(x, dict): return {k: cut(v, n) for k, v in x.items()}
@@ -26,9 +34,10 @@ def nm(x): return x.get('name') if isinstance(x, dict) else x
 def row(e):
     M = []
     for m in e.get('markets') or []:
-        extra = {k: v for k, v in m.items() if isinstance(v, (int, float, str, bool)) and k not in ('id', 'name', '__typename') and re.search(r'line|handicap|point|status|active|group|suspend', k, re.I)}
+        if re.search('Corner|Handicap|Draw No Bet|Half', str(m.get('name'))): continue
+        extra = {k: v for k, v in m.items() if isinstance(v, (int, float, str, bool)) and k not in ('id', 'name', '__typename') and k in ('status', 'groupCode', 'handicapValue')}
         M.append([m.get('name'), extra, [[o.get('name'), o.get('subType'), next((p.get('decimal') for p in o.get('prices') or [] if isinstance(p, dict)), None), o.get('active', o.get('status'))] for o in m.get('outcomes') or []][:12]])
-    return [e.get('id'), e.get('startTime'), e.get('name'), nm(e.get('class')), nm(e.get('type')), e.get('retailCode'), M]
+    return [e.get('id'), e.get('startTime'), e.get('name'), nm(e.get('class')), nm(e.get('type')), e.get('retailCode'), M, e.get('status')]
 
 def probe():
     T = arb.load(TRY, {}) or {}
@@ -43,6 +52,6 @@ def probe():
         with os.fdopen(fd, 'wb') as f: f.write(body)
     j = arb.load(RAW) or {}; E = events(j.get('data') or j); lim = time.strftime('%Y-%m-%d', time.gmtime(time.time() + 5 * 86400))
     arb.save(OUT, {'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'bytes': n, 'size': os.path.getsize(RAW), 'top': {k: v for k, v in j.items() if not isinstance(v, (dict, list))},
-                   'n': len(E), 'markets': Counter(str(m.get('name')) for e in E for m in e.get('markets') or []).most_common(40), 'sample': cut(sorted(E, key=lambda e: -len(e.get('markets') or []))[:2]),
+                   'n': len(E), 'paths': PATHS, 'markets': Counter(str(m.get('name')) for e in E for m in e.get('markets') or []).most_common(25), 'sample': cut(E[:1], 2),
                    'rows': [row(e) for e in E if str(e.get('startTime', ''))[:10] <= lim or not re.match(r'\d{4}-', str(e.get('startTime', '')))]})
     T['v'] = VER; arb.save(TRY, T); print('opst δοκιμή', len(E), n, flush=True)
