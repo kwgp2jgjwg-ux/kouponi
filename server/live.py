@@ -183,22 +183,28 @@ def run_once(prev):
     now = athens_now()
     days = dict(prev.get('days') or {})
     today = now.date().isoformat()
-    jobs = [(today, 'https://www.flashscore.mobi/')]
+    # Η σελίδα αλλάζει μέρα στη 01:00 ώρα Ελλάδας (ώρα Κεντρικής Ευρώπης): 00:00-01:00 το «σήμερα» της είναι ακόμη το δικό μας χθες (28/12)
+    sday = (now - timedelta(hours=1)).date(); sd = lambda k: (sday + timedelta(days=k)).isoformat()
+    jobs = [(sd(0), 'https://www.flashscore.mobi/')]
     global TICK, AGT, STT
     if time.time() - TICK > 900:  # αύριο: κάθε ~15 λεπτά (για να βρίσκει ο server τη σελίδα κάθε αγώνα από πριν)
         TICK = time.time()
         for k in (1, 2, 3):  # και οι επόμενες 3 μέρες (συστήματα Χ Παρασκευή–Δευτέρα)
-            jobs.append(((now + timedelta(days=k)).date().isoformat(), f'https://www.flashscore.mobi/?d={k}'))
+            jobs.append((sd(k), f'https://www.flashscore.mobi/?d={k}'))
     if now.hour < 8:  # μετά τα μεσάνυχτα: και οι χθεσινοί (αγώνες που τελείωσαν αργά)
-        jobs.append(((now - timedelta(days=1)).date().isoformat(), 'https://www.flashscore.mobi/?d=-1'))
+        jobs.append((sd(-1), 'https://www.flashscore.mobi/?d=-1'))
     err = None
     for d, url in jobs:
         try:
             pg = fetch(url); rows = parse(pg)
-            if d == today: q = re.search(r'.{0,160}(?:Abandoned|Postponed|Cancelled|Awarded).{0,200}', pg, re.S); ERRS['off_raw'] = html.escape(q.group(0)) if q else '-'
+            if url.endswith('/'): q = re.search(r'.{0,160}(?:Abandoned|Postponed|Cancelled|Awarded).{0,200}', pg, re.S); ERRS['off_raw'] = html.escape(q.group(0)) if q else '-'
             if rows and len(rows) >= 5:
-                days[d] = rows; ERRS.pop(url, None)
-                if d == today: ERRS['off_n'] = f"{sum(1 for r in rows if r['st'] in ('post', 'canc', 'abn'))}"
+                ERRS.pop(url, None)
+                if now.hour == 1 and now.minute < 5:   # μόλις άλλαξε η μέρα: αν η σελίδα δείχνει ακόμη την προηγούμενη, δεν γράφεται σε λάθος μέρα
+                    pv = {r['id'] for r in days.get((datetime.fromisoformat(d) - timedelta(days=1)).date().isoformat()) or []}
+                    if sum(r['id'] in pv for r in rows) > len(rows) / 2: continue
+                days[d] = rows
+                if url.endswith('/'): ERRS['off_n'] = f"{sum(1 for r in rows if r['st'] in ('post', 'canc', 'abn'))}"
             else: err = ERRS[url] = f'λίγες γραμμές ({len(rows or [])}) από {url} {time.strftime("%H:%M")}'
         except Exception as e:
             err = ERRS[url] = f'{type(e).__name__}: {e} {url} {time.strftime("%H:%M")}'[:240]
