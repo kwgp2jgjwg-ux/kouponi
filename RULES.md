@@ -165,9 +165,11 @@
 - Stoiximan (πορτοκαλί) και Novibet (μωβ) (26/12): μαζί με ΟΠΑΠ και bet365 δίπλα σε κάθε ✅, στη σειρά ΟΠΑΠ · bet365 · Stoiximan · Novibet, ▲ στην καλύτερη (και στις δύο αν είναι ίσες). Μόνο πριν την έναρξη· δεν αλλάζουν ✅, ποσοστό ή δελτίο ημέρας. Πηγή ArbPlay μέσω RapidAPI (server/arb.py, data/arb.json μόνο για τα ✅): κλειδί μόνο από admin.html → /var/lib/smartbet/rapid.key (0600), δωρεάν 100 κλήσεις τον μήνα ανά εταιρεία, 3 ανανεώσεις τη μέρα (12:45, 16:30, 19:00). Αντιστοίχιση με ίδια ώρα, αγγλικά ονόματα και κοντινές αποδόσεις 1-Χ-2. Η ώρα τους γράφεται μέσα στον αγώνα.
 - Δελτίο με σύστημα (28/12): στο «Νέο δελτίο», από 3 παιχνίδια και πάνω, κουμπιά n/n … 2/n, ένα ή περισσότερα μαζί· n/n μόνο του = απλό δελτίο. Ποσό ανά στήλη, στήλες, σύνολο, τι παίρνεις ανά σωστά. Αποθηκεύεται με `ks` (μεγέθη), `sk` (ελάχιστα σωστά), `cols`, `stake` (ανά στήλη).
 
+- Κρυφή δοκιμή γκολ (28/12, εγκρίθηκε για 2 εβδομάδες, έως 11/01/2027): `server/shadow.py` γράφει στο `data/g2.json` τι θα πρότεινε ο νέος τρόπος (Over 2.5 και Γκολ-Γκολ μόνο από αποδόσεις ≥66%, απόδοση ≥1.30 που δεν ανέβηκε από την πρώτη), στο κλείδωμα και πριν τη σέντρα, δίπλα στον τωρινό. Δεν φαίνεται πουθενά και δεν αλλάζει καμία πρόταση. Σύγκριση: `shadow.report(json)`. Μετά αποφασίζει ο χρήστης· αν δεν μείνει, σβήνεται όλο.
+
 ## Αποθήκευση μετά από κάθε αλλαγή (28/12, εντολή του χρήστη: γίνεται πάντα, χωρίς να το ζητήσει)
 Η αλλαγή δεν έχει τελειώσει αν δεν γίνουν και τα τέσσερα:
 1. GitHub και `RULES.md` στο ίδιο ανέβασμα· `check.html` με 0 λάθη.
 2. Έγγραφο «SmartBet: πλήρης καταγραφή» (https://claude.ai/artifact/LzBFwSscLMztFo75NVV2Gm): έκδοση, γραμμή της ημέρας στο «Τι έγινε ανά μέρα», και ό,τι άλλο άλλαξε.
-3. «SmartBet: αντίγραφο ασφαλείας» (https://claude.ai/artifact/6kCnu2kSJbG4dQMk75szEf): `python3 tools/antigrafo.py` με νέα δεδομένα από τον server (data/: agstats, ai, ai_res, ai_lessons, aifav, arch, cpl, cupinfo, daily, odds0, xsys, lgs, kc) και το προηγούμενο `SmartBet_apotelesmata.zip`· ανεβαίνουν kodikas.zip, istoriko_kodika.zip, RULES.txt, ALLAGES.txt, SmartBet_apotelesmata.zip, index.html.
+3. «SmartBet: αντίγραφο ασφαλείας» (https://claude.ai/artifact/6kCnu2kSJbG4dQMk75szEf): `python3 tools/antigrafo.py` με νέα δεδομένα από τον server (data/: agstats, ai, ai_res, ai_lessons, aifav, arch, cpl, cupinfo, daily, odds0, xsys, lgs, kc, g2) και το προηγούμενο `SmartBet_apotelesmata.zip`· ανεβαίνουν kodikas.zip, istoriko_kodika.zip, RULES.txt, ALLAGES.txt, SmartBet_apotelesmata.zip, index.html.
 4. Μνήμη του Claude, αν άλλαξε κανόνας ή απόφαση.

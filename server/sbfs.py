@@ -615,6 +615,14 @@ def archive(d, c, R, M, now, MK=None):
     A = {k: v for k, v in A.items() if k >= keep and v}
     json.dump(A, open(ARCH + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(ARCH + '.tmp', ARCH)
 
+def shadow_day(d, c, MK, R, ath):
+    """Κρυφή δοκιμή Over / Γκολ-Γκολ (shadow.py, 28/12): μόνο καταγραφή, δεν πειράζει τίποτα άλλο."""
+    try:
+        import shadow, cplmerge
+        now = ath.replace(tzinfo=None); G = shadow.load()
+        shadow.step(d, c.get('matches') or [], MK, R, (load(cplmerge.ODDS0, {}) or {}).get(d) or {}, (load(ARCH, {}) or {}).get(d) or {}, now, cplmerge.lock_at, G); shadow.save(G, now)
+    except Exception as e: print('g2', d, e)
+
 def stkey(k):
     """Κλειδί πίνακα ανά περιεχόμενο: αγώνες του ίδιου πρωταθλήματος μοιράζονται τον ίδιο πίνακα στο data/fst.json."""
     if not k.startswith('m_'): return k
@@ -696,6 +704,7 @@ def run(now=None):
     if CP.get(yd):  # χθεσινοί αγώνες που τελείωσαν μετά τα μεσάνυχτα
         try: archive(yd, CP[yd], (load(f'{WWW}/data/sb_{yd}.json', {}) or {}).get('m') or {}, M, now)
         except Exception as e: print('arch', e)
+        shadow_day(yd, CP[yd], {}, {}, ath)
     FKEYS = set(); FR = {}; ELN.update(names_seed())
     for i in range(DAYS):  # σήμερα και οι 6 επόμενες μέρες: όλο το κουπόνι του ΟΠΑΠ (βγαίνει έως και μία εβδομάδα μπροστά)
         d = (ath.date() + timedelta(days=i)).isoformat()
@@ -744,6 +753,7 @@ def run(now=None):
         except Exception as e: print('dos', e)
         FR[d] = {k: v.pop('_fr') for k, v in R.items() if isinstance(v, dict) and '_fr' in v}
         archive(d, c, R, M, now, MK)
+        shadow_day(d, c, MK, R, ath)
         doc = {'date': d, 'updated': ath.strftime('%Y-%m-%dT%H:%M'), 'm': R}
         p = f'{WWW}/data/sb_{d}.json'
         json.dump(doc, open(p + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(p + '.tmp', p)
