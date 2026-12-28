@@ -984,11 +984,8 @@ async function favAiAsk(d){S.favAiBusy = d; S.favAiErr = null; renderGames();
 /* ===== Απολογισμός (23/12, απλή μορφή): πάνω «πόσες ✅ βγήκαν», από κάτω οι αγώνες που τελείωσαν, ο καθένας μία φορά (πιο πρόσφατοι πρώτα).
    Μόνο τελειωμένοι, καμία «αναμονή», καμία 🟡. Ένας αγώνας γραμμένος δύο φορές (με κωδικό και «εκτός») φαίνεται μία φορά. ===== */
 const RES_FROM = '2026-12-23';
-// ίδιος αγώνας = ίδια ώρα ΚΑΙ οι δύο ομάδες ίδιες, χωρίς τις κοινές λέξεις (Τάουν, Γιουνάιτεντ, Χάποελ…) που έχουν πολλές ομάδες (28/12)
-const RES_COM = new Set(['ταουν','σιτι','γιουν','γιουναιτεντ','ροβερσ','γουοντερερσ','αθλετικ','χαποελ','μακαμπι','ρεαλ','ντιναμο','σπορτινγκ','κουιν','κουινσ','παρκ','κλαμπ','σεντ','νιου','σαν','σεν','νοτσ','κλουμπ','town','city','united','rovers']);
-const resTok = s => {const w = nrm(s).split(' ').filter(x => x.length >= 3), u = w.filter(x => !RES_COM.has(x)); return u.length ? u.map(x => x.slice(0, 5)) : [nrm(s)]};
-const resTm = (x, y) => {const T = resTok(y); return nrm(x) === nrm(y) || resTok(x).some(w => T.includes(w))};
-const resSame = (a, b) => a.t === b.t && resTm(a.h, b.h) && resTm(a.a, b.a);
+const resTok = s => nrm(s).split(' ').filter(w => w.length >= 3).map(w => w.slice(0, 4));
+const resSame = (a, b) => a.t === b.t && (resTok(a.h).some(w => resTok(b.h).includes(w)) || resTok(a.a).some(w => resTok(b.a).includes(w)));
 function resDedup(L){const out = [];   // κρατάει πρώτα αυτόν με σκορ και κωδικό κουπονιού
   for (const r of L.slice().sort((p, q) => (!!q.sc - !!p.sc) || ((+p.c >= 100000) - (+q.c >= 100000)))) if (!out.some(o => resSame(o, r))) out.push(r);
   return out}
