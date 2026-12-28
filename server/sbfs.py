@@ -507,7 +507,7 @@ LN_ODD = {'w': 1.20, 'd': 1.30, 'o': 1.30, 'g': 1.30}   # ελάχιστη απ�
 LN_ORDER = {'w': 0, 'o': 1, 'g': 1, 'd': 2}   # σειρά για την «κύρια» πρόταση (δελτίο/ειδοποίηση): νίκη, γκολ, διπλή
 def lines_of(m, mk, res):
     P = res.get('p') or {}
-    for x in ('L', 'sg', 'ls', 'gm'): res.pop(x, None)
+    for x in ('L', 'sg', 'ls', 'gm', 'w5'): res.pop(x, None)
     if res.get('verdict') == 'pending' or not all(k in P for k in ('1', 'Χ', '2')):
         res.update(pick=None, pp=None, odd=None, tops=None, fav=None, verdict=res.get('verdict') if res.get('verdict') == 'pending' else 'avoid'); return
     lead = res.get('lead1')
@@ -529,6 +529,8 @@ def lines_of(m, mk, res):
     res['L'] = {x: v[:4] + ([1] if v[5] else []) for x, v in L.items()}
     v = L.get('g')   # 🟡 «Πιθανά» στην καρτέλα Γκολ-Γκολ (24/12): 62-65%, οι ίδιοι άλλοι όροι με το ✅· δεν είναι πρόταση
     if v and 62 <= round(v[1] * 100) < 66 and v[4] and v[4] >= LN_ODD['g'] and goals_ok and not res.get('nopick'): res['gm'] = 1
+    v = L['w']   # «Νίκες από 1.50» (28/12): 1 ή 2 με 55%+ και απόδοση ΟΠΑΠ 1.50+, όχι ✅· χωριστή λίστα και χωριστός απολογισμός
+    if not v[3] and round(v[1] * 100) >= 55 and v[2] and v[2] >= 1.50 and not res.get('nopick'): res['w5'] = 1
     c = sorted((LN_ORDER[x], -v[1], x) for x, v in L.items() if v[3])
     if c:
         v = L[c[0][2]]
@@ -581,6 +583,7 @@ def archive(d, c, R, M, now, MK=None):
             if a.get('L'): e['L'] = a['L']   # οι 4 γραμμές, κλειδωμένες στη σέντρα
             if a.get('h2o'): e['h2o'] = 1
             if a.get('lk'): e['lk'] = a['lk']   # πότε κλείδωσε η πρόταση
+            if a.get('w5'): e['w5'] = 1   # «Νίκες από 1.50»
             if a.get('gm'): e['gm'] = 1   # 🟡 «Πιθανό» Γκολ-Γκολ στη σέντρα: για να μετρηθεί πώς πήγαν
             if a.get('ls'): e['ls'] = a['ls']   # λίστες Over 2.5 / Γκολ-Γκολ (από τις ✅ γραμμές)
             if a.get('p'): e['P'] = a['p']
@@ -636,7 +639,7 @@ def moved(o0, o1):
     q = [[1 / x / sum(1 / y for y in o) for x in o] for o in (o0, o1)]; df = max(abs(a - b) for a, b in zip(*q))
     return df >= .08 or (df >= .05 and q[0].index(max(q[0])) != q[1].index(max(q[1])))
 
-LKF = ('p', 'pa', 'mix', 'L', 'sg', 'ls', 'gm', 'pick', 'pp', 'odd', 'tops', 'fav', 'verdict', 'nopick', 'lh', 'la', 'top', 'h2o', 'lead1', 'mt', 'season')
+LKF = ('p', 'pa', 'mix', 'L', 'sg', 'ls', 'gm', 'w5', 'pick', 'pp', 'odd', 'tops', 'fav', 'verdict', 'nopick', 'lh', 'la', 'top', 'h2o', 'lead1', 'mt', 'season')
 def lock(d, c, R, bad, ath):
     """Κλείδωμα προτάσεων (24/12): μετά την ώρα του (cplmerge.lock_at) ο αγώνας κρατά ποσοστά, γραμμές και ✅ όπως ήταν στον τελευταίο υπολογισμό πριν.
     Αλλάζουν μόνο η απόδοση (από το κουπόνι) και οι πληροφορίες (απουσίες, φόρμα). Αγώνας που μπήκε αργότερα κλειδώνει στην πρώτη του ανάλυση.
@@ -651,7 +654,7 @@ def lock(d, c, R, bad, ath):
         p = (PL or P or [{}])[0]; r = R.get(k) or {}
         ko = f"{d}T{m['t']}"
         if now.strftime('%Y-%m-%dT%H:%M') >= ko and (not p.get('L') or (p.get('lk') or '') > ko):   # πρώτη ανάλυση μετά τη σέντρα (25/12): δεν δίνεται πρόταση για αγώνα που παίζεται ήδη
-            for f in ('ls', 'gm', 'sg'): r.pop(f, None)
+            for f in ('ls', 'gm', 'sg', 'w5'): r.pop(f, None)
             for v in (r.get('L') or {}).values():
                 if len(v) > 3: v[3:] = [0] * len(v[3:])
             if r.get('L'): r.update(pick=None, pp=None, odd=None, tops=None, fav=None, verdict='avoid', nopick='Μπήκε στον ΟΠΑΠ αφού είχε αρχίσει. Δεν δίνεται πρόταση.', lk=p.get('lk') or now.strftime('%Y-%m-%dT%H:%M'))

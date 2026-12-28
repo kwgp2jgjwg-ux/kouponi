@@ -134,10 +134,12 @@ add(cpm < 60 ? 'ok' : 'bad', 'Κουπόνι ΟΠΑΠ (χωρίς υπολογι
         const inPlay = (TAB.play || []).filter(y => y.m.c === m.c).flatMap(y => y.ps.map(v => v.x)).sort().join(), okX = ['w', 'd', 'o', 'g'].filter(x => L[x] && L[x].ok).sort().join();
         if (inPlay !== okX) le.push(`${d} ${m.c}: στις Προτάσεις [${inPlay}] αντί για τις ✅ [${okX}]`) } }
     // 🔥 Νίκες / ⚽ Γκολ: μόνο τα ✅ της μέρας που πατάς, μία φορά, με τη σειρά που παίζονται· οι τελειωμένοι χωριστά (25/12)
-    { let nlist = 0, nmay = 0;
+    { let nlist = 0, nmay = 0, nw5 = 0;
       for (const T0 of f('days')()) for (const [flt, gv, x, nm] of [['win', '', 'w', 'Νίκες'], ['goals', 'over', 'o', 'Γκολ Over/Under'], ['goals', 'gg', 'g', 'Γκολ-Γκολ']]){ S.flt = flt; S.gView = gv;
-        S.day = T0; const Q = f('rowsFor')(T0), all = Q.R, rows = all.filter(r => r.ln && r.ln.ok), may = all.filter(r => !(r.ln && r.ln.ok)), seen = new Set();
+        S.day = T0; const Q = f('rowsFor')(T0), all = Q.R, rows = all.filter(r => r.ln && r.ln.ok), may = all.filter(r => !(r.ln && r.ln.ok) && r.sec !== 'w'), w5 = all.filter(r => r.sec === 'w'), seen = new Set();
         if (may.length && gv !== 'gg') te.push(`${nm}: ${may.length} χωρίς ✅`);
+        if (w5.length && flt !== 'win') te.push(`${nm}: «Νίκες από 1.50» σε λάθος καρτέλα`);
+        w5.forEach((r, i) => { nw5++; const a = r.a || {}, e = ((D.arch || {})[T0] || {})[r.m.c] || {}, o = ((a.L || e.L || {}).w || [])[2]; if (r.ln.ok || Math.round(r.ln.p * 100) < 55 || !['1', '2'].includes(r.ln.k) || !(o >= 1.5) || (i && w5[i-1].ln.p < r.ln.p)) te.push(`Νίκες από 1.50: ${T0} ${r.m.c} λάθος (${Math.round(r.ln.p * 100)}% @${o})`) });
         if (gv === 'gg'){ nmay += may.length; const sm = new Set();
           may.forEach((r, i) => { const pc = Math.round(r.ln.p * 100), k = r.d + '|' + r.m.c; if (sm.has(k)) te.push(`Πιθανά: ${r.m.c} δύο φορές`); sm.add(k);
             if (r.x !== 'g' || pc < 61 || pc > 66 || f('started')(r.d, r.m) || r.sec !== 'm' || r.d !== T0) te.push(`Πιθανά: ${r.d} ${r.m.c} λάθος (${pc}%)`);
@@ -153,7 +155,7 @@ add(cpm < 60 ? 'ok' : 'bad', 'Κουπόνι ΟΠΑΠ (χωρίς υπολογι
           if (i){ const p = rows[i-1]; if (p.d > r.d || (p.d === r.d && p.m.t > r.m.t)) te.push(`${nm}: ${r.d} ${r.m.c} λάθος σειρά ώρας`) } });
         for (const m of D.cp[T0]?.matches || []){ if (f('isOver')(T0, m)) continue; const L = f('linesOf')(f('frz')(T0, m));
           if (L && L[x] && L[x].ok){ nlist++; if (!seen.has(T0 + '|' + m.c)) te.push(`${nm}: λείπει ${T0} ${m.c} ${m.h}–${m.a}`) } } }
-      te.push(...[]); window.__nlist = nlist; window.__nmay = nmay }
+      te.push(...[]); window.__nlist = nlist; window.__nmay = nmay; window.__nw5 = nw5; }
     { // Προτάσεις / Νίκες / Γκολ ανά πρωτάθλημα: κάθε αγώνας στο πρωτάθλημά του μία φορά, δυνατές (✅ SmartBet 70%+) πάνω με χρυσό (26/12)
       const ge = []; let ng = 0, ns = 0; const lg0 = S.lgO;
       for (const d of f('days')()) for (const [flt, gv] of [['play', ''], ['win', ''], ['goals', 'over'], ['goals', 'gg']]){ S.flt = flt; S.gView = gv; S.day = d;
@@ -170,7 +172,7 @@ add(cpm < 60 ? 'ok' : 'bad', 'Κουπόνι ΟΠΑΠ (χωρίς υπολογι
         ng += inL.length; ns += top.length }
       S.lgO = lg0; chk(!ge.length, `Προτάσεις / Νίκες / Γκολ ανά πρωτάθλημα: κάθε αγώνας μία φορά στο δικό του, οι δυνατές (70%+) πάνω και χρυσές (${ng} γραμμές, ${ns} δυνατές)`, ge.slice(0, 20).join('\n')) }
     chk(!le.length, `4 γραμμές: σωστές σε κάθε αγώνα και ίδιες σε φύλλο, λίστες και προτάσεις (${nL} αγώνες, ${nOk} ✅)`, le.slice(0, 25).join('\n'));
-    chk(!te.length, `Λίστες Νίκες / Γκολ (μόνο ✅ της μέρας που πατάς, σειρά ώρας) και Προτάσεις: κάθε αγώνας μία φορά (${window.__nlist || 0} ✅ σε Νίκες/Γκολ, ${window.__nmay || 0} 🟡 Πιθανά Γκολ-Γκολ)`, te.slice(0, 20).join('\n'));
+    chk(!te.length, `Λίστες Νίκες / Γκολ (μόνο ✅ της μέρας που πατάς, σειρά ώρας) και Προτάσεις: κάθε αγώνας μία φορά (${window.__nlist || 0} ✅ σε Νίκες/Γκολ, ${window.__nmay || 0} 🟡 Πιθανά Γκολ-Γκολ, ${window.__nw5 || 0} νίκες από 1.50)`, te.slice(0, 20).join('\n'));
     chk(!pe.length, 'Κύρια πρόταση (δελτίο ημέρας, ειδοποίηση) = η πρώτη ✅ του αγώνα', pe.slice(0, 20).join('\n')) }
   { // Μετά τη σέντρα: οι 4 γραμμές μένουν όπως ήταν (αρχείο)
     const fe = []; let nfz = 0;
