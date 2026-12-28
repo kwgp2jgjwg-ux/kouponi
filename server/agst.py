@@ -10,7 +10,8 @@ WWW, LIB = '/var/www/smartbet', '/var/lib/smartbet'; A = 'https://agones.gr'; ST
 EVERY, PAUSE, DAYS = 3600, 2, 4; LINKS = f'{LIB}/aglinks.json'
 LGF = f'{WWW}/data/lgs.json'   # πρωτάθλημα → [θέση, ομάδα] για τη λίστα «Όλες οι ομάδες»
 EUR = set('ΕΛΛΑΔΑ ΚΥΠΡΟΣ ΑΓΓΛΙΑ ΣΚΩΤΙΑ ΟΥΑΛΙΑ ΙΡΛΑΝΔΙΑ ΙΣΠΑΝΙΑ ΙΤΑΛΙΑ ΓΕΡΜΑΝΙΑ ΓΑΛΛΙΑ ΠΟΡΤΟΓΑΛΙΑ ΟΛΛΑΝΔΙΑ ΒΕΛΓΙΟ ΑΥΣΤΡΙΑ ΕΛΒΕΤΙΑ ΤΟΥΡΚΙΑ ΔΑΝΙΑ ΣΟΥΗΔΙΑ ΝΟΡΒΗΓΙΑ ΦΙΝΛΑΝΔΙΑ ΙΣΛΑΝΔΙΑ ΠΟΛΩΝΙΑ ΤΣΕΧΙΑ ΣΛΟΒΑΚΙΑ ΣΛΟΒΕΝΙΑ ΚΡΟΑΤΙΑ ΣΕΡΒΙΑ ΒΟΣΝΙΑ ΜΑΥΡΟΒΟΥΝΙΟ ΑΛΒΑΝΙΑ ΟΥΓΓΑΡΙΑ ΡΟΥΜΑΝΙΑ ΒΟΥΛΓΑΡΙΑ ΡΩΣΙΑ ΟΥΚΡΑΝΙΑ ΙΣΡΑΗΛ ΛΟΥΞΕΜΒΟΥΡΓΟ ΜΑΛΤΑ ΓΕΩΡΓΙΑ ΑΡΜΕΝΙΑ ΚΟΣΟΒΟ ΛΕΤΟΝΙΑ ΛΙΘΟΥΑΝΙΑ ΕΣΘΟΝΙΑ ΛΕΥΚΟΡΩΣΙΑ ΚΑΖΑΚΣΤΑΝ ΑΖΕΡΜΠΑΪΤΖΑΝ ΜΟΛΔΑΒΙΑ'.split()) | {'ΒΟΡΕΙΑ ΙΡΛΑΝΔΙΑ', 'ΒΟΣΝΙΑ-ΕΡΖΕΓΟΒΙΝΗ', 'ΒΟΣΝΙΑ ΕΡΖΕΓΟΒΙΝΗ', 'ΒΟΡΕΙΑ ΜΑΚΕΔΟΝΙΑ', 'ΔΗΜΟΚΡΑΤΙΑ ΤΣΕΧΙΑΣ', 'ΝΗΣΟΙ ΦΕΡΟΕ', 'ΦΕΡΟΕ'}
-NOLG = re.compile('κυπελλο|κύπελλο|καπ\\b|cup|φιλικ|σουπερ καπ|πλει|μπαραζ|γυναικ|νεοι|νέων|u-?\\d\\d|youth', re.I)
+men = lambda R: sum(bool(re.search(r'\(Γ\)|U-?\d\d', x[1])) for x in R) * 2 < len(R)   # όχι γυναικεία και νέοι
+NOLG = re.compile('κυπελλο|κύπελλο|καπ\\b|cup|φιλικ|σουπερ καπ|πλει|μπαραζ|γυναικ|νεοι|νέων|u-?\\d\\d|youth|\\(γ\\)|λιγκ 2 \\(', re.I)
 
 def load(p, d=None):
     try: return json.load(open(p, encoding='utf-8'))
@@ -220,7 +221,7 @@ def feed(put, force=False):
             if LG: put('extra', {'st': LG})
             return put('agm', out) if out else 0
         def leagues():   # «Ομάδες μου»: όλες οι ομάδες των ευρωπαϊκών πρωταθλημάτων, και όσων έχουν διακοπή (28/12). Την πρώτη φορά 10 εβδομάδες πίσω, μετά μία φορά την εβδομάδα
-            P = load(LGF, {}) or {}; L = dict(P.get('st') or {}); at = dict(P.get('at') or {}); seen = set(P.get('days') or [])
+            P = load(LGF, {}) or {}; L = {k: v for k, v in (P.get('st') or {}).items() if not NOLG.search(k) and men(v)}; at = dict(P.get('at') or {}); seen = set(P.get('days') or [])
             T = datetime.now(ATH).date(); sat = T - timedelta(days=(T.weekday() + 2) % 7)
             W = [x for i in range(10) for x in ((sat - timedelta(days=7 * i)).isoformat(), (sat - timedelta(days=7 * i - 1)).isoformat()) if x not in seen and x < T.isoformat()]
             n = 0
@@ -228,13 +229,14 @@ def feed(put, force=False):
                 U = {}
                 for r in day_rows(get(f'/?date={d}')):
                     lg = r[2].strip()
-                    if lg.split(':')[0].strip() in EUR and not NOLG.search(lg) and at.get(lg, '') < d: U.setdefault(lg, r[5])
+                    if lg.split(':')[0].strip() in EUR and not NOLG.search(lg) and at.get(lg, '') < (datetime.fromisoformat(d) - timedelta(days=5)).strftime('%Y-%m-%d'): U.setdefault(lg, r[5])
                 for lg, u in U.items():
                     if n >= 90: break
                     n += 1; tt = match_page(get(u))[0].get("total") or []
-                    if len(tt) >= 6: at[lg] = d; L[lg] = [[x[0], x[1]] for x in tt][:40]
+                    if len(tt) >= 6 and men(tt): at[lg] = d; L[lg] = [[x[0], x[1]] for x in tt][:40]
                 if n < 90: seen.add(d)
                 save(LGF, {'updated': datetime.now(ATH).strftime('%Y-%m-%dT%H:%M'), 'st': L, 'at': at, 'days': sorted(seen)[-40:]})
+            if len(L) != len(P.get('st') or {}) and not W: save(LGF, {**P, 'st': L})
             return [len(L), n]
         part('στατιστικά', stats); part('τζίροι/tipsters', extra); part('σύνδεσμοι', links); part('αγώνες', pages); part('πρωταθλήματα', leagues)
     except Stop as e: err.append('ΣΤΟΠ ' + str(e)); S['next'] = t0 + 3 * 3600
