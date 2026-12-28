@@ -129,7 +129,7 @@ add(cpm < 60 ? 'ok' : 'bad', 'Κουπόνι ΟΠΑΠ (χωρίς υπολογι
             if (v.ok) nOk++;
             if (v.sg && !(x === 'd' && Math.round(v.p * 100) >= 80)) le.push(`${m.c}: 🛡️ σε λάθος γραμμή`) }
           // κύρια πρόταση (δελτίο, ειδοποίηση) = η πρώτη ✅ (νίκη → γκολ → διπλή)
-          const ord = {w: 0, o: 1, g: 1, d: 2}, best = ['w', 'd', 'o', 'g'].filter(x => L[x] && L[x].ok).sort((p, q) => ord[p] - ord[q] || L[q].p - L[p].p)[0];
+          const ord = {w: 0, o: 1, g: 1, d: 2}, best = ['w', 'd', 'o', 'g'].filter(x => L[x] && L[x].ok).sort((p, q) => ord[p] - ord[q] || L[q].p - L[p].p || (p < q ? -1 : 1))[0];   // ίδιο ποσοστό: όπως ο server (αλφαβητικά)
           if ((best ? L[best].k : null) !== (a.pick || null)) pe.push(`${m.c} ${m.h}–${m.a}: κύρια πρόταση ${a.pick || '—'}, ενώ η πρώτη ✅ είναι ${best ? L[best].k : '—'}`) }
         const inPlay = (TAB.play || []).filter(y => y.m.c === m.c).flatMap(y => y.ps.map(v => v.x)).sort().join(), okX = ['w', 'd', 'o', 'g'].filter(x => L[x] && L[x].ok).sort().join();
         if (inPlay !== okX) le.push(`${d} ${m.c}: στις Προτάσεις [${inPlay}] αντί για τις ✅ [${okX}]`) } }
