@@ -161,11 +161,11 @@ add(cpm < 60 ? 'ok' : 'bad', 'Κουπόνι ΟΠΑΠ (χωρίς υπολογι
         const str = P.filter(r => (r.ps || [r.ln]).some(v => v.ok && Math.round(v.p * 100) >= 70)).map(r => r.m.c).sort().join();
         S.lgO = {}; for (const r of P) S.lgO[r.m.l] = true; S.lgO['🟡'] = true;
         const e = W.document.createElement('div'); e.innerHTML = f('grpHtml')(d, R); const cd = x => x.dataset.open.split('|')[1];
-        const top = [...e.querySelectorAll('.tpr')].map(cd), inL = [...e.querySelectorAll('.lgb .row')].map(cd), gold = [...e.querySelectorAll('.lgb .row.stg')].map(cd);
+        const top = [...e.querySelectorAll('.tpr')].map(cd), inL = [...e.querySelectorAll('.lgb .gc')].map(cd), gold = [...e.querySelectorAll('.lgb .gc.stg')].map(cd);
         if (top.map(Number).sort().join() !== str.split(',').filter(Boolean).map(Number).sort().join()) ge.push(`${nm}: δυνατές [${top}] αντί [${str}]`);
         if (gold.slice().sort().join() !== top.slice().sort().join()) ge.push(`${nm}: χρυσό [${gold}] αντί [${top}]`);
         if (inL.slice().sort().join() !== R.map(r => String(r.m.c)).sort().join()) ge.push(`${nm}: στα πρωταθλήματα ${inL.length} αγώνες αντί ${R.length}`);
-        for (const b of e.querySelectorAll('.lgb')){ const k = b.querySelector('button').dataset.lgx, n = +b.querySelector('button i').textContent, L = [...b.querySelectorAll('.row')].map(cd); if (n !== L.length) ge.push(`${nm} ${k}: γράφει ${n}, έχει ${L.length}`);
+        for (const b of e.querySelectorAll('.lgb')){ const k = b.querySelector('button').dataset.lgx, n = +b.querySelector('button i').textContent, L = [...b.querySelectorAll('.gc')].map(cd); if (n !== L.length) ge.push(`${nm} ${k}: γράφει ${n}, έχει ${L.length}`);
           if (k !== '🟡' && L.some(c => (D.cp[d].matches.find(m => String(m.c) === c) || {}).l !== k)) ge.push(`${nm} ${k}: αγώνας άλλου πρωταθλήματος`); const t = (b.querySelector('small').textContent.match(/(\d+) από (\d+) ματς/) || []); if (t[1] && +t[1] > +t[2]) ge.push(`${nm} ${k}: ${t[0]}`) }
         ng += inL.length; ns += top.length }
       S.lgO = lg0; chk(!ge.length, `Προτάσεις / Νίκες / Γκολ ανά πρωτάθλημα: κάθε αγώνας μία φορά στο δικό του, οι δυνατές (70%+) πάνω και χρυσές (${ng} γραμμές, ${ns} δυνατές)`, ge.slice(0, 20).join('\n')) }
@@ -187,15 +187,15 @@ add(cpm < 60 ? 'ok' : 'bad', 'Κουπόνι ΟΠΑΠ (χωρίς υπολογι
       const L = f('linesOf')(f('frz')(d, m)); if (L && L.w && L.w.p < .45 && !t.includes('Χωρίς φαβορί')) xe.push(`${d} ${m.c}: νίκη ${Math.round(L.w.p*100)}% χωρίς «Χωρίς φαβορί»`) }
     try{ f('closeSheet')() }catch(e){}
     chk(!xe.length, `Χ μέσα στον αγώνα: κάθε αγώνας της καρτέλας Χ (${nx}) το γράφει στο φύλλο και στη γραμμή του · νίκη κάτω από 45% = «Χωρίς φαβορί»`, xe.slice(0, 20).join('\n')) }
-  { // «Κουπόνι»: λιτή γραμμή — μόνο τα ✅ (και 🎯 Χ), αλλιώς αποδόσεις 1 · Χ · 2· καμία 🟡, κανένα AI, κανένα κουτάκι
+  { // «Κουπόνι»: κάρτα με τις ✅ (και το Χ) και τις αποδόσεις 1 · Χ · 2· καμία 🟡, κανένα AI
     const oe = []; let no = 0; const sv = S.flt; S.flt = 'all';
     for (const d of days) for (const r of f('rowsFor')(d).R){ no++; const h = f('rowHtml')(r), L = f('linesOf')(r) || {}, nok = ['w','d','o','g'].filter(x => L[x] && L[x].ok).length + (f('xIn')(d, r.m) ? 1 : 0);
-      const lite = (h.match(/<div class="lite[^"]*">([^<]*)<\/div>/) || [])[1];
+      const np = (h.match(/class="prl/g) || []).length;
       if (/class="lch"|class="lai"|🤖|🟡/.test(h)) oe.push(`${d} ${r.m.c}: έχει κουτάκια / 🟡 / AI στη λίστα`);
-      else if (nok){ const n = (lite || '').split(' · ').length; if (!lite || n !== nok) oe.push(`${d} ${r.m.c}: ${nok} προτάσεις, δείχνει ${lite ? n : 0}`) }
-      else { const O = f('odds')(d, r.m) || {}; if (O['1'] && O['Χ'] && O['2'] && !/^\d+\.\d\d · \d+\.\d\d · \d+\.\d\d$/.test(lite || '')) oe.push(`${d} ${r.m.c}: χωρίς πρόταση αλλά όχι αποδόσεις 1·Χ·2 (${lite})`) } }
+      else if (np !== nok) oe.push(`${d} ${r.m.c}: ${nok} προτάσεις, δείχνει ${np}`);
+      { const O = f('odds')(d, r.m) || {}; if (O['1'] && O['Χ'] && O['2'] && ['1', 'Χ', '2'].some(k => !h.includes('<b>' + f('f2')(O[k]) + '</b>'))) oe.push(`${d} ${r.m.c}: λείπουν αποδόσεις 1·Χ·2`) } }
     S.flt = sv;
-    chk(!oe.length, `«Κουπόνι»: λιτή λίστα — μόνο τα ✅ (και 🎯 Χ), αλλιώς αποδόσεις 1·Χ·2 (${no} αγώνες)`, oe.slice(0, 20).join('\n')) }
+    chk(!oe.length, `«Κουπόνι»: κάθε κάρτα δείχνει όλες τις ✅ (και το Χ) και τις αποδόσεις 1·Χ·2, καμία 🟡, κανένα AI (${no} αγώνες)`, oe.slice(0, 20).join('\n')) }
   { // Επιλεγμένη απόδοση (μέσα στο δελτίο): γεμάτο χρώμα και ευανάγνωστο κείμενο, σε σκούρο και φωτεινό
     const ce = [], doc = W.document, wasDark = doc.documentElement.classList.contains('dark');
     const box = doc.createElement('div'); box.className = 'odds'; box.innerHTML = '<button class="in">2<b>1.47</b></button><button>1<b>6.75</b></button>'; doc.body.appendChild(box);
@@ -481,7 +481,7 @@ add(cpm < 60 ? 'ok' : 'bad', 'Κουπόνι ΟΠΑΠ (χωρίς υπολογι
           for (let j = i + 1; j < L.length; j++) if (f('resSame')(r, L[j])) ae2.push(`${v} ${d}: ${r.h}–${r.a} δύο φορές`);
           for (const p of r.P){ const want = f('settle')(p.k, r.sc[0], r.sc[1]); if (p.ok !== want) ae2.push(`${v} ${d} ${r.c} ${p.k}: λάθος ✓/✗`); if (p.ok !== null){ n++; if (p.ok) w++ } } } }
       if (T.N !== n || T.W !== w) ae2.push(`${v}: το κουτί λέει ${T.W}/${T.N}, η λίστα ${w}/${n}`);
-      if (!txt.includes(T.N ? `${T.W} στις ${T.N}` : 'καμία')) ae2.push(`${v}: το κουτί δεν δείχνει ${T.W} στις ${T.N}`) }
+      if (!txt.includes(`${T.W}/${T.N}`)) ae2.push(`${v}: το κουτί δεν δείχνει ${T.W} στις ${T.N}`) }
     Object.assign(S, sv); try{ f('renderGames')() }catch(e){}
     { const q = (h, a) => ({t: '17:00', h, a}), sm = f('resSame');   // διαφορετικοί αγώνες με κοινή λέξη μένουν και οι δύο· ο ίδιος αγώνας γραμμένος αλλιώς μία φορά
       if (sm(q('Σλάου Τάουν', 'Μεϊντενχέντ Γιουνάιτεντ'), q('Μάλβερν Τάουν', 'Εβεσαμ Γιουνάιτεντ')) || sm(q('Μακάμπι Νετάνια', 'Χάποελ Κφαρ Σάμπα'), q('Ιρόνι Μοντίν', 'Χάποελ Ραμάτ Γκαν'))) ae2.push('κρύβει διαφορετικούς αγώνες με κοινή λέξη στο όνομα');

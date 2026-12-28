@@ -105,6 +105,7 @@ def tier_of(cc, comp):
 # ---------- δεύτερη πηγή: βαθμολογίες και στατιστικά Agones ----------
 AG = {'st': {}, 'facts': {}}
 CUR = {'d': ''}
+ELN = {}   # ταυτότητα ομάδας → ελληνικό όνομα (για τις λίστες αποτελεσμάτων της φόρμας, 28/12)
 AGM = {}
 def _nz(x):
     import unicodedata
@@ -241,7 +242,7 @@ def team_rows(lst, team_id):
         home = x['hid'] == team_id if team_id else x.get('side') == 'home'
         if team_id and x['hid'] != team_id and x['aid'] != team_id: continue
         out.append({'ts': x['ts'], 'comp': x['comp'], 'cc': (x.get('cc') or '').upper(), 'gf': x['hg'] if home else x['ag'],
-                    'ga': x['ag'] if home else x['hg'], 'v': 'H' if home else 'A', 'opp': x['a'] if home else x['h']})
+                    'ga': x['ag'] if home else x['hg'], 'v': 'H' if home else 'A', 'opp': x['a'] if home else x['h'], 'oid': x['aid'] if home else x['hid']})
     return sorted(out, key=lambda r: -r['ts'])
 
 def season(rows):
@@ -360,6 +361,8 @@ def analyse(m, fd, now_ts, mk=None, g=None):
                 'out': {s: [p['n'] for p in (ab.get('out') or {}).get(s, [])] for s in ('home', 'away')},
                 'doubt': {s: [p['n'] for p in (ab.get('doubt') or {}).get(s, [])] for s in ('home', 'away')},
                 'season': [len(sH), len(sA)], 'mid': fd.get('mid'), 'at': fd.get('at')})
+    if hid and aid and not fd.get('proxy'): ELN[hid] = m['h']; ELN[aid] = m['a']
+    res['_fr'] = [[[time.strftime('%d/%m', time.gmtime(r['ts'] + 7200)), r['oid'], r['v'], r['gf'], r['ga'], r['opp']] for r in x] for x in (f8h, f8a, hl, al)]
     if basis: res['basis'] = basis
     # φάκελος για τη «Γνώμη AI» (μόνο στον server, δεν δημοσιεύεται): ωμά στοιχεία, χωρίς αποδόσεις και χωρίς το μοντέλο μας
     try:
@@ -654,6 +657,27 @@ def lock(d, c, R, bad, ath):
             if now.strftime('%Y-%m-%dT%H:%M') < ko and moved(r['ol'], m.get('o')): r['mv'] = 1
         elif r.get('L'): r['lk'] = now.strftime('%Y-%m-%dT%H:%M'); r['ol'] = m.get('o') or []
 
+ELNF = '/var/lib/smartbet/elnames.json'
+def names_seed():
+    """Ελληνικά ονόματα ομάδων ανά ταυτότητα: όσα έχουμε μάθει, οι ομάδες που ακολουθούμε και (την πρώτη φορά) οι αγώνες των προηγούμενων ημερών."""
+    E = load(ELNF)
+    if E: return E
+    E = {v['id']: v['n'] for v in ((load(f'{WWW}/data/fx.json', {}) or {}).get('teams') or {}).values() if v.get('id') and v.get('n')}
+    for d, day in (load(ARCH, {}) or {}).items():
+        S = (load(f'{WWW}/data/sb_{d}.json', {}) or {}).get('m') or {}
+        for c, e in day.items():
+            fd = load(f"{WWW}/fsd/{(S.get(c) or {}).get('mid')}.json") or {}; T = fd.get('teams') or []
+            if len(T) == 2 and not fd.get('proxy') and e.get('h'): E[T[0][1]] = e['h']; E[T[1][1]] = e['a']
+    return E
+
+def save_fr(FR):
+    """data/fr_<D>.json: οι αγώνες της φόρμας (8 τελευταίοι, εντός, εκτός) για την καρτέλα Φόρμα. Αντίπαλος που δεν ξέρουμε στα ελληνικά μένει κενός."""
+    json.dump(ELN, open(ELNF + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(ELNF + '.tmp', ELNF)
+    gr = lambda i, o: ELN.get(i) or (o if re.search('[Α-Ωα-ω]', o or '') else '')
+    for d, day in FR.items():
+        p = f'{WWW}/data/fr_{d}.json'; o = {c: [[[r[0], gr(r[1], r[5]), 1 if r[2] == 'H' else 0, r[3], r[4]] for r in x] for x in v] for c, v in day.items()}
+        json.dump(o, open(p + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(p + '.tmp', p)
+
 def run(now=None):
     B = (load(f'{WWW}/data/bundle.json', {}) or {}).get('docs') or {}
     M = load(f'{WWW}/fsd/map.json', {}) or {}
@@ -672,7 +696,7 @@ def run(now=None):
     if CP.get(yd):  # χθεσινοί αγώνες που τελείωσαν μετά τα μεσάνυχτα
         try: archive(yd, CP[yd], (load(f'{WWW}/data/sb_{yd}.json', {}) or {}).get('m') or {}, M, now)
         except Exception as e: print('arch', e)
-    FKEYS = set()
+    FKEYS = set(); FR = {}; ELN.update(names_seed())
     for i in range(DAYS):  # σήμερα και οι 6 επόμενες μέρες: όλο το κουπόνι του ΟΠΑΠ (βγαίνει έως και μία εβδομάδα μπροστά)
         d = (ath.date() + timedelta(days=i)).isoformat()
         c = CP.get(d)
@@ -718,11 +742,14 @@ def run(now=None):
             json.dump(DOS, open(f'/var/lib/smartbet/dos_{d}.json.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
             os.replace(f'/var/lib/smartbet/dos_{d}.json.tmp', f'/var/lib/smartbet/dos_{d}.json')
         except Exception as e: print('dos', e)
+        FR[d] = {k: v.pop('_fr') for k, v in R.items() if isinstance(v, dict) and '_fr' in v}
         archive(d, c, R, M, now, MK)
         doc = {'date': d, 'updated': ath.strftime('%Y-%m-%dT%H:%M'), 'm': R}
         p = f'{WWW}/data/sb_{d}.json'
         json.dump(doc, open(p + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); os.replace(p + '.tmp', p)
         out[d] = {k: sum(1 for v in R.values() if v.get('verdict') == k) for k in ('play', 'low', 'avoid', 'pending')}
+    try: save_fr(FR)
+    except Exception as e: print('fr', e)
     try:   # βαθμολογίες Flashscore που χρειάζονται οι αγώνες των 7 ημερών, σε ένα αρχείο για την εφαρμογή
         FST = {}
         for k in sorted(FKEYS):

@@ -27,6 +27,7 @@ install -o sbapp -g sbapp -m 0644 "$APPT" /var/www/smartbet/ver.json; rm -f "$AP
 install -o sbapp -g sbapp -m 0644 "$DIR/web/old_favs.json" /var/www/smartbet/old_favs.json
 rm -f /var/www/smartbet/scantest.html
 install -o sbapp -g sbapp -m 0644 "$DIR/web/app.html" /var/www/smartbet/old.html
+for f in inter-greek-normal.woff2 inter-greek-italic.woff2 inter-latin-normal.woff2 inter-latin-italic.woff2 stadium.jpg; do install -o sbapp -g sbapp -m 0644 "$DIR/web/$f" "/var/www/smartbet/$f"; done   # γραμματοσειρά και φόντο (28/12)
 install -o sbapp -g sbapp -m 0644 "$DIR/web/sw.js" /var/www/smartbet/sw.js
 install -o sbapp -g sbapp -m 0644 "$DIR/web/icon.svg" /var/www/smartbet/icon.svg
 install -o sbapp -g sbapp -m 0644 "$DIR/web/icon180.png" /var/www/smartbet/icon180.png

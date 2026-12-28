@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light only">
-<meta name="theme-color" content="#0e1830">
+<meta name="theme-color" content="#101012">
 <script>try{if(localStorage.getItem('thm')!=='light')document.documentElement.classList.add('dark')}catch(e){document.documentElement.classList.add('dark')}</script>
 <title>SmartBet</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SmartBet">
@@ -156,10 +156,127 @@ html.dark .pk.low .pp{background:#3a4660;color:#cfd8e6;box-shadow:none}html.dark
 html:not(.dark) .pk .pp,html:not(.dark) .big .c{box-shadow:0 0 8px rgba(14,165,201,.45)}
 html:not(.dark) .pk .pp.lo,html:not(.dark) .big .c.lo,html:not(.dark) .pk.low .pp{box-shadow:none}
 </style>
+<style>
+@font-face{font-family:'Inter Variable';font-style:normal;font-weight:100 900;font-display:swap;src:url(inter-greek-normal.woff2) format('woff2');unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF}
+@font-face{font-family:'Inter Variable';font-style:italic;font-weight:100 900;font-display:swap;src:url(inter-greek-italic.woff2) format('woff2');unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF}
+@font-face{font-family:'Inter Variable';font-style:normal;font-weight:100 900;font-display:swap;src:url(inter-latin-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:'Inter Variable';font-style:italic;font-weight:100 900;font-display:swap;src:url(inter-latin-italic.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+/* ===== Νέα εμφάνιση ===== */
+html.dark{--bg:#0c0c10;--card:#15151c;--ink:#f4f4f6;--mut:#a5a5b0;--line:#2b2a32;--acc:#ffd166;--acc2:#ffd166;--hi:#ffd166;--onacc:#1a1405;--sel:#3a2f12;--al:#7a6433;--tr:#33333c;--nbg:#121218;--soft:#1e1e27;--hb:linear-gradient(115deg,#0d0d14 35%,#4a3410);--gl:#ffb43acc;--gl2:#ffb43a30;--w:#1fa853;--d:#6b7280;--l:#e0393e;--okb:#15301f;--okt:#7ee2a8;--fil:#ffd166;--fm:#ffffff0a;--b3:#ff9ac1;--b3b:#ff9ac11f}
+html:not(.dark){--bg:#f6f4ef;--card:#fff;--ink:#1a1712;--mut:#625c50;--line:#e5dfd2;--acc:#8a5a00;--acc2:#c98a00;--hi:#ffd166;--fil:#ffc940;--onacc:#1a1405;--sel:#fff1cc;--al:#d9b45c;--tr:#ece6d9;--nbg:#fff;--soft:#f6f1e6;--hb:linear-gradient(115deg,#14120f 35%,#5a4012);--gl:#ffb43acc;--gl2:#ffb43a30;--fm:#fff;--w:#16803d;--d:#6b7280;--l:#c9252b;--b3:#b0306e;--b3b:#fde7f0}
+html[lang] header{background:linear-gradient(180deg,#1b1812,#0e0e12)}
+header h1{font-size:25px;font-weight:800;letter-spacing:-.6px}html[lang] .thm{background:var(--card);border:1px solid var(--line);width:38px;height:38px}
+.days{gap:4px}.days button{border-radius:13px;padding:6px 11px;line-height:1.2;text-align:center;min-width:70px}.days button small{display:block;font-weight:500;font-size:12px;opacity:.8}
+html[lang] .days button{background:transparent}html[lang] .days button[aria-pressed=true]{background:var(--fil);color:var(--onacc)}
+html[lang] .chips button,html[lang] .btn.g{background:var(--card);border:1px solid var(--line);border-radius:12px}.chips.flt button{border-radius:12px;min-height:38px}
+html[lang] .chips button[aria-pressed=true]{background:var(--fil);border-color:var(--acc);color:var(--onacc)}html[lang] .chips.flt button[aria-pressed=true]{background:var(--card);color:var(--acc);border-color:var(--acc)}
+.btn{border-radius:12px}html[lang] .sh .top .x,html[lang] .sh .top .bell{background:var(--card);border:1px solid var(--line)}
+html[lang] nav.tabs{background:var(--nbg);border-top:1px solid var(--line)}nav.tabs button svg{display:block;margin-bottom:2px}nav.tabs button{font-size:12px}
+.list,.sec{border-radius:16px}.sec>h4{color:var(--acc);text-transform:none;letter-spacing:0;font-size:15.5px}h2{color:var(--ink);font-size:16px}
+html[lang] .bars div,html[lang] .odds button{background:var(--soft)}html[lang] .bars div.sel{background:var(--sel);outline:1.5px solid var(--acc)}
+html[lang] .pk .pp,html[lang] .pk .pp.m,html[lang] .big .c,html[lang] .big .c.m{background:var(--fil);color:var(--onacc);box-shadow:none}html[lang] .pk .pp.lo,html[lang] .big .c.lo{background:transparent;color:var(--acc);border:1.5px solid var(--acc)}html[lang] .pk.low .pp{background:var(--soft);color:var(--mut);border:0}
+html[lang] table.st tr.me td{background:var(--sel);color:var(--acc)}.leg{background:var(--soft)}.fgl{color:var(--acc)}.f .I{background:#6b7280}
+input.num{background:var(--soft);color:var(--ink)}.stats iframe{border-radius:0}
+.row.stg,.tpr.stg{box-shadow:inset 3px 0 0 var(--acc)}
+/* κάρτα αγώνα */
+.gcs{display:grid;gap:9px}.gc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 12px 11px;cursor:pointer}.gc.stg{border-color:var(--al);box-shadow:none}
+.gch{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--mut);border-bottom:1px solid var(--line);padding-bottom:6px}.gch>span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gch>span b{color:var(--acc);font-size:14px}
+.gch .bell{margin:0;padding:0;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:13px;opacity:.75;flex:none}.gch .bell.on{background:var(--fil);opacity:1;filter:none}
+.gcb{display:flex;gap:12px;align-items:center;padding:8px 0}.gct{font-weight:800;font-size:15px;min-width:52px;text-align:center;border-right:1px solid var(--line);padding-right:11px;line-height:1.25}.gct small{display:block;font-size:11.5px;color:var(--mut);font-weight:600}.gct .live,.gct .ft{font-size:13px}
+.gcs2{flex:1}.gcs2>div{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:15px;padding:2px 0;line-height:1.25}.gcs2 .f i{width:17px;height:17px;font-size:10.5px}.gcs2 .g{font-size:18px;color:var(--acc);font-weight:800}
+.o3{display:flex;gap:7px}.o3 div{flex:1;border:1px solid var(--line);border-radius:10px;padding:5px 10px;display:flex;justify-content:space-between;font-size:14px}.o3 span{color:var(--mut)}
+.pkc{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pkc em{font-style:normal;font-weight:700;font-size:13px;color:var(--okt);background:var(--okb);border-radius:8px;padding:4px 9px}.pkc em.lost{background:var(--nob);color:var(--not)!important}
+.gcp{display:flex;justify-content:space-between;align-items:center;margin-top:2px}.gc .lch{margin-top:8px}.gc .pls{margin-top:0;border-top:0}
+.hero{position:relative;overflow:hidden;border-radius:18px;border:1px solid var(--al);background:var(--hb);padding:14px 16px;margin:2px 0 12px;cursor:pointer;color:#fff}.hero:before{content:"";position:absolute;inset:0;background:radial-gradient(220px 90px at 88% 0,var(--gl),transparent 70%),radial-gradient(9px 9px at 70% 16%,#fff,transparent),radial-gradient(9px 9px at 78% 11%,#fff,transparent),radial-gradient(9px 9px at 86% 8%,#fff,transparent),radial-gradient(9px 9px at 94% 7%,#fff,transparent),repeating-linear-gradient(172deg,transparent 0 9px,#ffffff0a 9px 10px),linear-gradient(0deg,var(--gl2),transparent 45%)}
+.hero>*{position:relative}.hero small{color:var(--acc);font-weight:700;font-size:13px}.hero p{margin:5px 0 0;font-size:12.5px;opacity:.85}.hero h3{margin:1px 0 5px;font-size:21px;letter-spacing:-.4px;line-height:1.2}.hero div{font-size:19px;font-weight:800;color:var(--acc)}.hero div span{color:#fff;font-size:14px;margin-left:8px}
+.hdl{display:flex;justify-content:space-between;align-items:center;margin:4px 2px 9px;font-weight:700}.hdl i{font-style:normal;color:var(--mut);font-weight:600}.sw{display:inline-flex;border:1px solid var(--line);border-radius:11px;overflow:hidden;background:var(--card)}.sw button{border:0;background:none;padding:7px 13px;font-size:13px;font-weight:700}.sw button[aria-pressed=true]{background:var(--fil);color:var(--onacc)}
+/* μέσα στον αγώνα */
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;text-align:center;border:1px solid var(--al);border-radius:18px;background:var(--hb);color:#fff;padding:16px 10px;margin:10px;font-weight:800;font-size:16.5px;line-height:1.2}.vs .f{margin-top:7px}.vs .f i{width:18px;height:18px;font-size:11px}.vs .ko{font-size:28px;color:var(--acc);letter-spacing:-1px}.vs .ko small{display:block;font-size:12px;color:#c9c9d2;font-weight:500;letter-spacing:0}
+.rs{display:flex;justify-content:space-around;margin:2px 0 8px}.rg{text-align:center;font-size:13px;font-weight:650;flex:1}.rg svg{display:block;margin:0 auto 3px}.rg text{fill:var(--ink);font:800 17px system-ui}
+.sec details{margin-top:8px}.sec summary,.wd summary{list-style:none;cursor:pointer;font-weight:700}.sec summary::-webkit-details-marker,.wd summary::-webkit-details-marker{display:none}.sec summary:before{content:"▸";color:var(--acc);margin-right:8px;display:inline-block}.sec details[open]>summary:before{transform:rotate(90deg)}
+.wyb{background:var(--soft);border-radius:12px;padding:10px 12px}.wyb summary em{float:right;font-style:normal;color:var(--acc)}.wy{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:14px;border-top:1px solid var(--line)}.wyb summary+.wy{margin-top:8px}.wy span{color:var(--mut)}.wy b{text-align:right}
+.fm{background:var(--soft);border-radius:13px;padding:11px 12px;margin-top:8px}.fmt{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:14.5px}.fms{display:flex;justify-content:space-between;color:var(--mut);font-size:13px;margin-top:7px}.fm3{display:flex;gap:8px;margin-top:8px}.fm3 div{flex:1;background:var(--fm);border-radius:10px;padding:6px 10px;font-size:12.5px;color:var(--mut)}.fm3 b{display:block;color:var(--acc);font-size:15px}.fm summary{font-size:13.5px;color:var(--acc)}.fm p{display:flex;gap:9px;font-size:13px;margin:0;padding:5px 0;border-top:1px solid var(--line)}.fm p:first-of-type{margin-top:6px}.fm p span{color:var(--mut)}.fm p b{margin-left:auto}
+.hhs{display:flex;text-align:center;font-size:12.5px;color:var(--mut)}.hhs div{flex:1}.hhs b{display:block;font-size:21px;color:var(--ink)}.hhb{display:flex;gap:3px;margin:8px 0}.hhb i{height:6px;border-radius:4px;background:var(--fil)}.hhb i:nth-child(2){background:#6b7280}.hhb i:nth-child(3){background:var(--l)}
+.obr{display:flex;gap:12px;align-items:center;padding:4px 0}.obr>div{flex:1;font-size:14px;font-weight:650}.obr>div em{float:right;font-style:normal;color:var(--mut);font-weight:500}.obr>div i{display:block;height:5px;border-radius:4px;background:var(--tr);margin-top:5px;overflow:hidden}.obr>div u{display:block;height:5px;background:var(--fil);border-radius:4px}
+.obr button{width:92px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:5px 2px;font-size:0;line-height:1.2}.obr button b{display:block;font-size:16px;color:var(--ink)}.obr button i,.obr button .mv{font-size:11.5px!important}.obr button.in{background:var(--fil)}.obr button.in b{color:var(--onacc)}.obr button.pick{border-color:var(--acc)}
+/* απολογισμός */
+.rr{display:flex;align-items:center;gap:16px;margin-bottom:8px}.rr .rg{flex:none}.rr .r1 b{font-size:21px}.rk2{padding:6px 0;font-size:14px}.rk2 em{float:right;font-style:normal;color:var(--mut)}.rk2 i{display:block;height:5px;background:var(--tr);border-radius:4px;margin-top:5px;overflow:hidden}.rk2 u{display:block;height:5px;background:var(--fil);border-radius:4px}
+.sh .top .tl{flex:1;color:var(--mut);font-size:13px;margin-left:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vs .fav{background:none;border:0;font-size:20px;color:var(--acc);padding:0 6px 3px;line-height:1}
+.obr button.in i,.obr button.in .mv,.obr button.in *{color:var(--onacc)!important}nav.tabs button{font-size:11.2px;letter-spacing:-.2px}
+html[lang] .row.stg,html[lang] .tpr.stg{background:var(--sel)!important}
+/* κάρτες με σκούρο φόντο και στα δύο θέματα */
+header,.hero,.vs{--acc:#ffd166;--card:#1b1812;--line:#3a3325;--mut:#c9c3b4;--ink:#f4f4f6}
+html[lang] .btn:not(.g),html[lang] .chips button[aria-pressed=true],html[lang] .odds button.in,html[lang] .sh .top .bell.on{background:var(--fil);color:var(--onacc)}html[lang] .chips.flt button[aria-pressed=true]{background:var(--card);color:var(--acc)}
+html[lang] .btn.g,html[lang] .chips button{color:var(--ink)}html[lang] .chips.flt button[aria-pressed=true]{color:var(--acc)}html[lang] .chips button[aria-pressed=true]:not(.flt button){color:var(--onacc)}
+html[lang] .tools input[type=search]{background:var(--card);color:var(--ink)}html:not(.dark) .gc,html:not(.dark) .list,html:not(.dark) .sec{box-shadow:0 1px 3px #3a2c0a12}
+html[lang] header .upd{color:#e9e4d8}.garrow,.gate h1 i{color:var(--acc)}
+.bars+.leg{margin-top:10px}
+
+/* ===== πιο κοντά στο δείγμα του χρήστη ===== */
+html.dark{--bg:#101012;--pan:#1b1b23;--card:#1b1b23;--gcb:#090a10;--ink:#fafafa;--mut:#b4b5c8;--line:#30303a;--acc:#ffd166;--fil:#ffd166;--onacc:#101012;--al:#85714a;--soft:#090a10;--sel:#2b2719;--tr:#37373d;--nbg:#1b1b23;--w:#5df29b;--l:#ff7f87;--okt:#5df29b;--okb:#5df29b1c;--not:#ff9aa0;--nob:#ff7f871f;--fN:#5fe0b0;--fI:#f7c65b;--fH:#ff7f87;--pg:radial-gradient(120% 75% at 75% 12%,#231f16 0,#171510 45%,#0c0e12 100%);--vsb:linear-gradient(115deg,#0d111c,#1b1b23 45%,#46351f)}
+html:not(.dark){--pan:#fff;--gcb:#fff;--okt:#11713a;--fN:#48cf9d;--fI:#f3bd45;--fH:#ff8a91;--pg:radial-gradient(120% 75% at 75% 12%,#fff6dd 0,#f8f5ee 50%,#f3f1ec 100%);--vsb:linear-gradient(115deg,#0d111c,#1b1b23 45%,#46351f)}
+html,body,button,input,select,textarea{font-family:"Inter Variable",Inter,system-ui,-apple-system,sans-serif!important}body{font-size:16px;letter-spacing:-.005em;font-feature-settings:"tnum" 1}
+html,body{background:var(--bg)}body{background:var(--pg) fixed}#scr{background:none}html[lang] header{background:none;color:var(--ink);padding:calc(10px + env(safe-area-inset-top)) 11px 0}
+header{--acc:inherit;--card:inherit;--line:inherit;--mut:inherit;--ink:inherit}
+html.dark header{--acc:#ffd166;--card:#1b1b23;--line:#30303a;--mut:#b4b5c8;--ink:#fafafa}html:not(.dark) header{--acc:#8a5a00;--card:#fff;--line:#e5dfd2;--mut:#625c50;--ink:#1a1712}
+main{padding:0 11px 24px}
+.hrow{gap:8px}.logo{width:36px;height:36px;flex:none;color:var(--fil)}html:not(.dark) .logo{color:#c98a00}header h1{font-size:25px;font-weight:800;font-style:italic;letter-spacing:-.045em}header h1 i{font-style:italic;color:var(--fil)}html:not(.dark) header h1 i{color:#c98a00}.upd,html[lang] header .upd{font-size:11.5px;line-height:1.35;color:var(--mut);opacity:1}
+.icb,html[lang] .thm{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--ink);display:grid;place-items:center;padding:0;flex:none}html[lang] .thm{color:var(--acc);border-color:var(--al);background:var(--card)}.icb svg,.thm svg{display:block}
+.days{margin-top:10px;gap:5px}.days button{flex:0 0 auto;min-width:76px;border-radius:13px;padding:8px 8px 7px;font-size:14.5px;font-weight:700;color:var(--mut)}html[lang] .days button{color:var(--mut)}html[lang] .days button[aria-pressed=true]{color:var(--onacc);background:var(--fil)}.days button small{font-size:13px;opacity:1;margin-top:1px;letter-spacing:.02em}
+/* καρτέλες με υπογράμμιση + κουμπιά */
+.utabs{display:flex;border-bottom:1px solid var(--line);margin:6px 0 12px}.utabs button{flex:1 1 auto;border:0;background:none;padding:14px 4px 13px;font-size:14.5px;font-weight:700;color:var(--mut);position:relative;white-space:nowrap}.utabs button[aria-pressed=true]{color:var(--acc)}.utabs button[aria-pressed=true]:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;background:var(--fil)}.utabs .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#ff6b74;margin-right:4px;vertical-align:1px}.utabs .fi{flex:0 0 40px;display:grid;place-items:center}
+.pills{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;margin:0 0 10px}.pills button{flex:1 0 auto;border:1px solid var(--line);background:none;border-radius:999px;padding:8px 10px;font-size:13.5px;font-weight:700;color:var(--mut);white-space:nowrap}.pills button[aria-pressed=true]{color:var(--acc);border-color:var(--al);background:var(--sel)}
+.segm{display:flex;border:1px solid var(--line);background:var(--pan);border-radius:14px;padding:3px;margin:0 0 12px}.segm button{flex:1 1 auto;border:0;background:none;border-radius:11px;padding:8px 6px;font-size:14px;font-weight:700;color:var(--mut);white-space:nowrap}.segm button small{font-size:12.5px;font-weight:500;margin-left:4px}.segm button[aria-pressed=true]{background:var(--tr);color:var(--ink)}
+.tools.hid{display:none}.tools input[type=search]{border-radius:13px;padding:11px 13px;font-size:16px}
+h2,html[lang] h2{font-size:18px;font-weight:700;color:var(--ink);letter-spacing:-.02em;margin:18px 0 10px!important}h2 small{font-size:14.5px;color:var(--mut);font-weight:600;margin-left:6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 12px}.two button,html[lang] .chips button{border-radius:12px;border:1px solid var(--line);background:var(--pan);color:var(--ink);font-size:13.5px;font-weight:700;min-height:41px;padding:8px 12px}.two button[aria-pressed=true],html[lang] .chips button[aria-pressed=true]{background:var(--fil);border-color:var(--fil);color:var(--onacc)}html[lang] .chips.flt button[aria-pressed=true]{background:var(--fil);color:var(--onacc);border-color:var(--fil)}.chips{padding:0 0 12px}.chips button{flex:1 0 auto}
+/* μεγάλη κάρτα */
+.hero{border:1px solid var(--al);border-radius:16px;padding:15px 17px 17px;margin:0 0 4px;background:#05060a var(--stad) right center/cover no-repeat;text-shadow:0 1px 6px #000c}.hero:before{display:none}.hero .ht{display:flex;align-items:center;gap:8px;color:#ffd166;font-weight:700;font-size:14.5px}.hero .ht button{margin-left:auto;border:1px solid #ffffff55;background:#14141ad9;color:#fff;border-radius:999px;padding:8px 13px;font-size:14px;font-weight:700}.hero p{margin:9px 0 2px;font-size:13px;font-weight:600;color:#e8e8ee;opacity:1}.hero h3{font-size:22px;font-weight:800;letter-spacing:-.035em;margin:0 0 11px}.hero div.hk{font-size:21px;font-weight:800;font-style:italic;color:#ffd166;letter-spacing:-.02em}.hero div.hk span{font-style:normal;font-size:14px;font-weight:700;color:#fff;letter-spacing:0;margin-left:12px}
+/* πρωτάθλημα */
+.lgd{margin:0 0 13px}.lgd>summary,html[lang] .lgb>button{list-style:none;border:1px solid var(--line);background:var(--pan);border-radius:13px;padding:12px 13px;font-size:14.5px;font-weight:700;cursor:pointer;color:var(--ink)}.lgd>summary::-webkit-details-marker{display:none}.lgd>summary:before{content:"▸";margin-right:6px;display:inline-block}.lgd[open]>summary:before{transform:rotate(90deg)}.lgd[open]>summary{margin-bottom:13px}
+/* κάρτα αγώνα */
+.gcs{gap:13px}html[lang] .gc{background:var(--gcb);border:1px solid var(--line);border-radius:17px;padding:4px 14px 14px;box-shadow:none}.gch{padding:7px 0 7px;font-size:13px;color:var(--mut);gap:4px}.gch>span b{font-size:13.5px;font-weight:700}.gch .bell,html[lang] .pn .bell{width:34px;height:34px;border:0;background:none;opacity:1;filter:none;color:var(--mut);display:grid;place-items:center}.gch .bell.on,html[lang] .pn .bell.on{background:none;color:var(--acc)}.gch .bell.on svg{fill:currentColor}
+.gcb{padding:15px 0 6px;gap:0}.gct{min-width:67px;padding:0 10px 0 0;font-size:14.5px;font-weight:700;border-right:0;position:relative}.gct:after{content:"";position:absolute;right:0;top:50%;height:32px;margin-top:-16px;border-right:1px solid var(--line)}.gct small{font-size:12px;margin-top:2px}.gcs2{padding-left:7px;display:grid;gap:11px}.gcs2>div{padding:0;gap:9px;font-size:16.5px;font-weight:700;letter-spacing:-.015em;justify-content:flex-start;min-height:38px}.gcs2 .em{width:26px;height:26px;border-radius:50%;background:var(--tr);color:var(--mut);display:grid;place-items:center;font-size:13px;font-weight:700;flex:none}.gcs2 .nm{flex:1;line-height:1.15}.gcs2 .nm .f{display:flex;margin-top:4px}.gcs2 .g{font-size:19px}.gcs2 .fv{border:0;background:none;color:var(--mut);padding:6px 0 6px 8px;line-height:0}.gcs2 .fv.on{color:var(--fil)}.gcs2 .fv.on svg{fill:currentColor}
+.f{gap:3px}.f i,.gcs2 .f i{width:15px;height:14px;border-radius:4px;font-size:9.5px;font-weight:800;color:#12161c}.f .N,.f .N.N{background:var(--fN)}.f .I,.f .I.I{background:var(--fI)}.f .H,.f .H.H{background:var(--fH)}
+.prl{font-size:14.5px;margin:7px 0 0;line-height:1.35}.prl b{font-weight:700}.prl.y{color:var(--okt)}.prl.n{color:var(--l)}
+.o3{gap:6px;margin-top:9px}.o3 div,.omk div{border:1px solid var(--al);border-radius:11px;padding:7px 9px 6px;display:block;font-size:14px;position:relative;font-weight:700;background:none}.o3 span,.omk span{color:var(--ink)}.o3 b,.omk b{position:absolute;right:9px;top:6px;font-size:15.5px;font-weight:800}.o3 small,.omk small{display:block;color:var(--mut);font-size:12.5px;font-weight:600;margin-top:2px}.o3 .hit,.omk .hit{border-color:var(--w)}.o3 .hit span,.o3 .hit b,.omk .hit span,.omk .hit b{color:var(--w)}
+.gmk{margin-top:12px}.gmk>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:700;color:var(--mut)}.gmk>summary::-webkit-details-marker{display:none}.gmk>summary span{color:var(--acc);display:flex;gap:7px;align-items:center}.omk{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:11px}.anx{display:flex;gap:7px;align-items:center;color:var(--acc);font-size:14px;font-weight:700;margin-top:12px}
+/* πλαίσια */
+html[lang] .list,html[lang] .sec{background:var(--pan);border:1px solid var(--line);border-radius:15px;box-shadow:none}.sec>h4{font-size:15.5px;font-weight:700}.lgb{border:0;background:none;margin-bottom:9px}html[lang] .lgb .list{margin-top:9px;background:var(--gcb)}.empty{border:1px solid var(--line);background:var(--pan);border-radius:15px;text-align:left;color:var(--ink);padding:16px}.note{color:var(--mut);font-size:13.5px;line-height:1.45;margin-bottom:12px}
+.btn{border-radius:12px;font-weight:700}html[lang] .btn.g{background:var(--pan);border:1px solid var(--line)}input.num{background:var(--gcb);border-radius:12px;padding:10px}
+.cg{border:1px solid var(--al);background:var(--vsb);border-radius:16px;padding:14px 16px;color:#fafafa;margin-bottom:12px}.cg span{font-size:14px;color:#dcdce6}.cg b{display:block;font-size:26px;font-weight:800;color:#ffd166;letter-spacing:-.02em;margin-top:3px}
+.c3{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;font-size:14px;font-weight:700;margin:4px 0 12px}.c3 b{display:block;color:var(--acc);font-size:16px;font-weight:800;margin-top:2px}.rtt{font-size:14px;color:var(--mut);margin-bottom:10px}
+/* κάτω μπάρα */
+nav.tabs{background:var(--nbg)!important;border-top:1px solid var(--line)}nav.tabs button,html[lang] nav.tabs button{font-size:13px;letter-spacing:-.03em;padding:12px 0 13px;gap:4px;font-weight:700}nav.tabs button:last-child{letter-spacing:-.05em}
+/* στοιχεία αγώνα */
+.sheet .bg{background:#04060ccc;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}.sheet .pn{background:var(--pan);border-top:1px solid var(--line);border-radius:20px 20px 0 0;padding:0 16px calc(28px + env(safe-area-inset-bottom))}html[lang] .sh{background:var(--pan);border:0;padding:11px 0 9px}.sh .top b{font-size:16px;font-weight:700;flex:1}html[lang] .sh .top .x{border-radius:12px;width:42px;height:42px;background:none;border:1px solid var(--line);font-size:15px;font-weight:800;margin:0}.shl{color:var(--mut);font-size:14px;margin-bottom:12px}
+.vs{margin:0 0 12px;border-radius:16px;background:var(--vsb);padding:15px 12px;font-size:15px;font-weight:700}.vs .ko{font-size:27px;font-weight:800;letter-spacing:-.04em;color:#ffd166}.vs .ko small{color:#fafafa;font-size:14px;font-weight:600;margin-bottom:2px}.vs .fav{padding:0;margin-top:4px;font-size:18px;color:#ffd166}
+.shb{display:flex;gap:8px;justify-content:space-between;margin-bottom:10px}html[lang] .shb button,html[lang] .pn .shb .bell{width:auto;height:42px;border:1px solid var(--line);border-radius:12px;background:none;padding:0 12px;font-size:14px;font-weight:700;color:var(--ink);display:flex;gap:7px;align-items:center;margin:0}html[lang] .pn .shb .bell.on{border-color:var(--al);color:var(--acc)}
+html[lang] .pn .sec{background:none;border:0;border-radius:0;padding:0;margin:20px 0 0}.pn .sec>h4{color:var(--acc);margin:0 0 11px}.pn .leg,.pn .fm,.pn .wyb{background:var(--gcb);border:1px solid var(--line);border-radius:15px;padding:13px 14px}html:not(.dark) .pn .leg,html:not(.dark) .pn .fm,html:not(.dark) .pn .wyb{background:#faf7f0}.pn .wyb{background:none;margin-top:9px}.wyb summary:before{font-size:14px}.wy{border:0;padding:3px 0;font-size:14.5px}.wyb summary+.wy{margin-top:12px}.wy b{font-weight:700}
+.rg{color:var(--mut);font-weight:700;font-size:13px}.rg text{font-family:"Inter Variable",Inter,sans-serif;font-weight:800;font-size:17px}
+.fm .fmt{display:block}.fm .fmt b{font-size:15.5px}.fm .f{display:flex;gap:4px;margin-top:9px}.fm .f i{width:22px;height:24px;border-radius:7px;font-size:12.5px}.fms{font-size:14px;margin-top:9px;justify-content:flex-start}.fms i{font-style:normal;margin:0 9px;opacity:.6}.fm .c3{margin:13px 0 0;font-size:13.5px}.fm .c3 b{font-size:14.5px}.fm details{border:1px solid var(--line);border-radius:14px;background:var(--pan);padding:14px;margin-top:12px}.fm summary{font-size:14px;font-weight:700}.fm p{font-size:13.5px}
+.sr{display:flex;justify-content:space-between;font-size:15.5px;padding:5px 0}.sr span{color:var(--mut);font-size:14.5px}.sec .acb{border:1px solid var(--line);border-radius:15px;padding:15px 14px;margin-top:9px}.sec .acb>summary{color:var(--acc);font-size:14.5px}
+.obr{padding:6px 0;gap:14px}.obr>div{font-size:14.5px;font-weight:700}.obr>div em{font-size:14px}.obr>div i,.obr>div u{height:5px}html[lang] .obr button{width:75px;height:auto;min-height:42px;background:var(--gcb);border:1px solid var(--line);border-radius:12px;padding:4px 2px}html[lang] .obr button.in{background:var(--fil)}.og{font-size:15px;color:var(--ink);font-weight:700;margin:16px 0 5px}
+html[lang] .bars div{background:var(--gcb);border:1px solid var(--line);border-radius:11px}html[lang] .bars div.sel{background:var(--sel);outline:0;border-color:var(--al)}
+.row.stg,.tpr.stg{background:var(--sel)!important}.list .row,.list .tpr{border-color:var(--line)}
+nav.tabs{grid-template-columns:.88fr .86fr .84fr 1.13fr 1.29fr!important}nav.tabs button,html[lang] nav.tabs button{font-size:12.6px!important;letter-spacing:-.035em!important;padding-left:0;padding-right:0;white-space:nowrap}
+.chips+h2,.segm+h2{margin-top:6px!important}
+main{padding-top:10px}.stats iframe{background:none}.rsum,.rres{margin-left:0!important;margin-right:0!important}
+.lgb .gcs{margin-top:10px}
+.fv3{margin-top:12px;display:grid!important;grid-template-columns:1.08fr 1fr 1.12fr;gap:6px}html[lang] .fv3 button{padding-left:2px;padding-right:2px;font-size:13px;white-space:nowrap}
+.lgp{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-top:10px;overflow:hidden}
+.lgph,.lgpt{width:100%;display:flex;align-items:center;gap:12px;text-align:left;background:none;border:0;color:var(--ink);font:inherit;padding:13px 14px}
+.lgph>span:first-child{flex:1;min-width:0}.lgph b{display:block;font-weight:700;font-size:15px}.lgph small{color:var(--mut);font-size:12.5px}.lgph small i{font-style:normal;color:var(--acc)}
+.lgpt{border-top:1px solid var(--line);padding:11px 14px;min-height:46px}.lgpt em{font-style:normal;color:var(--mut);width:20px;font-size:13px}.lgpt b{flex:1;min-width:0;font-weight:600;font-size:14.5px}.lgpt span{font-size:12.5px;font-weight:600;color:var(--mut);white-space:nowrap;border:1px solid var(--line);border-radius:99px;padding:5px 10px}.lgpt[aria-pressed=true] span{background:var(--hi);border-color:var(--hi);color:#1a1712}
+
+:root{--stad:url(stadium.jpg)}
+html[lang] .odds button.in,html[lang] .odds button.in b{color:var(--onacc)}
+.note svg{width:17px;height:17px;vertical-align:-3px;color:var(--acc)}
+</style>
 </head>
 <body>
 <header>
- <div class="hrow"><h1>SmartBet<i>.</i></h1><div class="upd" id="upd">Φόρτωση…</div><button class="thm" id="thm" aria-label="Φωτεινό / σκούρο">☀️</button></div>
+ <div class="hrow"><h1>SmartBet<i>.</i></h1><div class="upd" id="upd">Φόρτωση…</div><button class="thm" id="thm" aria-label="Φωτεινό / σκούρο"></button></div>
  <div class="days" id="days"></div>
 </header>
 <div id="vpm"></div><div id="scr"><main id="main"><div class="empty">Φόρτωση…</div></main></div>
@@ -202,7 +319,7 @@ async function load(first){
   await Promise.all(Object.keys(D.cp).filter(d => d >= ymd(-1)).map(async d => { const j = await getJ('data/sb_'+d+'.json'); if (j) D.sb[d] = j.m || {} }));
   { const xs = await getJ('data/xsys.json'); if (xs) D.xs = xs }
   { const fst = await getJ('data/fst.json'); if (fst) D.fst = fst }
-  if (Date.now() - D.fxAt > 30*60000){D.fxAt = Date.now(); Promise.all([getJ('data/fx.json'), D.of ? D.of : getJ('old_favs.json')]).then(([f, o]) => {if (f) D.fx = f; if (o) D.of = o; if (S.flt === 'fav' && S.tab === 'games') renderGames()})}
+  if (Date.now() - D.fxAt > 30*60000){D.fxAt = Date.now(); Promise.all([getJ('data/fx.json'), D.of ? D.of : getJ('old_favs.json')]).then(([f, o]) => {if (f) D.fx = f; getJ('data/lgs.json').then(x => {if (x) D.lgs = x}); if (o) D.of = o; if (S.flt === 'fav' && S.tab === 'games') renderGames()})}
   if (first && S.favs.length && ls.get('favPost', '') !== ymd(0)) postFavs();
   if (first) getJ('data/bundle.json').then(b => { if (b){ D.st = ((b.docs||{})['standings/current']||{}).L || {}; if ($('sheet').classList.contains('on')) openMatch(S.open.d, S.open.c, true) } });
   const ds = days(); if (S.goDay && ds.includes(S.goDay)){ S.day = S.goDay; S.goDay = null }
@@ -443,13 +560,6 @@ function playRow(r){const m = r.m, d = r.d, l = live(d, m), fin = l && l.st === 
    <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}${(r.a || {}).nt ? ' · ουδέτερο γήπεδο' : ''}</div>${off ? '<div class="mu" style="margin-top:4px">δεν παίζεται</div>' : ''}${mvW(d, m)}
    <div class="pls"><span>📊 SmartBet</span><div>${sb}</div><span>🤖 AI</span><div>${ai}</div></div></div></div>`}
 function rowHtml(r){const h = rowHtml0(r), g = isOver(r.d, r.m) ? false : r.ps || r.ln ? STRONG(r) : S.flt === 'all' && (() => {const L = linesOf(r); return L && LX.some(x => L[x] && L[x].ok && Math.round(L[x].p * 100) >= 70)})(); return g ? h.replace('class="', 'class="stg ') : h}
-function rowHtml0(r){if (r.ps) return playRow(r); const m = r.m, d = r.d, lv = live(d, m), v = r.ln;
-  const right = lv && OFF[lv.st] ? '<div class="pk"><span>δεν παίζεται</span></div>'
-    : v ? `<div class="pk${v.ok ? '' : ' low'}"><b>${esc(lnLbl(r.x, v.k, v.p, m))}${r.h2o ? ' 🤝' : ''}</b><span class="pp ${v.ok ? pclass(v.p) : 'lo'}">${Math.round(v.p*100)}%</span> ${isOver(d, m) ? '' : lnTag(v)}${v.sg ? '🛡️' : ''}${v.ok ? valB(v.p, v.o, aiDis(d, m, r.x, v.k)) : ''}</div>`
-    : linesOf(r) ? '<div></div>' : `<div class="pk"><span>${esc(noPick(r))}</span></div>`;
-  const right2 = right.replace(/<\/div>$/, finMark(r) + '</div>'), dl = S.flt === 'my' && d !== S.day ? `<small>${esc(dayLbl(d))}</small>` : '';
-  return `<div class="row" data-open="${d}|${m.c}"><div class="cd">${isX(m) ? '<div class="x">εκτός<br>κουπ.</div>' : `<b>${kOf(m)}</b>`}${dl}<small>${esc(m.t)}</small>${altT(d, m) ? `<small class="alt">ίσως ${altT(d, m)}</small>` : ''}<div class="ic">${bellBtn(d, m)}${pinBtn(d, m)}</div></div>
-   <div><div class="tm">${fav(m.h)?'⭐':''}${esc(m.h)} – ${fav(m.a)?'⭐':''}${esc(m.a)}${scoreHtml(d, m)}</div><div class="lg">${esc(m.l)}${(((D.cup || {})[d] || {})[m.c] || {}).confirmed && D.cup[d][m.c].phase ? ' · <b>' + esc(shortPhase(D.cup[d][m.c].phase)) + '</b>' : ''}${(r.a || {}).nt ? ' · ουδέτερο γήπεδο' : ''}</div>${mvW(d, m)}${v ? odRow(d, m, v.k, v.o) : S.flt === 'all' ? lnLite(r) : lnChips(r)}</div>${right2}</div>`}
 // 💪 δυνατή: ✅ του SmartBet με 70% και πάνω
 const STRONG = r => (r.ps || (r.ln ? [r.ln] : [])).some(v => (r.ps || v.ok) && Math.round(v.p * 100) >= 70);
 const TOPL = [/Τσάμπιονς Λιγκ|Γιουρόπα|Κόνφερενς/, /^ΕΛΛΑΔΑ: Σούπερ Λιγκ/, /^ΑΓΓΛΙΑ: Πρέμιερ Λιγκ$/, /^ΙΣΠΑΝΙΑ: (Λα Λίγκα|Πριμέρα)/, /^ΙΤΑΛΙΑ: Σέριε Α/, /^ΓΕΡΜΑΝΙΑ: Μπουντεσλίγκα$/, /^ΓΑΛΛΙΑ: Λιγκ 1/, /^ΕΛΛΑΔΑ/, /^ΑΓΓΛΙΑ: Τσάμπιονσιπ/];
@@ -638,12 +748,6 @@ function tableFor(f, tm){
   return best}
 function tableHtml(t, hl){const H = new Set([...(hl || [])].map(nrm));
   return `<div class="sec" style="margin:6px 0 10px"><h4>Βαθμολογία · ${esc(t.lg)}</h4><table class="st"><tr><th>#</th><th></th><th>Ομάδα</th><th>Αγ</th><th>Ν-Ι-Η</th><th>Γκολ</th><th>Β</th></tr>${t.rows.map(r => `<tr class="${H.has(nrm(r.name)) ? 'me' : ''}"><td>${r.pos}</td><td><button class="fav" data-favt="${esc(r.name)}" style="font-size:17px;padding:0 2px">${fav(r.name) ? '⭐' : '☆'}</button></td><td>${esc(r.name)}</td><td>${r.p}</td><td>${r.w}-${r.d}-${r.l}</td><td>${r.gf}-${r.ga}</td><td><b>${r.pts}</b></td></tr>`).join('')}</table><div class="lg">Πάτα ☆ για να ακολουθείς μια ομάδα.</div></div>`}
-function lgBrowseList(){const q = nrm(S.lgq || ''), T = Object.values(allTables())
-    .filter(t => !q || nrm(t.lg).includes(q) || t.rows.some(r => nrm(r.name).includes(q)))
-    .sort((a, b) => (b.lg.startsWith('ΕΛΛΑΔΑ') - a.lg.startsWith('ΕΛΛΑΔΑ')) || a.lg.localeCompare(b.lg, 'el'));
-  if (!T.length) return '<div class="empty">Δεν βρέθηκε πρωτάθλημα.</div>';
-  return `<div class="list">${T.slice(0, 80).map(t => {const op = S.lgOpen === t.lg, n = t.rows.filter(r => fav(r.name)).length;
-    return `<div class="frow" data-lgo="${esc(t.lg)}"><div><div class="tm">${esc(t.lg)}</div><div class="lg">${t.rows.length} ομάδες${n ? ` · ακολουθείς ${n}` : ''}</div></div><span class="chev">${op ? '▲' : '▼'}</span></div>${op ? tableHtml(t) : ''}`}).join('')}</div>`}
 /* Βρίσκει έναν αγώνα του προγράμματος μέσα στους αγώνες που έχουμε αναλύσει (κουπόνι + εκτός κουπονιού) */
 function sameTm(a, b){const x = nrm(a), y = nrm(b); if (!x || !y) return 0; if (x === y) return 9;
   const g = (D.of?.groups || []).find(G => G.map(nrm).includes(x)); if (g && g.map(nrm).includes(y)) return 9;
@@ -675,8 +779,7 @@ function favAllHtml(){
         + (more.length ? `<details style="margin:0 2px 10px"><summary class="lg" style="cursor:pointer">Όλο το πρόγραμμα (+${more.length} αγώνες)</summary><div class="fxl">${more.map(fm).join('')}</div></details>` : '')})() : ''}`};
   return `<div class="note">Πάτα ▼ σε πρωτάθλημα για τις ομάδες του · ▼ σε ομάδα για πρόγραμμα και βαθμολογία · πάτα τον αγώνα για την ανάλυσή του · ✕ για να μην την ακολουθείς.</div>`
     + `<div class="list" style="margin-top:8px">` + order.map(lg => {const op = (S.lgg || []).includes(lg) || G[lg].some(x => S.fxOpen === nrm(x.f));
-        return `<div class="frow lgg" data-lgg="${esc(lg)}"><div><div class="tm">${esc(lg)}</div><div class="lg">${G[lg].length} ${G[lg].length === 1 ? 'ομάδα' : 'ομάδες'} · ${esc(G[lg].map(x => x.nm).join(', '))}</div></div><span class="chev">${op ? '▲' : '▼'}</span></div>${op ? `<div class="lggin">${G[lg].map(row).join('')}</div>` : ''}`}).join('') + `</div>`
-    + `<h2 style="margin:18px 2px 6px">➕ Βρες ομάδες σε άλλα πρωταθλήματα</h2><div class="tools"><input type="search" id="lgq" placeholder="Πρωτάθλημα ή ομάδα (π.χ. Ισπανία, Λιγκ 1, Βόλος)" value="${esc(S.lgq || '')}"></div><div id="lgList">${lgBrowseList()}</div>`}
+        return `<div class="frow lgg" data-lgg="${esc(lg)}"><div><div class="tm">${esc(lg)}</div><div class="lg">${G[lg].length} ${G[lg].length === 1 ? 'ομάδα' : 'ομάδες'} · ${esc(G[lg].map(x => x.nm).join(', '))}</div></div><span class="chev">${op ? '▲' : '▼'}</span></div>${op ? `<div class="lggin">${G[lg].map(row).join('')}</div>` : ''}`}).join('') + `</div>`}
 function postFavs(){let dev = ls.get('dev', ''); if (!dev){dev = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); ls.set('dev', dev)}
   ls.set('favPost', ymd(0)); fetch('in/favs', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({dev, favs: S.favs})}).catch(() => {})}
 
@@ -1020,8 +1123,6 @@ function resRows(O){const H = [];
     H.push(`<h2>${esc(dayLbl(d))} · ${w} από ${J.length} σωστές</h2><div class="sec rres">${L.map(r => `<div class="m"${D.cp[d] ? ` data-open="${d}|${r.c}"` : ''}><b>${esc(r.h)} – ${esc(r.a)}</b><span class="rsc">${r.sc[0]}-${r.sc[1]}</span>
       <div class="p">${r.P.map(p => `<span class="${p.ok ? 'y' : 'n'}">${p.ok ? '✓' : '✗'} ${esc(p.x === 'w' ? 'Νίκη ' + p.lb : p.lb)}</span>`).join(' · ')}</div></div>`).join('')}</div>`)}
   return H.join('')}
-function resBox(title, T, foot){
-  return `<div class="sec rsum"><div class="r1">${title}<b>${T.N ? resPc(T.W, T.N) : 'Δεν έχει κριθεί ακόμη καμία'}</b></div>${LX.map(k => `<div class="kv"><span>${LNM[k]}</span><span class="mu">${resPc(T[k].w, T[k].n)}</span></div>`).join('')}${foot ? `<div class="lg" style="margin-top:8px">${foot}</div>` : ''}</div>`}
 function renderRes(){
   const V = ['sb', 'x', 'ai'].includes(S.resV) ? S.resV : 'sb';
   const tabs = `<div class="chips flt" style="margin-bottom:8px">${[['sb','SmartBet'],['x','Χ'],['ai','🤖 AI']].map(([k, l]) => `<button data-resv="${k}" aria-pressed="${V === k}">${l}</button>`).join('')}</div>`;
@@ -1335,9 +1436,139 @@ setInterval(async () => {if (document.hidden || !['games', 'slip', 'lad'].includ
   D.live = l; if ($('sheet').classList.contains('on') && S.open) openMatch(S.open.d, S.open.c, true); else if (!(document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))) render()}, 10000); document.addEventListener('visibilitychange', () => {if (!document.hidden) load()});
 
 (function(){const b = document.getElementById('thm'); if (!b) return;
-  const set = () => {const dk = document.documentElement.classList.contains('dark'); b.textContent = dk ? '☀️' : '🌙'};
+  const set = () => {const dk = document.documentElement.classList.contains('dark'); b.dataset.dk = dk ? 1 : 0};
   set(); b.addEventListener('click', ev => {ev.stopPropagation(); const dk = document.documentElement.classList.toggle('dark');
     try{localStorage.setItem('thm', dk ? 'dark' : 'light')}catch(e){} set(); const fr = document.querySelector('.stats iframe'); if (fr) fr.contentWindow.location.reload()})})();
+</script>
+<script>
+'use strict';
+/* ===== Εμφάνιση (28/12): κάρτες, καρτέλες, σελίδα αγώνα, απολογισμός. Οι κανόνες και τα νούμερα είναι όλα στο πάνω κομμάτι. ===== */
+{ const W = window, o = {}; for (const f of ['render','renderGames','openMatch','playRow','bellBtn','pinBtn','rowsFor','favAllHtml']) o[f] = W[f];
+const svg = p => `<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const ICN = {games:'<rect x="3" y="5" width="18" height="14"/><path d="M12 5v14"/><circle cx="12" cy="12" r="2.6"/>', slip:'<path d="M3 8V6h18v3a2.5 2.5 0 0 0 0 6v3H3v-3a2.5 2.5 0 0 0 0-6z"/><path d="M14 6v12" stroke-dasharray="2 2"/>', lad:'<path d="M3 20h5v-5h5v-5h5V5h3"/>', stats:'<path d="M5 20v-7M12 20V5M19 20v-10"/>', res:'<path d="M4 13l5 5L20 7"/>'};
+document.querySelectorAll('#tabs button').forEach(b => b.querySelector('span').outerHTML = svg(ICN[b.dataset.tab]));
+const ring = (p, t) => {const c = 207.3; return `<div class="rg"><svg width="82" height="82" viewBox="0 0 84 84"><circle cx="42" cy="42" r="33" fill="none" stroke="var(--tr)" stroke-width="7"/><circle cx="42" cy="42" r="33" fill="none" stroke="var(--fil)" stroke-width="6" stroke-dasharray="${(c * p / 100).toFixed(1)} ${c}" transform="rotate(-90 42 42)"/><text x="42" y="48" text-anchor="middle">${p}%</text></svg>${t}</div>`};
+const f5 = s => s ? form(s.slice(0, 5)) : '';
+S.vw = 'lg'; S.sq = false; S.pl = true;
+const IB = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V10.5a6 6 0 0 1 12 0V16l2 2.5H4z"/><path d="M10 21h4"/></svg>', IP = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8l-1 7 3 4H6l3-4z"/><path d="M12 14v7"/></svg>', IS = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.6l2.5 5.4 5.9.7-4.4 4 1.2 5.8L12 16.6l-5.2 2.9 1.2-5.8-4.4-4 5.900-.7z"/></svg>', IA = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"><path d="M3 20v-6M9 20V8M15 20V4M21 20v-9"/></svg>';
+W.bellBtn = (d, m) => o.bellBtn(d, m).replace('🔔', IB); W.pinBtn = (d, m) => o.pinBtn(d, m).replace('📌', IP);
+W.rowsFor = d => {const x = o.rowsFor(d); if (S.xo && S.flt !== 'my'){x.R = x.R.filter(r => isX(r.m)); if (x.done) x.done = x.done.filter(r => isX(r.m))} return x};
+const CT = {'ΑΓΓΛΙΑ':['Αγγλία','🏴󠁧󠁢󠁥󠁮󠁧󠁿'],'ΑΙΓΥΠΤΟΣ':['Αίγυπτος','🇪🇬'],'ΑΛΓΕΡΙΑ':['Αλγερία','🇩🇿'],'ΑΡΓΕΝΤΙΝΗ':['Αργεντινή','🇦🇷'],'ΑΣΙΑ':['Ασία','🌏'],'ΑΥΣΤΡΑΛΙΑ':['Αυστραλία','🇦🇺'],'ΒΕΛΓΙΟ':['Βέλγιο','🇧🇪'],'ΒΟΡΕΙΑ ΙΡΛΑΝΔΙΑ':['Βόρεια Ιρλανδία',''],'ΓΑΛΛΙΑ':['Γαλλία','🇫🇷'],'ΓΕΡΜΑΝΙΑ':['Γερμανία','🇩🇪'],'ΔΙΕΘΝΗ':['Διεθνή','🌍'],'ΕΛΒΕΤΙΑ':['Ελβετία','🇨🇭'],'ΕΛΛΑΔΑ':['Ελλάδα','🇬🇷'],'ΙΑΠΩΝΙΑ':['Ιαπωνία','🇯🇵'],'ΙΝΔΟΝΗΣΙΑ':['Ινδονησία','🇮🇩'],'ΙΡΑΝ':['Ιράν','🇮🇷'],'ΙΣΠΑΝΙΑ':['Ισπανία','🇪🇸'],'ΙΣΡΑΗΛ':['Ισραήλ','🇮🇱'],'ΙΤΑΛΙΑ':['Ιταλία','🇮🇹'],'ΚΟΣΤΑ ΡΙΚΑ':['Κόστα Ρίκα','🇨🇷'],'ΚΡΟΑΤΙΑ':['Κροατία','🇭🇷'],'ΚΥΠΡΟΣ':['Κύπρος','🇨🇾'],'ΜΑΡΟΚΟ':['Μαρόκο','🇲🇦'],'ΜΠΑΧΡΕΙΝ':['Μπαχρέιν','🇧🇭'],'ΝΟΡΒΗΓΙΑ':['Νορβηγία','🇳🇴'],'ΟΛΛΑΝΔΙΑ':['Ολλανδία','🇳🇱'],'ΟΥΑΛΙΑ':['Ουαλία','🏴󠁧󠁢󠁷󠁬󠁳󠁿'],'ΟΥΓΓΑΡΙΑ':['Ουγγαρία','🇭🇺'],'ΠΟΡΤΟΓΑΛΙΑ':['Πορτογαλία','🇵🇹'],'ΡΟΥΜΑΝΙΑ':['Ρουμανία','🇷🇴'],'ΣΑΟΥΔΙΚΗ ΑΡΑΒΙΑ':['Σαουδική Αραβία','🇸🇦'],'ΣΚΩΤΙΑ':['Σκωτία','🏴󠁧󠁢󠁳󠁣󠁴󠁿'],'ΤΟΥΡΚΙΑ':['Τουρκία','🇹🇷']};
+const lgT = l => {const [c, ...x] = l.split(': '), t = CT[c] || [c, '']; return {f: t[1], n: [t[0], x.join(': ')].filter(Boolean).join(' · ')}};
+const pcOf = (P, k) => ({'12': P['1'] + P['2'], 'Under 1.5': 1 - P['Over 1.5'], 'Under 2.5': 1 - P['Over 2.5'], NG: 1 - P.GG}[k] ?? P[k]);
+document.querySelector('header h1').innerHTML = 'Smart<i>Bet</i>'; document.querySelector('header h1').insertAdjacentHTML('beforebegin', '<svg class="logo" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M34.500 14.500A16 16 0 1 1 25.500 5"/><path d="M11 24l6-7 5 5 11-13"/><path d="M26.500 8.500L33.500 8.500 33.500 15.500"/></svg>');
+document.getElementById('thm').insertAdjacentHTML('beforebegin', '<button class="icb" id="sqb" aria-label="Αναζήτηση"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/></svg></button>');
+W.render = function(){const dx = $('days').scrollLeft; o.render(); if (S.tab === 'games') $('days').innerHTML = days().map(d => {const l = dayLbl(d), nm = /\d/.test(l) ? l.split(' ')[0].replace(',', '') : l; return `<button data-day="${d}" aria-pressed="${d === S.day}">${esc(nm)}<small>${d.slice(8)}/${d.slice(5, 7)}</small></button>`}).join(''); $('days').scrollLeft = dx;
+  $('sqb').style.display = S.tab === 'games' ? '' : 'none'};
+const head = r => {const m = r.m, d = r.d, t = lgT(m.l); return `<div class="gch"><span>${t.f} ${isX(m) ? 'Εκτός' : `<b>#${kOf(m)}</b>`} · ${esc(t.n)}${S.flt === 'my' && d !== S.day ? ' · ' + esc(dayLbl(d)) : ''}</span>${bellBtn(d, m)}${pinBtn(d, m)}</div>`};
+const body = r => {const m = r.m, d = r.d, l = live(d, m), on = l && l.st !== 'sched' && !OFF[l.st] && l.hg != null, a = r.a || (D.sb[d] || {})[m.c] || {};
+  const st = l && OFF[l.st] ? `<small class="lost">${OFF[l.st]}</small>` : on ? (l.st === 'fin' ? '<small class="ft">τελικό</small>' : `<small class="live">${l.st === 'ht' ? 'ημίχρ.' : esc(mn(l.min))}</small>`) : altT(d, m) ? `<small>ίσως ${altT(d, m)}</small>` : '';
+  const tm = (n, g, f) => `<div><i class="em" style="font-style:normal">${esc(n.trim()[0])}</i><span class="nm">${esc(n)}${f5(f)}</span>${on ? `<span class="g">${g}</span>` : `<button class="fv${fav(n) ? ' on' : ''}" data-favt="${esc(n)}" aria-label="Ομάδες μου: ${esc(n)}">${IS}</button>`}</div>`;
+  return `<div class="gcb"><div class="gct">${esc(m.t)}${st}</div><div class="gcs2">${tm(m.h, l && l.hg, a.hf)}${tm(m.a, l && l.ag, a.af)}</div></div>`};
+const okS = r => {const L = linesOf(r); return new Set(L ? LX.filter(x => L[x] && L[x].ok).map(x => L[x].k) : [])};
+const bx = (k, O, P, hit, nm) => {const p = pcOf(P, k); return `<div class="${hit ? 'hit' : ''}"><span>${nm || k}</span><b>${f2(O[k])}</b><small>${p >= 0 ? (p * 100).toFixed(0) + '%' : ''}${hit ? ' ★' : ''}</small></div>`};
+const PPf = r => r.P || probs((D.sb[r.d] || {})[r.m.c]) || {};
+const o3 = r => {const O = r.FO || odds(r.d, r.m) || {}, P = PPf(r), K = okS(r); if (xIn(r.d, r.m)) K.add('Χ'); return O['1'] && O['Χ'] && O['2'] ? `<div class="o3">${['1','Χ','2'].map(k => bx(k, O, P, K.has(k))).join('')}</div>` : ''};
+const mks = r => {const O = r.FO || odds(r.d, r.m) || {}, P = PPf(r), K = okS(r), M = [['1Χ'],['Χ2'],['Over 2.5'],['Under 2.5'],['GG','Γκολ-Γκολ'],['NG','Όχι Γκολ-Γκολ']].filter(([k]) => O[k]); return M.length ? `<details class="gmk" data-k="${r.d}|${r.m.c}"><summary><span>${IA}Ανάλυση</span>Αγορές +${M.length}</summary><div class="omk">${M.map(([k, n]) => bx(k, O, P, K.has(k), n)).join('')}</div></details>` : `<div class="anx">${IA}Ανάλυση</div>`};
+const chips = r => {const L = linesOf(r), l = live(r.d, r.m), fin = l && l.st === 'fin' && l.hg != null, O = r.FO || odds(r.d, r.m) || {};
+  const ln = (k, t, w) => {const ok = fin ? settle(k, l.hg, l.ag) : null; return `<div class="prl${fin ? ok ? ' y' : ' n' : ''}">${fin ? ok ? '✓' : '✗' : w === 'Χ' ? '◆' : '★'} ${w === 'Χ' ? 'Πιθανό Χ' : 'Πρόταση'} · <b>${t}</b></div>`};
+  const T = L ? LX.filter(x => L[x] && L[x].ok).map(x => ln(L[x].k, `${esc(lnName(L[x].k, r.m))} · ${Math.round(L[x].p * 100)}%${L[x].o ? ' · ' + f2(L[x].o) : ''}`)) : [];
+  if (xIn(r.d, r.m)) T.push(ln('Χ', `${Math.round((PPf(r)['Χ'] || 0) * 100)}%${O['Χ'] ? ' · ' + f2(O['Χ']) : ''}`, 'Χ')); return T.join('')};
+W.rowHtml0 = function(r){const m = r.m, d = r.d, v = r.ln, op = `data-open="${d}|${m.c}"`;
+  if (r.ps){const t = document.createElement('div'); t.innerHTML = o.playRow(r); const p = t.querySelector('.pls'); return `<div class="gc" ${op}>${head(r)}${body(r)}${p ? p.outerHTML : ''}<div class="anx">${IA}Ανάλυση</div></div>`}
+  if (v){const l = live(d, m), fin = l && l.st === 'fin' && l.hg != null, ok = fin && settle(v.k, l.hg, l.ag); return `<div class="gc" ${op}>${head(r)}${body(r)}<div class="prl${fin ? ok ? ' y' : ' n' : ''}">${fin ? ok ? '✓' : '✗' : v.ok ? '★' : '🟡'} ${v.ok ? 'Πρόταση' : 'Πιθανό'} · <b>${esc(lnName(v.k, m))} · ${Math.round(v.p * 100)}%${v.o ? ' · ' + f2(v.o) : ''}</b></div>${odRow(d, m, v.k, v.o)}<div class="anx">${IA}Ανάλυση</div></div>`}
+  return `<div class="gc" ${op}>${head(r)}${body(r)}${chips(r)}${o3(r)}${mvW(d, m)}${mks(r)}</div>`};
+const heroOf = d => {const B = []; let N = 0; for (const m of D.cp[d]?.matches || []){if (isOver(d, m) || started(d, m)) continue; if (S.onlyCp && isX(m) || S.xo && !isX(m)) continue; const r = frz(d, m), L = linesOf(r); if (L) for (const x of LX) if (L[x] && L[x].ok){N++; B.push({m, x, ...L[x], cp: isX(m) ? 0 : 1})}} B.sort((a, b) => b.cp - a.cp || b.p - a.p); const h = B[0];
+  return h ? `<div class="hero" data-open="${d}|${h.m.c}"><div class="ht"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5l3-8 5 16 3-8h4"/></svg>Προτάσεις · ${d.slice(8)}/${d.slice(5, 7)}<button data-flt="play">Όλες (${N})</button></div><p>${esc(h.m.t)}${h.cp ? '  ·  #' + kOf(h.m) : '  ·  Εκτός κουπονιού'}</p><h3>${esc(h.m.h)} – ${esc(h.m.a)}</h3><div class="hk">${esc(lnName(h.k, h.m))} · ${f2(h.o)}<span>${Math.round(h.p * 100)}%</span></div></div>` : ''};
+const TB = [['all','Κουπόνι'],['play','Προτάσεις'],['live','<i class="dot"></i>Live'],['fin','Τελικά']], PL = [['win','Νίκες'],['goals','Γκολ'],['x','Χ'],['fav','Ομάδες μου'],['my','My Live']];
+// ομάδες μου: Αγώνες ημέρας · Ακολουθώ · Όλες οι ομάδες (όλα τα πρωταθλήματα, με επιλογή)
+const allLg = () => {const T = Object.values(allTables()), cc = l => l.split(':')[0].trim(), by = {}; for (const t of T) (by[cc(t.lg)] = by[cc(t.lg)] || []).push(new Set(t.rows.map(r => nrm(r.name))));
+  for (const [lg, R] of Object.entries((D.lgs || {}).st || {})){const N = R.map(r => nrm(r[1])); if (T.some(t => t.lg === lg) || (by[cc(lg)] || []).some(s => N.filter(n => s.has(n)).length * 2 >= Math.min(N.length, s.size))) continue; T.push({lg, rows: R.map(r => ({pos: r[0], name: r[1]}))})}
+  return T};
+W.lgBrowseList = function(){const q = nrm(S.lgq || ''), T = allLg().map(t => {const L = !q || nrm(t.lg).includes(q) ? t.rows : t.rows.filter(r => nrm(r.name).includes(q)); return {lg: t.lg, L, hit: q && L.length < t.rows.length, all: t.rows}})
+    .filter(t => t.L.length).sort((a, b) => (b.lg.startsWith('ΕΛΛΑΔΑ') - a.lg.startsWith('ΕΛΛΑΔΑ')) || a.lg.localeCompare(b.lg, 'el'));
+  if (!T.length) return '<div class="empty">Δεν βρέθηκε ομάδα ή πρωτάθλημα.</div>';
+  return T.map(t => {const op = S.lgOpen === t.lg || t.hit, n = t.all.filter(r => fav(r.name)).length, x = lgT(t.lg);
+    return `<div class="lgp"><button class="lgph" data-lgo="${esc(t.lg)}" aria-expanded="${!!op}"><span><b>${x.f} ${esc(x.n)}</b><small>${t.all.length} ομάδες${n ? ` · <i>ακολουθείς ${n}</i>` : ''}</small></span><span class="chev">${op ? '▲' : '▼'}</span></button>${op ? t.L.slice().sort((a, b) => a.pos - b.pos).map(r => {const f = fav(r.name), nm = r.name.replace(/\s*\*$/, ''); return `<button class="lgpt" data-favt="${esc(r.name)}" aria-pressed="${!!f}"><em>${r.pos}</em><b>${esc(nm)}</b><span>${f ? '★ Ακολουθείς' : '☆ Ακολούθησε'}</span></button>`}).join('') : ''}</div>`}).join('')};
+W.favAllHtml = function(){
+  if (S.fp) return `<div class="tools" style="margin:10px 0"><input type="search" id="lgq" placeholder="Ψάξε ομάδα ή πρωτάθλημα" value="${esc(S.lgq || '')}"></div><div id="lgList">${lgBrowseList()}</div>`;
+  if (!S.favs.length) return '<div class="empty">Δεν ακολουθείς ακόμη ομάδες. Πάτα «Όλες οι ομάδες» και διάλεξε.</div>';
+  return o.favAllHtml()};
+W.renderGames = function(){o.renderGames(); const M = $('main'), all = D.cp[S.day]?.matches || [], cp = all.filter(m => !isX(m)).length;
+  const bt = ([k, l]) => `<button data-flt="${k}" aria-pressed="${S.flt === k}">${l}</button>`, inP = PL.some(p => p[0] === S.flt), noX = S.flt === 'x' || S.flt === 'my' || S.flt === 'play' && S.pV === 'dl' || S.flt === 'fav' && S.favView === 'all';
+  M.querySelector('.chips.flt').outerHTML = `<div class="utabs">${TB.map(bt).join('')}<button class="fi" data-pl="1" aria-pressed="${inP}" aria-label="Περισσότερες καρτέλες"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="2.600"/><circle cx="9" cy="17" r="2.600"/></svg></button></div>${S.pl || inP ? `<div class="pills">${PL.map(bt).join('')}</div>` : ''}<div class="segm">${[['','Όλα',all.length],['cp','ΟΠΑΠ',cp],['x','Εκτός κουπονιού',all.length - cp]].filter(q => q[0] !== 'x' || !noX).map(([k, l, n]) => `<button data-src="${k}" aria-pressed="${(S.xo && !noX ? 'x' : S.onlyCp ? 'cp' : '') === k}">${l}${noX ? '' : `<small>${n}</small>`}</button>`).join('')}</div>`;
+  const T = M.querySelector('.tools'); T.querySelector('.tog').remove(); if (!S.sq && !S.q) T.classList.add('hid');
+  M.querySelectorAll('.list').forEach(l => {if (l.querySelector(':scope > .gc')) l.className = 'gcs'});
+  if (S.flt === 'fav'){const all = S.favView === 'all', v = !all ? 'day' : S.fp ? 'pick' : 'all', c = M.querySelector('[data-favv]')?.closest('.chips'), H = `<div class="chips fv3">${[['day', 'Αγώνες ημέρας'], ['all', `Ακολουθώ (${favMain().length})`], ['pick', 'Όλες οι ομάδες']].map(([k, l]) => `<button data-fvp="${k}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
+    const nt = M.querySelector('.note'); if (nt && all) nt.remove(); if (c) c.outerHTML = H; else M.querySelector('.segm').insertAdjacentHTML('afterend', H);
+    if (all) M.querySelector('.segm').remove()}
+  M.querySelectorAll('h2,.chips button,.lgb b').forEach(e => {for (const n of e.childNodes) if (n.nodeType === 3) n.data = n.data.replace(/^[💪✅🎯📅📋🟡]\uFE0F?\s*/u, '')});
+  if (S.flt === 'all'){const G = M.querySelector('.gcs'), n = G ? G.children.length : 0;
+    T.insertAdjacentHTML('afterend', `${S.q ? '' : heroOf(S.day)}<h2>${S.xo ? 'Εκτός κουπονιού' : S.onlyCp ? 'Κουπόνι ΟΠΑΠ' : 'Όλοι οι αγώνες'}<small>${n}</small></h2><div class="two"><button data-vw="list" aria-pressed="${S.vw === 'list'}">Λίστα</button><button data-vw="lg" aria-pressed="${S.vw === 'lg'}">Πρωτάθλημα</button></div>`);
+    if (G && S.vw === 'lg'){const K = {}, R = rowsFor(S.day).R; R.forEach((r, i) => {(K[r.m.l] = K[r.m.l] || {x: isX(r.m) ? 1 : 0, L: []}).L.push(G.children[i]); if (!isX(r.m)) K[r.m.l].x = 0});
+      const F = document.createDocumentFragment(); Object.entries(K).sort((a, b) => a[1].x - b[1].x || lgT(a[0]).n.localeCompare(lgT(b[0]).n, 'el')).forEach(([l, g]) => {const t = lgT(l), e = document.createElement('details'); e.className = 'lgd'; e.open = !(S.lgC || {})[l]; e.dataset.l = l; e.innerHTML = `<summary>${t.f} ${esc(t.n)} · ${g.L.length}</summary><div class="gcs"></div>`; g.L.forEach(c => e.lastChild.appendChild(c)); F.appendChild(e)}); G.replaceWith(F)}}
+  M.querySelectorAll('.note').forEach(n => {n.innerHTML = n.innerHTML.replace('📌', IP).replace('🔔', IB)});
+  if (S.mk && S.mk.size) M.querySelectorAll('.gmk').forEach(x => {if (S.mk.has(x.dataset.k)) x.open = true})};
+document.addEventListener('toggle', e => {const l = e.target.dataset && e.target.dataset.l; if (l){S.lgC = S.lgC || {}; S.lgC[l] = !e.target.open}}, true);
+document.addEventListener('click', e => {const q = s => e.target.closest(s), stop = () => {e.stopImmediatePropagation(); e.preventDefault()}; let b;
+  if (b = q('.gmk>summary')){if (!e.target.closest('span')){stop(); const p = b.parentNode; p.open = !p.open; S.mk = S.mk || new Set(); S.mk[p.open ? 'add' : 'delete'](p.dataset.k)} else {e.preventDefault()}}
+  else if (b = q('[data-vw]')){stop(); S.vw = b.dataset.vw; renderGames()}
+  else if (b = q('[data-fvp]')){stop(); const k = b.dataset.fvp; S.favView = k === 'day' ? 'day' : 'all'; S.fp = k === 'pick'; renderGames()}
+  else if (b = q('[data-pl]')){stop(); S.pl = !S.pl; renderGames()}
+  else if (b = q('#sqb')){stop(); S.sq = !S.sq; if (!S.sq) S.q = ''; renderGames(); if (S.sq) $('q').focus()}
+  else if (b = q('[data-src]')){stop(); const k = b.dataset.src; S.onlyCp = k === 'cp'; S.xo = k === 'x'; ls.set('onlyCp', S.onlyCp); renderGames()}
+  else if (b = q('.hero [data-flt]')){stop(); S.flt = 'play'; S.pV = ''; $('scr').scrollTop = 0; renderGames()}
+  else if (b = q('[data-fs]')){S.fs = b.dataset.fs; openMatch(S.open.d, S.open.c, true)}}, true);
+// μέσα στον αγώνα
+const FR = {}, frOf = (d, m, a) => {const x = FR[d]; if (!x || !x.j) return null; const v = x.j[m.c]; if (!v) return null;
+  const rs = (L, f) => L.map(r => r[3] > r[4] ? 'Ν' : r[3] < r[4] ? 'Η' : 'Ι').join('') === (f || ''), mk = (L, me) => L.map(r => r[2] ? [r[0], me, r[1], r[3], r[4]] : [r[0], r[1], me, r[4], r[3]]);
+  const q = (i, f, me) => rs(v[i], f) ? mk(v[i], me) : []; return {h: q(0, a.hf, m.h), a: q(1, a.af, m.a), hh: q(2, a.hhf, m.h), aa: q(3, a.aaf, m.a)}};
+const frLoad = d => {const x = FR[d]; if (x && Date.now() - x.t < 3e5) return; FR[d] = {t: Date.now(), j: x && x.j}; getJ('data/fr_' + d + '.json').then(j => {if (!j) return; const nw = !FR[d].j; FR[d].j = j; if (nw && S.open && S.open.d === d && $('sheet').classList.contains('on')) openMatch(d, S.open.c, true)})};
+const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`, sc = r => [r[3], r[4]];
+W.openMatch = function(d, c, keep){const DT = keep ? [...$('pn').querySelectorAll('details')].map(x => [x.className + x.querySelector('summary').textContent.replace(/\d+/g, ''), x.open]) : [], y = keep ? $('pn').scrollTop : 0; o.openMatch(d, c, keep); const pn = $('pn'), m = (D.cp[d]?.matches || []).find(x => String(x.c) === String(c)); if (!m) return;
+  const r = frz(d, m), a = (D.sb[d] || {})[m.c] || {}, P = r.P || probs(a) || {}, L = linesOf(r) || {}, l = live(d, m), O = odds(d, m) || {}, A = aiLines(d, m), R = frOf(d, m, a); frLoad(d);
+  const SEC = [...pn.querySelectorAll('.sec')], by = t => SEC.find(s => s.querySelector('h4') && s.querySelector('h4').textContent.includes(t)), sh = pn.querySelector('.sh');
+  const on = l && l.st !== 'sched' && !OFF[l.st] && l.hg != null;
+  const st = [...sh.querySelectorAll('h3 .fav')].map(b => b.outerHTML), t = lgT(m.l);
+  sh.innerHTML = '<div class="top"><b>Στοιχεία αγώνα</b><button class="x" data-close>✕</button></div>';
+  sh.insertAdjacentHTML('afterend', `<div class="shl">${t.f} ${esc(t.n)} · ${d.slice(8)}/${d.slice(5, 7)} · ${isX(m) ? 'Εκτός' : '#' + kOf(m)}</div><div class="vs"><div>${esc(m.h)}<br>${st[0]}</div><div class="ko"><small>${on ? (l.st === 'fin' ? 'Τελικό' : l.st === 'ht' ? 'Ημίχρονο' : esc(mn(l.min))) : l && OFF[l.st] ? OFF[l.st] : 'Έναρξη' + (altT(d, m) ? ' · ίσως ' + altT(d, m) : '')}</small>${on ? l.hg + '-' + l.ag : esc(m.t)}</div><div>${esc(m.a)}<br>${st[1]}</div></div><div class="shb">${pinBtn(d, m).replace('</button>', 'My Live</button>')}${bellBtn(d, m).replace('</button>', 'Ειδοποίηση</button>')}</div>${chips(r)}`);
+  const sb = by('SmartBet'), pc = k => Math.round((P[k] || 0) * 100);
+  if (P['1'] && sb){sb.querySelector('h4').insertAdjacentHTML('afterend', `<div class="rs">${ring(pc('1'), 'Άσος')}${ring(pc('Χ'), 'Ισοπαλία')}${ring(pc('2'), 'Διπλό')}</div>`);
+    const lg = sb.querySelector('.leg'), br = sb.querySelector('.bars'); if (br){[...br.children].slice(0, 3).forEach(x => x.remove()); br.style.gridTemplateColumns = 'repeat(5,1fr)'} if (lg) sb.appendChild(lg)}
+  // γιατί προτείνεται
+  const cnt = (s, k) => [...(s || '')].filter(x => x === k).length, H = (a.h2hl || []).map(x => ({...x, g: x.s.split('-').map(Number)})), T = a.stk && (D.fst || {})[a.stk], ps = i => {const q = T && (T.total || []).find(t => t[2] === (a.tids || [])[i]); return q ? q[0] : null};
+  const Y = LX.filter(x => L[x] && L[x].ok).map(x => {const v = L[x], Q = [], of = (n, t) => `${n} στα ${t}`;
+    if (x === 'w'){const hm = v.k === '1', me = hm ? m.h : m.a, ot = hm ? m.a : m.h, f1 = hm ? a.hhf : a.aaf, f2_ = hm ? a.aaf : a.hhf;
+      if (f1) Q.push([`Νίκες ${me} ${hm ? 'εντός' : 'εκτός'}`, of(cnt(f1, 'Ν'), f1.length)]); if (f2_) Q.push([`Ήττες ${ot} ${hm ? 'εκτός' : 'εντός'}`, of(cnt(f2_, 'Η'), f2_.length)]);
+      if (a.h2h && a.h2h.length) Q.push(['Μεταξύ τους', `${pl(a.h2hr[hm ? 0 : 2], 'νίκη', 'νίκες')} στα ${a.h2h.length}`]); if (ps(0) && ps(1)) Q.push(['Βαθμολογία', `${ps(hm ? 0 : 1)}η με ${ps(hm ? 1 : 0)}η`])}
+    else {const ov = {'Over 2.5': g => g[0] + g[1] > 2, 'Under 2.5': g => g[0] + g[1] < 3, GG: g => g[0] > 0 && g[1] > 0, NG: g => !(g[0] > 0 && g[1] > 0)}[v.k], n = v.k === 'GG' ? 'Γκολ-Γκολ' : v.k === 'NG' ? 'Όχι Γκολ-Γκολ' : v.k;
+      if (R) [[m.h, R.h], [m.a, R.a]].forEach(([t, q]) => q.length && Q.push([`${n} ${t}`, of(q.filter(z => ov(sc(z))).length, q.length)])); if (H.length) Q.push([`${n} μεταξύ τους`, of(H.filter(z => ov(z.g)).length, H.length)])}
+    if (A && A[x]) Q.push(['Γνώμη AI', `${A[x][1]}% ${esc(lnName(A[x][0], m))}`]);
+    return `<details class="wyb"${Y1++ ? '' : ' open'}><summary>✅ ${esc(lnName(v.k, m))}${v.o ? ' · ' + f2(v.o) : ''}<em>${Math.round(v.p * 100)}%</em></summary>${Q.map(q => `<div class="wy"><span>${esc(q[0])}</span><b>${q[1]}</b></div>`).join('')}</details>`});
+  // το «Συμπέρασμα» μόνο όπου δεν υπάρχει πρόταση· η γραμμή κυπέλλου μένει πάντα
+  if (Y.length && sb){const w = [...sb.querySelectorAll('.why')].find(x => x.innerHTML.includes('Συμπέρασμα:')); if (w){const h = w.innerHTML.split('<b>Συμπέρασμα:</b>')[0].replace(/(<br>\s*)+$/, ''); if (h.trim()) w.innerHTML = h; else w.remove()}}
+  if (Y.length && sb) sb.insertAdjacentHTML('afterend', `<div class="sec"><h4>Γιατί προτείνεται</h4>${Y.join('')}</div>`);
+  // φόρμα
+  const fs = by('Φόρμα'); if (fs && a.hf != null){const v = S.fs || 't', X = v === 't' ? [[m.h, a.hf, 0, 'h'], [m.a, a.af, 2, 'a']] : [[m.h + ' · εντός', a.hhf, 1, 'hh'], [m.a + ' · εκτός', a.aaf, 3, 'aa']];
+    fs.innerHTML = `<h4>Φόρμα</h4><div class="chips" style="padding:0"><button data-fs="t" aria-pressed="${v === 't'}" style="flex:1">Συνολικά</button><button data-fs="e" aria-pressed="${v === 'e'}" style="flex:1">Εντός / Εκτός</button></div>` + X.map(([t, f, i, k]) => {const Q = R && R[k] || [], G = (a.fg || [])[i];
+      const n = f.length, pp = (cnt(f, 'Ν') * 3 + cnt(f, 'Ι')) / Math.max(1, n), q = Q.length;
+      return `<div class="fm"><div class="fmt"><b>${esc(t)}</b>${form(f)}</div><div class="fms">${cnt(f, 'Ν')} Ν · ${cnt(f, 'Ι')} Ι · ${cnt(f, 'Η')} Η${G ? `<i>|</i>Γκολ ${G[0]}–${G[1]}` : ''}</div>${n ? `<div class="c3" style="grid-template-columns:repeat(${q ? 3 : 1},1fr)">${q ? `<div>Over 2.5<b>${Math.round(100 * Q.filter(z => z[3] + z[4] > 2).length / q)}%</b></div><div>Γκολ-Γκολ<b>${Math.round(100 * Q.filter(z => z[3] && z[4]).length / q)}%</b></div>` : ''}<div>Βαθμοί/ματς<b>${pp.toFixed(2)}</b></div></div>` : ''}${q && Q.every(z => z[1] && z[2]) ? `<details><summary>Αποτελέσματα (${q})</summary>${Q.map(z => `<p><span>${z[0]}</span>${esc(z[1])} – ${esc(z[2])}<b>${z[3]}-${z[4]}</b></p>`).join('')}</details>` : ''}</div>`}).join('')}
+  // προϊστορία
+  const hs = by('Προϊστορία'); if (hs && a.h2h && a.h2h.length){const h = a.h2hr, w = hs.querySelector('.why'); if (w) w.outerHTML = `<div class="hhs"><div><b>${h[0]}</b>${esc(m.h)}</div><div><b>${h[1]}</b>${h[1] === 1 ? 'Ισοπαλία' : 'Ισοπαλίες'}</div><div><b>${h[2]}</b>${esc(m.a)}</div></div><div class="hhb">${h.map(n => `<i style="flex:${n};${n ? '' : 'display:none'}"></i>`).join('')}</div>`}
+  // αποδόσεις με μπάρες, κάτω από τη βαθμολογία
+  const os = by('Αποδόσεις ΟΠΑΠ'); if (os){const q = k => ({'12': P['1'] + P['2'], 'Under 1.5': 1 - P['Over 1.5'], 'Under 2.5': 1 - P['Over 2.5'], NG: 1 - P.GG}[k] ?? P[k]), nm = {'1': m.h, '2': m.a, GG: 'Γκολ-Γκολ', NG: 'Όχι Γκολ-Γκολ'};
+    os.querySelectorAll('.odds').forEach(g => {const w = document.createElement('div'); g.querySelectorAll('button').forEach(b => {const k = b.dataset.add, p = q(k), x = document.createElement('div'); x.className = 'obr'; x.innerHTML = `<div>${esc(nm[k] || k)}${p >= 0 ? `<em>${Math.round(p * 100)}%</em><i><u style="width:${Math.round(p * 100)}%"></u></i>` : ''}</div>`; x.appendChild(b); w.appendChild(x)}); g.replaceWith(w)});
+    const bt = by('Βαθμολογία') || by('Απουσίες') || by('Προϊστορία'); if (bt) bt.after(os)}
+  // βαθμολογία: πρώτα οι δύο ομάδες
+  const bs = by('Βαθμολογία'); if (bs){const t = bs.querySelector('table.st'), me = t && [...t.querySelectorAll('tr.me')]; if (t && me.length && t.rows.length > 6){const s = document.createElement('div'); s.innerHTML = me.map(x => `<div class="sr"><div>${esc(x.cells[0].textContent)}. ${esc(x.cells[1].textContent)}</div><span>${esc(x.cells[2].textContent)} αγ. · ${esc(x.cells[5].textContent)} β.</span></div>`).join(''); const dt = document.createElement('details'); dt.className = 'acb'; dt.open = !!S.stO; dt.innerHTML = '<summary>Όλο το πρωτάθλημα</summary>'; dt.addEventListener('toggle', () => {S.stO = dt.open}); const ch = bs.querySelector('.chips'); t.before(s); s.after(dt); if (ch) dt.appendChild(ch); dt.appendChild(t); if (ch) ch.style.paddingTop = '8px'}}
+  if (keep && DT.length){const U = {}; pn.querySelectorAll('details').forEach(x => {const k = x.className + x.querySelector('summary').textContent.replace(/\d+/g, ''), i = U[k] = (U[k] || 0) + 1, z = DT.filter(t => t[0] === k)[i - 1]; if (z) x.open = z[1]})}
+  Y1 = 0; pn.scrollTop = y};
+let Y1 = 0;
+// απολογισμός
+W.resBox = function(title, T, foot){const p = T.N ? Math.round(100 * T.W / T.N) : 0;
+  return `<div class="sec rsum"><div class="rtt">${title}</div><div class="c3"><div>Σωστές<b>${T.W}/${T.N}</b></div><div>Επιτυχία<b>${T.N ? p + '%' : '—'}</b></div><div>Χάθηκαν<b>${T.N - T.W}</b></div></div>${LX.map(k => {const q = T[k].n ? Math.round(100 * T[k].w / T[k].n) : 0; return `<div class="rk2">${LNM[k]}<em>${T[k].n ? `${T[k].w} στις ${T[k].n} · ${q}%` : '—'}</em><i><u style="width:${q}%"></u></i></div>`}).join('')}${foot ? `<div class="lg" style="margin-top:8px;white-space:normal">${foot}</div>` : ''}</div>`};
+const thI = () => {$('thm').innerHTML = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${document.documentElement.classList.contains('dark') ? '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>' : '<path d="M20 14.5A8.5 8.5 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/>'}</svg>`};
+$('thm').addEventListener('click', () => setTimeout(thI)); thI(); }
 </script>
 </body>
 </html>
