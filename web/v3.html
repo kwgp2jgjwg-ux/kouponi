@@ -272,7 +272,7 @@ main{padding-top:10px}.stats iframe{background:none}.rsum,.rres{margin-left:0!im
 :root{--stad:url(stadium.jpg)}
 html[lang] .odds button.in,html[lang] .odds button.in b{color:var(--onacc)}
 .note svg{width:17px;height:17px;vertical-align:-3px;color:var(--acc)}
-</style>
+.sysk{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}.sysk button{border:1px solid var(--line);border-radius:12px;background:var(--pan);color:var(--ink);min-height:54px;padding:6px 4px}.sysk b{display:block;font-size:16px}.sysk small{font-size:12px;color:var(--mut)}.sysk button[aria-pressed=true]{background:var(--fil);border-color:var(--fil);color:var(--onacc)}.sysk button[aria-pressed=true] small{color:var(--onacc)}</style>
 </head>
 <body>
 <header>
@@ -307,7 +307,7 @@ const TIPK = {'Goal':'Γκολ-Γκολ','No Goal':'Όχι γκολ','Over':'Ove
 const tipk = k => TIPK[k] || String(k).replace('Goals','γκολ').replace(/X/g,'Χ');
 const ls = {get(k, d){try{const v = JSON.parse(localStorage.getItem('sb3-'+k)); return v ?? d}catch(e){return d}}, set(k, v){try{localStorage.setItem('sb3-'+k, JSON.stringify(v))}catch(e){}}};
 const D = {cp:{}, mk:{}, sb:{}, live:{}, map:{}, ag:null, st:null, ex:null, arch:{}, fx:null, of:null, fxAt:0};
-const S = {lgg: ls.get('lgg', []), lad: ls.get('lad', null), push: ls.get('push', false), pushP: {comeback:true, ...ls.get('pushP', {goals:true, slips:true, favs:true})}, tab: ls.get('tab', 'games'), day: null, flt: 'all', q: '', onlyCp: ls.get('onlyCp', false), favs: ls.get('favs', []), slip: ls.get('slip', []), slips: ls.get('slips', []), stake: ls.get('stake', 2)};
+const S = {slipK: ls.get('slipK', []), stakeC: ls.get('stakeC', 0.5), lgg: ls.get('lgg', []), lad: ls.get('lad', null), push: ls.get('push', false), pushP: {comeback:true, ...ls.get('pushP', {goals:true, slips:true, favs:true})}, tab: ls.get('tab', 'games'), day: null, flt: 'all', q: '', onlyCp: ls.get('onlyCp', false), favs: ls.get('favs', []), slip: ls.get('slip', []), slips: ls.get('slips', []), stake: ls.get('stake', 2)};
 const PK = {'1':'Άσσος','Χ':'Ισοπαλία','2':'Διπλό','1Χ':'1Χ','Χ2':'Χ2','12':'12','Over 1.5':'Over 1.5','Over 2.5':'Over 2.5','Under 2.5':'Under 2.5','GG':'Γκολ-Γκολ','NG':'Όχι Γκολ-Γκολ'};
 const MIN_ODD = 1.30, minOf = k => ['1', '2'].includes(k) ? 1.20 : 1.30;   // ελάχιστη απόδοση: νίκη 1.20, τα άλλα 1.30 (23/12)
 
@@ -606,9 +606,9 @@ function xRow(l, dl, nw){const x = xLeg(l), m = mFind(l.d, l.c);
    <div><div class="tm">${esc(l.h)} – ${esc(l.a)}${nw ? ' <span class="xnt">ΝΕΟ</span>' : ''}${x.sc && x.st !== 'void' ? ` <span class="${x.st === 'live' ? 'live' : 'ft'}">${esc(x.sc)}${x.st === 'live' ? '' : ' τελ.'}</span>` : ''}</div><div class="lg">${esc(l.l)}</div></div>
    <div class="pk"><b>${l.g ? '★'.repeat(l.g) + ' ' : ''}Χ${l.px ? ' ' + l.px + '%' : ''}</b><span>${f2(l.o)}</span>${right}</div></div>`}
 function sysRet(odds, k){let t = 0; for (const n of XS_K.filter(n => n >= k)) for (const c of combos(odds, n)) t += c.reduce((a, b) => a * b, 1); return t}   // επιστροφή ανά 1 € στήλη
-function xSysState(legs, getSt){   // σωστά, χαμένα, αν τελείωσε, επιστροφή ανά 1 € στήλη
+function xSysState(legs, getSt, ks){   // σωστά, χαμένα, αν τελείωσε, επιστροφή ανά 1 € στήλη
   const st = legs.map(getSt), ok = st.filter(x => x === 'hit' || x === 'void').length, ko = st.filter(x => x === 'miss').length, done = st.every(x => x === 'hit' || x === 'void' || x === 'miss');
-  return {ok, ko, done, ret: sysRet(legs.map((l, i) => st[i] === 'hit' ? l.o : st[i] === 'void' ? 1 : 0).filter(Boolean), 3)}}
+  return {ok, ko, done, ret: (o => ks ? symSum(o, ks) : sysRet(o, 3))(legs.map((l, i) => st[i] === 'hit' ? l.o : st[i] === 'void' ? 1 : 0).filter(Boolean))}}
 const xStake = () => (D.xs || {}).stake || 0.25;
 function xSlip(legs, name){
   S.slips.unshift({name: name + ' · ' + new Date().toLocaleDateString('el-GR', {day: '2-digit', month: '2-digit'}), at: Date.now(), stake: xStake(), sys: '3-4-5-6', sk: 3, cols: 42, sel: legs.map(l => ({d: l.d, c: l.c, k: 'Χ', o: l.o, h: l.h, a: l.a, t: l.t, x: l.x ? 1 : 0}))});
@@ -903,19 +903,21 @@ function selState(s){const m = mFind(s.d, s.c); const l = m && live(s.d, m); if 
   return {st:'live', sc:`${l.hg}-${l.ag} ${l.st==='ht'?'ημ.':mn(l.min)}`, ok}}
 // σύστημα: όλες οι στήλες k από n· κέρδος αν χαθούν 0, 1 ή 2
 function combos(a, k){const out = []; (function go(i, c){if (c.length === k){out.push(c.slice()); return} for (let j = i; j < a.length; j++){c.push(a[j]); go(j+1, c); c.pop()}})(0, []); return out}
-function sysTable(sel, stake){const n = sel.length; if (n < 3) return ''; const rows = [];
-  for (let k = n; k >= Math.max(2, n-2); k--){const C = combos(sel.map(s => s.o), k), per = stake / C.length;
-    const ret = lose => {const keep = sel.map(s => s.o).slice(lose); let best = 0, worst = Infinity; // χαμένες: οι μικρότερες ή οι μεγαλύτερες αποδόσεις
-      for (const order of [[...sel.map(s=>s.o)].sort((x,y)=>x-y), [...sel.map(s=>s.o)].sort((x,y)=>y-x)]){const left = order.slice(lose); const v = combos(left, k).reduce((s,c) => s + per * c.reduce((x,y) => x*y, 1), 0); best = Math.max(best, v); worst = Math.min(worst, v)}
-      return [worst, best]};
-    const r0 = ret(0), r1 = n-1 >= k ? ret(1) : null, r2 = n-2 >= k ? ret(2) : null;
-    rows.push(`<tr><td><b>${k}/${n}</b> (${C.length} στ.)</td><td>${f2(r0[0])}€</td><td>${r1 ? f2(r1[0])+'–'+f2(r1[1])+'€' : '—'}</td><td>${r2 ? f2(r2[0])+'–'+f2(r2[1])+'€' : '—'}</td></tr>`)}
-  return `<table class="sys"><tr><th>Σύστημα</th><th>Όλα σωστά</th><th>1 χαμένο</th><th>2 χαμένα</th></tr>${rows.join('')}</table><div class="note">Το ποσό ${f2(stake)}€ μοιράζεται ίσα στις στήλες κάθε συστήματος. Με χαμένα: από τη χειρότερη ως την καλύτερη περίπτωση.</div>`}
+/* Σύστημα στο δελτίο: διαλέγεις πόσα θέλεις να πιάσεις (π.χ. 3/5)· ένα ή περισσότερα μαζί. Όλα (5/5) = απλό δελτίο. */
+const nCk = (n, k) => {let r = 1; for (let i = 1; i <= k; i++) r = r * (n - k + i) / i; return Math.round(r)};
+function symSum(o, K){const e = [1]; for (const x of o) for (let i = e.length; i > 0; i--) e[i] = (e[i] || 0) + e[i-1] * x; return K.reduce((t, k) => t + (e[k] || 0), 0)}   // άθροισμα αποδόσεων όλων των στηλών
+const slipK = n => {const K = (S.slipK || []).filter(k => k >= 2 && k <= n); return K.length ? K : [n]};
+const isSys = (n, K) => n > 2 && !(K.length === 1 && K[0] === n);
+function sysPick(n, K){return n < 3 ? '' : `<div class="lg" style="margin:12px 0 6px">Σύστημα · διάλεξε ένα ή περισσότερα</div><div class="sysk">${Array.from({length: n - 1}, (_, i) => n - i).map(k => `<button data-sk="${k}" aria-pressed="${K.includes(k)}"><b>${k}/${n}</b><small>${k === n ? 'όλα σωστά' : nCk(n, k) + ' στήλες'}</small></button>`).join('')}</div>`}
+function sysOut(sel, K, st){const n = sel.length, up = sel.map(s => s.o).sort((x, y) => x - y), dn = [...up].reverse(), mn = Math.min(...K), R = [];
+  for (let h = n; h >= mn && R.length < 6; h--){const a = symSum(up.slice(0, h), K) * st, b = symSum(dn.slice(0, h), K) * st; R.push(`<div class="kv"><span>${h === n ? 'Όλα σωστά' : h + ' σωστά'}</span><b>${f2(a)}${f2(a) === f2(b) ? '' : ' – ' + f2(b)} €</b></div>`)}
+  return `<div class="lg" style="margin-top:10px">Τι παίρνεις</div>${R.join('')}`}
 function renderSlip(){
-  const sel = S.slip, tot = sel.reduce((x,s) => x*s.o, 1), H = [];
+  const sel = S.slip, tot = sel.reduce((x,s) => x*s.o, 1), H = [], n = sel.length, K = slipK(n), Y = isSys(n, K), cols = K.reduce((t, k) => t + nCk(n, k), 0);
   H.push(scanBox());
   H.push(`<h2>Νέο δελτίο</h2><div class="sec" style="margin:0">${sel.length ? sel.map((s,i) => `<div class="sl"><div><b>${cTxt(s.d, s.c)}</b> ${esc(s.h)} – ${esc(s.a)}<div class="lg">${esc(dayLbl(s.d))} ${esc(s.t)} · <b>${esc(PK[s.k]||s.k)}</b></div></div><b>${f2(s.o)}</b><button class="rm" data-rm="${i}">✕</button></div>`).join('')
-    + `<div class="kv" style="margin-top:8px"><span>Ποσό</span><span><input class="num" id="stake" type="number" min="0.5" step="0.5" value="${S.stake}"> €</span></div><div class="kv"><span>Συνολική απόδοση</span><b>${f2(tot)}</b></div><div class="kv"><span>Πιθανό κέρδος (όλα σωστά)</span><b>${f2(tot*S.stake)} €</b></div>${sysTable(sel, S.stake)}
+    + sysPick(n, K) + (Y ? `<div class="kv" style="margin-top:10px"><span>Ποσό ανά στήλη</span><span><input class="num" id="stakeC" type="number" min="0.05" step="0.05" value="${S.stakeC}"> €</span></div><div class="kv"><span>${cols} ${cols === 1 ? 'στήλη' : 'στήλες'} · πληρώνεις</span><b>${f2(cols * S.stakeC)} €</b></div>${sysOut(sel, K, S.stakeC)}`
+    : `<div class="kv" style="margin-top:8px"><span>Ποσό</span><span><input class="num" id="stake" type="number" min="0.5" step="0.5" value="${S.stake}"> €</span></div><div class="kv"><span>Συνολική απόδοση</span><b>${f2(tot)}</b></div><div class="kv"><span>Πιθανό κέρδος (όλα σωστά)</span><b>${f2(tot*S.stake)} €</b></div>`) + `
     <div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="save">Αποθήκευση δελτίου</button><button class="btn g" id="clr">Άδειασμα</button></div>`
     : '<div class="why">Άδειο. Πρόσθεσε επιλογές από τις αποδόσεις μέσα σε κάθε αγώνα, ή με τον κωδικό:</div>'}
     <div class="tools" style="margin-top:10px"><input type="search" id="addc" placeholder="Κωδικός αγώνα (π.χ. 561)" inputmode="numeric"><button class="btn g" id="addgo">Άνοιγμα</button></div></div>`);
@@ -923,7 +925,7 @@ function renderSlip(){
   if (!S.slips.length) H.push('<div class="empty">Δεν έχεις αποθηκευμένα δελτία.</div>');
   for (const [i, sl] of S.slips.entries()){
     const st = sl.sel.map(selState), won = st.filter(x => x.st === 'won' || x.st === 'void').length, lost = st.filter(x => x.st === 'lost').length, T = sl.sel.reduce((x,s,j) => x*(st[j].st === 'void' ? 1 : s.o), 1);
-    const xs = sl.sk ? xSysState(sl.sel, (s, j) => ({won: 'hit', void: 'void', lost: 'miss'})[st[j].st] || 'wait') : null;
+    const xs = sl.sk ? xSysState(sl.sel, (s, j) => ({won: 'hit', void: 'void', lost: 'miss'})[st[j].st] || 'wait', sl.ks) : null;
     const status = xs ? (xs.ko > sl.sel.length - sl.sk ? '<span class="lost">Χαμένο</span>' : xs.done ? '<span class="won">Κερδισμένο</span>' : st.some(x => x.st === 'live') ? '<span class="live">Live</span>' : 'Σε αναμονή') + ` · ${xs.ok}/${sl.sel.length} σωστά` : lost ? '<span class="lost">Χαμένο</span>' : won === sl.sel.length ? '<span class="won">Κερδισμένο</span>' : st.some(x => x.st === 'live') ? (st.every(x => x.st === 'won' || x.st === 'void' || (x.st === 'live' && x.ok)) ? '<span class="live">Live · κερδίζει τώρα</span>' : '<span class="live">Live</span>') : 'Σε αναμονή';
     H.push(`<div class="sec" style="margin:8px 0"><div class="kv"><b>${esc(sl.name)}</b><span>${status}</span></div>${sl.sel.map((s,j) => {const x = st[j]; return `<div class="sl" style="grid-template-columns:1fr auto auto"><div>${s.c ? `<b class="kd">${cTxt(s.d, s.c)}</b> ` : ''}${esc(s.h)} – ${esc(s.a)}<div class="lg">${esc(PK[s.k]||s.k)} · ${f2(s.o)}</div></div><span class="${x.st==='won'?'won':x.st==='lost'?'lost':x.st==='live'?'live':x.st==='void'?'off':''}">${x.sc||esc(s.t)}</span><span>${x.st==='won'?'✓':x.st==='lost'?'✗':x.st==='live'?(x.ok?'✓?':'…'):''}</span></div>`}).join('')}
       ${xs ? `<div class="kv"><span>Σύστημα ${esc(sl.sys)} · ${sl.cols} στήλες × ${f2(sl.stake)}€ = ${f2(sl.cols * sl.stake)}€</span><b>${xs.ok >= sl.sk ? 'επιστροφή ' + f2(xs.ret * sl.stake) + ' €' : ''}</b></div>` : sl.sys ? `<div class="kv"><span>Σύστημα ${esc(sl.sys)} · ποσό ${f2(sl.stake)}€</span><b>${sl.pot ? 'έως ' + f2(sl.pot) + ' €' : ''}</b></div>` : `<div class="kv"><span><input class="num" data-sstake="${i}" type="number" min="0.5" step="0.5" value="${sl.stake}"> € × ${f2(T)}</span><b>${f2(sl.stake*T)} €</b></div>`}${sl.co ? `<div class="lg">${esc(sl.co)} · από φωτογραφία</div>` : ''}<button class="btn g" data-del="${i}" style="margin-top:6px">Διαγραφή</button></div>`);
@@ -1307,8 +1309,9 @@ document.addEventListener('click', e => {
   if (b.dataset.ownst != null){const i = +b.dataset.ownst; S.ownSt = S.ownSt === i ? null : i; return openMatch(S.open.d, S.open.c, true)}
   if (b.dataset.add){addSel(S.open.d, S.open.c, b.dataset.add); return openMatch(S.open.d, S.open.c, true)}
   if (b.dataset.rm){S.slip.splice(+b.dataset.rm, 1); ls.set('slip', S.slip); return render()}
+  if (b.dataset.sk){const n = S.slip.length, k = +b.dataset.sk; let K = slipK(n); K = K.includes(k) ? K.filter(x => x !== k) : k === n || (K.length === 1 && K[0] === n) ? [k, ...(k === n ? K : [])] : [...K, k]; S.slipK = K.sort((x, y) => y - x); ls.set('slipK', S.slipK); return renderSlip()}
   if (b.dataset.del){if (confirm('Διαγραφή του δελτίου;')){S.slips.splice(+b.dataset.del, 1); ls.set('slips', S.slips); pushSync(); render()} return}
-  if (b.id === 'save'){S.slips.unshift({name:'Δελτίο ' + new Date().toLocaleString('el-GR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}), at:Date.now(), stake:S.stake, sel:S.slip}); S.slip = []; ls.set('slips', S.slips); ls.set('slip', S.slip); pushSync(); toast('Το δελτίο αποθηκεύτηκε'); return render()}
+  if (b.id === 'save'){S.slips.unshift({name:'Δελτίο ' + new Date().toLocaleString('el-GR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}), at:Date.now(), stake:S.stake, sel:S.slip, ...(n => {const K = slipK(n); return isSys(n, K) ? {stake: S.stakeC, sys: K.map(k => k + '/' + n).join(', '), sk: Math.min(...K), ks: K, cols: K.reduce((t, k) => t + nCk(n, k), 0)} : {}})(S.slip.length)}); S.slip = []; S.slipK = []; ls.set('slipK', []); ls.set('slips', S.slips); ls.set('slip', S.slip); pushSync(); toast('Το δελτίο αποθηκεύτηκε'); return render()}
   if (b.id === 'pon') return pushOn();
   if (b.id === 'poff') return pushOff();
   if (b.id === 'ptest'){(async () => {const reg = await swReg(); const sub = reg && await reg.pushManager.getSubscription(); if (!sub) return toast('Οι ειδοποιήσεις δεν είναι ενεργές σε αυτή τη συσκευή');
@@ -1319,6 +1322,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   if (e.target.id === 'lgq'){S.lgq = e.target.value; const L = $('lgList'); if (L) L.innerHTML = lgBrowseList(); return}
   if (e.target.id === 'q'){S.q = e.target.value; const p = e.target.selectionStart; renderGames(); const q = $('q'); q.focus(); q.setSelectionRange(p, p)}
+  if (e.target.id === 'stakeC'){S.stakeC = Math.max(0.05, +e.target.value || 0.05); ls.set('stakeC', S.stakeC); renderSlip(); $('stakeC').focus(); return}
   if (e.target.id === 'stake'){S.stake = Math.max(0.5, +e.target.value || 0.5); ls.set('stake', S.stake); const p = e.target.selectionStart; renderSlip(); const s = $('stake'); s.focus()}
 });
 document.addEventListener('change', e => {if (e.target.id === 'scanf' && e.target.files && e.target.files[0]) return scanFile(e.target.files[0]);
