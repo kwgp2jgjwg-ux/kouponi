@@ -78,15 +78,16 @@ add(cpm < 60 ? 'ok' : 'bad', 'Κουπόνι ΟΠΑΠ (χωρίς υπολογι
   chk(!dupl.length, 'Κάθε αγώνας εμφανίζεται μία φορά', dupl.slice(0, 15).join('\n'));
 
   /* 3. Κανόνες επιλογών */
+  const OLDL = a => a && a.lk && a.lk < '2026-12-28T13';   // κλείδωσε πριν αλλάξουν τα όρια (28/12)
   const bad13 = [], badDC = [], badOdds = [];
   for (const d of days) for (const m of D.cp[d].matches || []){ const p = f('pick')(d, m), a = p.a; if (!a || !a.pick) continue; const P = f('probs')(a);
     if (!a.lk && p.play && p.o && p.o < MINK(p.k)) bad13.push(m.c + ' ' + m.h + ' ' + p.k + ' ' + p.o);
     if (['1Χ','Χ2','12'].includes(a.pick) && P && Math.max(P['1'], P['2']) >= .70) badDC.push(m.c + ' ' + m.h + '–' + m.a + ' ' + a.pick + ' (νίκη ' + Math.round(Math.max(P['1'],P['2'])*100) + '%)') }
   chk(!bad13.length, 'Καμία πρόταση κάτω από την ελάχιστη απόδοση (νίκη 1.20, τα άλλα 1.30)', bad13.join('\n'));
   chk(!badDC.length, 'Καθαρό φαβορί (70%+) παίρνει νίκη, όχι διπλή ευκαιρία', badDC.join('\n'));
-  { // Νέα μέθοδος (23/12): 65% αποδόσεις ΟΠΑΠ + 35% ανάλυση· όρια νίκη 60 / ΔΕ 80 / Over 62 / GG 66· όχι «καλή φόρμα → νίκη»
+  { // Νέα μέθοδος (23/12): 65% αποδόσεις ΟΠΑΠ + 35% ανάλυση· όρια νίκη 66 / ΔΕ 80 / Over 62 / Under 68 / GG 66 (28/12)· όχι «καλή φόρμα → νίκη»
     const me = [], ne = [], fe = [], le = [], se = []; let nm = 0, nsg = 0;
-    const NEED = k => ['1','2'].includes(k) ? .60 : ['1Χ','Χ2'].includes(k) ? .80 : ['GG','NG'].includes(k) ? .66 : .62;
+    const NEED = (k, a) => ['1','2'].includes(k) ? (OLDL(a) ? .60 : .66) : k === 'Under 2.5' ? (OLDL(a) ? .62 : .68) : ['1Χ','Χ2'].includes(k) ? .80 : ['GG','NG'].includes(k) ? .66 : .62;
     for (const d of days) for (const m of D.cp[d].matches || []){ const a = (D.sb[d] || {})[m.c]; if (!a || !a.p || f('started')(d, m)) continue;
       if (a.fav) fe.push(`${m.c} ${m.h}–${m.a}: παλιός κανόνας «δυνατό φαβορί»`);
       const o = m.o || [];
@@ -94,13 +95,13 @@ add(cpm < 60 ? 'ok' : 'bad', 'Κουπόνι ΟΠΑΠ (χωρίς υπολογι
         if (!a.mix || !a.pa) me.push(`${m.c} ${m.h}–${m.a}: χωρίς συνδυασμό με τις αποδόσεις`);
         else { nm++; const s0 = o.reduce((x, y) => x + 1 / y, 0);
           ['1','Χ','2'].forEach((k, i) => { const want = .65 * (1 / o[i] / s0) + .35 * a.pa[k]; if (Math.abs(want - a.p[k]) > .05) me.push(`${m.c} ${m.h}–${m.a} ${k}: ${Math.round(a.p[k]*100)}% αντί ~${Math.round(want*100)}%`) }) } }
-      if (a.pick){ const P = f('probs')(a), pk = P && P[a.pick]; if (pk == null || Math.round(pk * 100) < Math.round(NEED(a.pick) * 100)) ne.push(`${m.c} ${m.h}–${m.a}: ${a.pick} ${pk == null ? '?' : Math.round(pk*100) + '%'} κάτω από το όριο`) }
+      if (a.pick){ const P = f('probs')(a), pk = P && P[a.pick]; if (pk == null || Math.round(pk * 100) < Math.round(NEED(a.pick, a) * 100)) ne.push(`${m.c} ${m.h}–${m.a}: ${a.pick} ${pk == null ? '?' : Math.round(pk*100) + '%'} κάτω από το όριο`) }
       const ls = a.ls || {};
       if (ls.o && Math.round(ls.o[0] * 100) < 62) le.push(`${m.c} Over ${Math.round(ls.o[0]*100)}%`);
       if (ls.gg && Math.round(ls.gg[0] * 100) < 66) le.push(`${m.c} Γκολ-Γκολ ${Math.round(ls.gg[0]*100)}%`);
       if (a.sg){ nsg++; const [k, p, od] = a.sg; if (!['1Χ','Χ2'].includes(k) || Math.round(p * 100) < 80 || !(od >= 1.10 && od < 1.30)) se.push(`${m.c} ${m.h}–${m.a}: ${k} ${Math.round(p*100)}% @${od}`) } }
     chk(!me.length, `Πιθανότητες: 65% αποδόσεις ΟΠΑΠ + 35% ανάλυση (${nm} αγώνες)`, me.slice(0, 20).join('\n'));
-    chk(!ne.length, 'Κάθε πρόταση πιάνει το όριό της (νίκη 60%, διπλή ευκαιρία 80%, Over 62%, Γκολ-Γκολ 66%)', ne.slice(0, 20).join('\n'));
+    chk(!ne.length, 'Κάθε πρόταση πιάνει το όριό της (νίκη 66%, διπλή ευκαιρία 80%, Over 62%, Under 68%, Γκολ-Γκολ 66%)', ne.slice(0, 20).join('\n'));
     chk(!fe.length, 'Κανένας παλιός κανόνας «καλή φόρμα → νίκη»', fe.join('\n'));
     chk(!le.length, 'Λίστες: Over 2.5 με 62%+, Γκολ-Γκολ με 66%+', le.join('\n'));
     chk(!se.length, `🛡️ Το σήμα 🛡️ μόνο σε διπλή ευκαιρία 80%+ με απόδοση 1.10–1.29 (${nsg})`, se.join('\n')) }
@@ -108,7 +109,7 @@ add(cpm < 60 ? 'ok' : 'bad', 'Κουπόνι ΟΠΑΠ (χωρίς υπολογι
   /* 4. Οι 4 γραμμές κάθε αγώνα (νίκη, διπλή, Over/Under, Γκολ-Γκολ): σωστές και ίδιες σε φύλλο, γραμμή αγώνα, λίστες, προτάσεις */
   const save = {flt: S.flt, gView: S.gView, onlyCp: S.onlyCp, q: S.q, day: S.day}; S.onlyCp = false; S.q = '';
   { const le = [], te = [], pe = []; let nL = 0, nOk = 0;
-    const NEEDX = {w: 60, d: 80, o: 62, g: 66}; const MINX = {w: 1.20, d: 1.30, o: 1.30, g: 1.30};
+    const NEEDX = (x, k, a) => x === 'w' ? (OLDL(a) ? 60 : 66) : k === 'Under 2.5' ? (OLDL(a) ? 62 : 68) : {d: 80, o: 62, g: 66}[x]; const MINX = {w: 1.20, d: 1.30, o: 1.30, g: 1.30};
     for (const d of days){ S.day = d; const TAB = {};
       { S.flt = 'play'; S.gView = ''; const Q = f('rowsFor')(d), rows = [...Q.R, ...Q.done]; TAB.play = rows;
         for (const l of [Q.R, Q.done]) l.forEach((r, i) => { if (i && r.m.t < l[i-1].m.t) te.push(`${d} Προτάσεις: ${r.m.c} λάθος σειρά ώρας`); if (f('isOver')(d, r.m) !== (l === Q.done)) te.push(`${d} Προτάσεις: ${r.m.c} σε λάθος λίστα (τελειωμένα / προτάσεις)`) });
@@ -124,7 +125,7 @@ add(cpm < 60 ? 'ok' : 'bad', 'Κουπόνι ΟΠΑΠ (χωρίς υπολογι
           for (const x of ['w', 'd', 'o', 'g']){ const v = L[x]; if (!v){ le.push(`${m.c}: λείπει η γραμμή ${x}`); continue }
             if (v.k !== want[x]) le.push(`${m.c} ${x}: ${v.k} αντί για ${want[x]}`);
             const o = EST(O, v.k);
-            if (v.ok && (Math.round(v.p * 100) < NEEDX[x] || (!a.lk && (!o || o < MINX[x])))) le.push(`${m.c} ${x}: ✅ ${v.k} ${Math.round(v.p*100)}% @${o} χωρίς να περνά τον κανόνα`);
+            if (v.ok && (Math.round(v.p * 100) < NEEDX(x, v.k, a) || (!a.lk && (!o || o < MINX[x])))) le.push(`${m.c} ${x}: ✅ ${v.k} ${Math.round(v.p*100)}% @${o} χωρίς να περνά τον κανόνα`);
             if (v.ok) nOk++;
             if (v.sg && !(x === 'd' && Math.round(v.p * 100) >= 80)) le.push(`${m.c}: 🛡️ σε λάθος γραμμή`) }
           // κύρια πρόταση (δελτίο, ειδοποίηση) = η πρώτη ✅ (νίκη → γκολ → διπλή)
@@ -482,6 +483,9 @@ add(cpm < 60 ? 'ok' : 'bad', 'Κουπόνι ΟΠΑΠ (χωρίς υπολογι
       if (T.N !== n || T.W !== w) ae2.push(`${v}: το κουτί λέει ${T.W}/${T.N}, η λίστα ${w}/${n}`);
       if (!txt.includes(T.N ? `${T.W} στις ${T.N}` : 'καμία')) ae2.push(`${v}: το κουτί δεν δείχνει ${T.W} στις ${T.N}`) }
     Object.assign(S, sv); try{ f('renderGames')() }catch(e){}
+    { const q = (h, a) => ({t: '17:00', h, a}), sm = f('resSame');   // διαφορετικοί αγώνες με κοινή λέξη μένουν και οι δύο· ο ίδιος αγώνας γραμμένος αλλιώς μία φορά
+      if (sm(q('Σλάου Τάουν', 'Μεϊντενχέντ Γιουνάιτεντ'), q('Μάλβερν Τάουν', 'Εβεσαμ Γιουνάιτεντ')) || sm(q('Μακάμπι Νετάνια', 'Χάποελ Κφαρ Σάμπα'), q('Ιρόνι Μοντίν', 'Χάποελ Ραμάτ Γκαν'))) ae2.push('κρύβει διαφορετικούς αγώνες με κοινή λέξη στο όνομα');
+      if (!sm(q('Λούτον', 'Μπρόμλεϊ'), q('Λούτον Τάουν', 'Μπρόμλεϊ')) || !sm(q('Κλαμπ Μπριζ', 'Γάνδη'), q('Μπριζ', 'Γάνδη'))) ae2.push('δείχνει δύο φορές τον ίδιο αγώνα') }
     chk(!ae2.length, `Απολογισμός: SmartBet / Χ / AI απλή μορφή, μόνο τελειωμένοι, κάθε αγώνας μία φορά, σωστά ✓/✗ (${nm2} αγώνες)`, ae2.slice(0, 20).join('\n')) }
   { // Απολογισμός: καμία ✅ (SmartBet ή AI) κάτω από την ελάχιστη απόδοση (νίκη 1.20, τα άλλα 1.30) ή χωρίς απόδοση δεν μετράει
     const re = []; let nr = 0;
@@ -492,7 +496,7 @@ add(cpm < 60 ? 'ok' : 'bad', 'Κουπόνι ΟΠΑΠ (χωρίς υπολογι
     chk(!aiBad.length, `Απολογισμός: καμία ✅ κάτω από την ελάχιστη απόδοση (${nr} ✅)`, aiBad.slice(0, 20).join('\n'));
     const sbOld = re.filter(r => !r.includes('AI ✅')); if (sbOld.length) add('warn', `Απολογισμός: ${sbOld.length} παλιές ✅ του SmartBet χωρίς απόδοση 1.30+ δεν μετρούν`, sbOld.slice(0, 20).join('\n')) }
   add(!ae.length ? 'ok' : 'warn', `AI ανά αγώνα (όσοι δεν άρχισαν, σήμερα και αύριο): ${nai} γνώμες, ${nna} χωρίς στοιχεία, ${days.reduce((n, d) => n + (D.cp[d].matches || []).filter(m => !f('started')(d, m) && !f('aiOf')(d, m)).length, 0)} δεν έχουν βγει ακόμη` + (ae.length ? ` · ${ae.length} παλιές` : ''), ae.slice(0, 20).join('\n'));
-  chk(!ag.length, `AI ανά αγώνα: 4 γραμμές με τα ίδια όρια και την ίδια ελάχιστη απόδοση (${nai} γνώμες)`, ag.join('\n'));
+  chk(!ag.length, `AI ανά αγώνα: 4 γραμμές με τα όριά του και την ελάχιστη απόδοση (${nai} γνώμες)`, ag.join('\n'));
   const fe = [];
   for (const d of days){ const F = (D.aifav || {})[d]; if (!F) continue;
     for (const e of F.play || []){ if ((e.v || 0) < 7 && !f('started')(d, {t: e.t})) fe.push(d + ' ' + e.c + ' παλιά γνώμη'); }
