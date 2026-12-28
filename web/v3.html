@@ -1317,7 +1317,7 @@ document.addEventListener('click', e => {
   if (b.id === 'ptest'){(async () => {const reg = await swReg(); const sub = reg && await reg.pushManager.getSubscription(); if (!sub) return toast('Οι ειδοποιήσεις δεν είναι ενεργές σε αυτή τη συσκευή');
     await pushSync(); try{const r = await fetch('in/subtest', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({sub: sub.toJSON()})}); const j = await r.json(); toast(r.ok ? 'Κλείσε την οθόνη, έρχεται σε 30 δευτερόλεπτα' : (j.err || 'Δεν έγινε'))}catch(e){toast('Δεν υπάρχει σύνδεση')}})(); return}
   if (b.id === 'clr'){S.slip = []; ls.set('slip', S.slip); return render()}
-  if (b.id === 'addgo'){const c = $('addc').value.trim(); for (const d of days()) if ((D.cp[d]?.matches||[]).some(m => String(m.c) === c)) return openMatch(d, c); return toast('Δεν βρέθηκε αγώνας με κωδικό ' + c)}
+  if (b.id === 'addgo'){const c = $('addc').value.trim(); const ds = days(), t = ymd(0); for (const d of [...ds.filter(d => d >= t), ...ds.filter(d => d < t).reverse()]){const m = (D.cp[d]?.matches||[]).find(m => !isX(m) && String(kOf(m)) === c); if (m) return openMatch(d, m.c)} return toast('Δεν βρέθηκε αγώνας με κωδικό ' + c)}
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'lgq'){S.lgq = e.target.value; const L = $('lgList'); if (L) L.innerHTML = lgBrowseList(); return}
