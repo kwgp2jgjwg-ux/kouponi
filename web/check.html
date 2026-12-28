@@ -159,10 +159,12 @@ add(cpm < 60 ? 'ok' : 'bad', 'Κουπόνι ΟΠΑΠ (χωρίς υπολογι
     { // Προτάσεις / Νίκες / Γκολ ανά πρωτάθλημα: κάθε αγώνας στο πρωτάθλημά του μία φορά, δυνατές (✅ SmartBet 70%+) πάνω με χρυσό (26/12)
       const ge = []; let ng = 0, ns = 0; const lg0 = S.lgO;
       for (const d of f('days')()) for (const [flt, gv] of [['play', ''], ['win', ''], ['goals', 'over'], ['goals', 'gg']]){ S.flt = flt; S.gView = gv; S.day = d;
-        const R = f('rowsFor')(d).R, P = R.filter(r => r.sec == null), nm = `${d} ${flt} ${gv}`; if (!R.length) continue;
+        const R0 = f('rowsFor')(d).R, R = R0.filter(r => r.sec !== 'w'), W5 = R0.filter(r => r.sec === 'w'), P = R.filter(r => r.sec == null), nm = `${d} ${flt} ${gv}`; if (!R0.length) continue;
         const str = P.filter(r => (r.ps || [r.ln]).some(v => v.ok && Math.round(v.p * 100) >= 70)).map(r => r.m.c).sort().join();
         S.lgO = {}; for (const r of P) S.lgO[r.m.l] = true; S.lgO['🟡'] = true;
-        const e = W.document.createElement('div'); e.innerHTML = f('grpHtml')(d, R); const cd = x => x.dataset.open.split('|')[1];
+        const e = W.document.createElement('div'); e.innerHTML = f('grpHtml')(d, R0); const cd = x => x.dataset.open.split('|')[1];
+        { const h = [...e.querySelectorAll('h2')].find(x => x.textContent.startsWith('Νίκες από 1.50')), l = h && h.nextElementSibling, got = l ? [...l.querySelectorAll('.tpr')].map(cd) : [];   // η χωριστή λίστα ελέγχεται μόνη της
+          if (got.join() !== W5.map(r => String(r.m.c)).join()) ge.push(`${nm}: Νίκες από 1.50 [${got}] αντί [${W5.map(r => r.m.c)}]`); if (l) l.remove() }
         const top = [...e.querySelectorAll('.tpr')].map(cd), inL = [...e.querySelectorAll('.lgb .gc')].map(cd), gold = [...e.querySelectorAll('.lgb .gc.stg')].map(cd);
         if (top.map(Number).sort().join() !== str.split(',').filter(Boolean).map(Number).sort().join()) ge.push(`${nm}: δυνατές [${top}] αντί [${str}]`);
         if (gold.slice().sort().join() !== top.slice().sort().join()) ge.push(`${nm}: χρυσό [${gold}] αντί [${top}]`);
