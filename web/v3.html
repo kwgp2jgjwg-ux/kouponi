@@ -514,7 +514,7 @@ function dlLeg(d, l){const m = mFind(d, l.c), v = m && live(d, m);
   if ((v && (v.st === 'post' || v.st === 'canc')) || l.off) return {ok: 'void', sc: ''};
   if (v && v.st === 'fin' && v.hg != null) return {ok: settle(l.k, v.hg, v.ag), sc: `${v.hg}-${v.ag}`};
   const q = l.sc || (((D.arch || {})[d] || {})[m ? m.c : l.c] || {}).s; if (q) return {ok: settle(l.k, q[0], q[1]), sc: q.join('-')};
-  return {ok: null, sc: v && v.st !== 'sched' && !OFF[v.st] && v.hg != null ? `${v.hg}-${v.ag}` : '', live: !!(v && (v.st === 'live' || v.st === 'ht'))}}
+  return {ok: early(l.k, v) ? true : null, sc: v && v.st !== 'sched' && !OFF[v.st] && v.hg != null ? `${v.hg}-${v.ag}` : '', live: !!(v && (v.st === 'live' || v.st === 'ht'))}}
 const dlRes = J => J.some(x => x.ok === false) ? 'lost' : J.length && J.every(x => x.ok === true || x.ok === 'void') && J.some(x => x.ok === true) ? 'won' : J.length && J.every(x => x.ok === 'void') ? 'void' : 'wait';
 // Καρτέλα «Δελτίο ημέρας» μέσα στις Προτάσεις: σημερινό, απολογισμός, προηγούμενες μέρες (όπως το Χ ημέρας). Χωρίς ευρώ
 function dlCard(x){return `<div class="sec" style="margin:8px 0"><div class="kv"><b>${esc(xDay(x.d))}</b>${x.r === 'won' ? '<b class="won">✓ πέρασε</b>' : x.r === 'lost' ? '<b class="lost">✗ χάθηκε</b>' : x.r === 'void' ? '<span>ακυρώθηκε</span>' : '<span>περιμένει</span>'}</div>${x.L.legs.map((l, i) => {const j = x.J[i], m = mFind(x.d, l.c);
@@ -903,11 +903,13 @@ function badge(){const n = S.slip.length; $('slipn').hidden = !n; $('slipn').tex
 function settle(k, h, a){const t = h + a, R = h > a ? '1' : h < a ? '2' : 'Χ';
   const M = {'1':R==='1','Χ':R==='Χ','2':R==='2','1Χ':R!=='2','Χ2':R!=='1','12':R!=='Χ','Over 1.5':t>1,'Under 1.5':t<2,'Over 2.5':t>2,'Under 2.5':t<3,'Over 3.5':t>3,'Under 3.5':t<4,'GG':h>0&&a>0,'NG':!(h>0&&a>0),
     'Γκολ 0-1':t<=1,'Γκολ 2-3':t>=2&&t<=3,'Γκολ 4-6':t>=4&&t<=6,'Γκολ 7+':t>=7}; return k in M ? M[k] : null}
+// Κέρδισε πριν τη λήξη (31/12): Over και Γκολ-Γκολ δεν αλλάζουν πια μόλις πιαστούν. Μόνο μέχρι το 90΄: τα γκολ της παράτασης δεν μετράνε
+const early = (k, l) => !!l && (l.st === 'live' || l.st === 'ht') && l.hg != null && (parseInt(l.min) || 0) <= 90 && (/^Over /.test(k) || k === 'GG' || k === 'Γκολ 7+') && settle(k, l.hg, l.ag) === true;
 function selState(s){const m = mFind(s.d, s.c); const l = m && live(s.d, m); if (!l || l.st === 'sched') return {st:'wait'};
   if (l.st === 'post' || l.st === 'canc') return {st:'void', sc: OFF[l.st] + ' · 1.00'};   // κανόνας ΟΠΑΠ: μετράει με απόδοση 1.00
   if (l.st === 'abn') return {st:'wait', sc: OFF.abn};
   const ok = settle(s.k, l.hg, l.ag); if (l.st === 'fin') return {st: ok === null ? 'wait' : ok ? 'won' : 'lost', sc:`${l.hg}-${l.ag}`};
-  return {st:'live', sc:`${l.hg}-${l.ag} ${l.st==='ht'?'ημ.':mn(l.min)}`, ok}}
+  return {st: early(s.k, l) ? 'won' : 'live', sc:`${l.hg}-${l.ag} ${l.st==='ht'?'ημ.':mn(l.min)}`, ok}}
 // σύστημα: όλες οι στήλες k από n· κέρδος αν χαθούν 0, 1 ή 2
 function combos(a, k){const out = []; (function go(i, c){if (c.length === k){out.push(c.slice()); return} for (let j = i; j < a.length; j++){c.push(a[j]); go(j+1, c); c.pop()}})(0, []); return out}
 /* Σύστημα στο δελτίο: διαλέγεις πόσα θέλεις να πιάσεις (π.χ. 3/5)· ένα ή περισσότερα μαζί. Όλα (5/5) = απλό δελτίο. */
@@ -919,6 +921,12 @@ function sysPick(n, K){return n < 3 ? '' : `<div class="lg" style="margin:12px 0
 function sysOut(sel, K, st){const n = sel.length, up = sel.map(s => s.o).sort((x, y) => x - y), dn = [...up].reverse(), mn = Math.min(...K), R = [];
   for (let h = n; h >= mn && R.length < 6; h--){const a = symSum(up.slice(0, h), K) * st, b = symSum(dn.slice(0, h), K) * st; R.push(`<div class="kv"><span>${h === n ? 'Όλα σωστά' : h + ' σωστά'}</span><b>${f2(a)}${f2(a) === f2(b) ? '' : ' – ' + f2(b)} €</b></div>`)}
   return `<div class="lg" style="margin-top:10px">Τι παίρνεις</div>${R.join('')}`}
+// Σύστημα σε δελτίο από φωτογραφία (31/12): διαβάζει το «4/5+5/5» που γράφει το δελτίο. Το ποσό είναι όλο το δελτίο ή ανά στήλη: όποιο βγάζει το «έως» που γράφει
+function sysOf(sl){if (sl.sk || !sl.sys) return sl;
+  const n = sl.sel.length, F = [...String(sl.sys).matchAll(/(\d+)\s*\/\s*(\d+)/g)], K = [...new Set(F.map(f => +f[1]))].sort((x, y) => y - x);
+  if (!F.length || F.some(f => +f[2] !== n || +f[1] < 1 || +f[1] > n) || (K.length === 1 && K[0] === n)) return K.length === 1 && K[0] === n ? {...sl, sys: null} : sl;
+  const cols = K.reduce((t, k) => t + nCk(n, k), 0), full = symSum(sl.sel.map(x => x.o), K), near = x => Math.abs(x - sl.pot) <= Math.max(.05, sl.pot * .03), per = sl.pot && !near(full * sl.stake / cols) && near(full * sl.stake);
+  return {...sl, sk: Math.min(...K), ks: K, cols, stake: per ? sl.stake : sl.stake / cols, unsure: !!sl.pot && !per && !near(full * sl.stake / cols)}}
 function renderSlip(){
   const sel = S.slip, tot = sel.reduce((x,s) => x*s.o, 1), H = [], n = sel.length, K = slipK(n), Y = isSys(n, K), cols = K.reduce((t, k) => t + nCk(n, k), 0);
   H.push(scanBox());
@@ -930,12 +938,13 @@ function renderSlip(){
     <div class="tools" style="margin-top:10px"><input type="search" id="addc" placeholder="Κωδικός αγώνα (π.χ. 561)" inputmode="numeric"><button class="btn g" id="addgo">Άνοιγμα</button></div></div>`);
   H.push(`<h2>Τα δελτία μου (${S.slips.length})</h2>`);
   if (!S.slips.length) H.push('<div class="empty">Δεν έχεις αποθηκευμένα δελτία.</div>');
-  for (const [i, sl] of S.slips.entries()){
+  for (const [i, sl0] of S.slips.entries()){
+    const sl = sysOf(sl0);
     const st = sl.sel.map(selState), won = st.filter(x => x.st === 'won' || x.st === 'void').length, lost = st.filter(x => x.st === 'lost').length, T = sl.sel.reduce((x,s,j) => x*(st[j].st === 'void' ? 1 : s.o), 1);
     const xs = sl.sk ? xSysState(sl.sel, (s, j) => ({won: 'hit', void: 'void', lost: 'miss'})[st[j].st] || 'wait', sl.ks) : null;
-    const status = xs ? (xs.ko > sl.sel.length - sl.sk ? '<span class="lost">Χαμένο</span>' : xs.done ? '<span class="won">Κερδισμένο</span>' : st.some(x => x.st === 'live') ? '<span class="live">Live</span>' : 'Σε αναμονή') + ` · ${xs.ok}/${sl.sel.length} σωστά` : lost ? '<span class="lost">Χαμένο</span>' : won === sl.sel.length ? '<span class="won">Κερδισμένο</span>' : st.some(x => x.st === 'live') ? (st.every(x => x.st === 'won' || x.st === 'void' || (x.st === 'live' && x.ok)) ? '<span class="live">Live · κερδίζει τώρα</span>' : '<span class="live">Live</span>') : 'Σε αναμονή';
+    const status = xs ? (xs.ko > sl.sel.length - sl.sk ? '<span class="lost">Χαμένο</span>' : xs.done ? '<span class="won">Κερδισμένο</span>' : st.some(x => x.st === 'live') ? '<span class="live">Live</span>' : 'Σε αναμονή') + ` · ${xs.ok}/${sl.sel.length} σωστά` : sl.sys ? `Σύστημα · ${won}/${sl.sel.length} σωστά` : lost ? '<span class="lost">Χαμένο</span>' : won === sl.sel.length ? '<span class="won">Κερδισμένο</span>' : st.some(x => x.st === 'live') ? (st.every(x => x.st === 'won' || x.st === 'void' || (x.st === 'live' && x.ok)) ? '<span class="live">Live · κερδίζει τώρα</span>' : '<span class="live">Live</span>') : 'Σε αναμονή';
     H.push(`<div class="sec" style="margin:8px 0"><div class="kv"><b>${esc(sl.name)}</b><span>${status}</span></div>${sl.sel.map((s,j) => {const x = st[j]; return `<div class="sl" style="grid-template-columns:1fr auto auto"><div>${s.c ? `<b class="kd">${cTxt(s.d, s.c)}</b> ` : ''}${esc(s.h)} – ${esc(s.a)}<div class="lg">${esc(PK[s.k]||s.k)} · ${f2(s.o)}</div></div><span class="${x.st==='won'?'won':x.st==='lost'?'lost':x.st==='live'?'live':x.st==='void'?'off':''}">${x.sc||esc(s.t)}</span><span>${x.st==='won'?'✓':x.st==='lost'?'✗':x.st==='live'?(x.ok?'✓?':'…'):''}</span></div>`}).join('')}
-      ${xs ? `<div class="kv"><span>Σύστημα ${esc(sl.sys)} · ${sl.cols} στήλες × ${f2(sl.stake)}€ = ${f2(sl.cols * sl.stake)}€</span><b>${xs.ok >= sl.sk ? 'επιστροφή ' + f2(xs.ret * sl.stake) + ' €' : ''}</b></div>` : sl.sys ? `<div class="kv"><span>Σύστημα ${esc(sl.sys)} · ποσό ${f2(sl.stake)}€</span><b>${sl.pot ? 'έως ' + f2(sl.pot) + ' €' : ''}</b></div>` : `<div class="kv"><span><input class="num" data-sstake="${i}" type="number" min="0.5" step="0.5" value="${sl.stake}"> € × ${f2(T)}</span><b>${f2(sl.stake*T)} €</b></div>`}${sl.co ? `<div class="lg">${esc(sl.co)} · από φωτογραφία</div>` : ''}<button class="btn g" data-del="${i}" style="margin-top:6px">Διαγραφή</button></div>`);
+      ${xs ? `<div class="kv"><span>Σύστημα ${esc(sl.sys)} · ${sl.cols} στήλες × ${f2(sl.stake)}€ = ${f2(sl.cols * sl.stake)}€</span><b>${sl.unsure ? '' : xs.ok >= sl.sk ? 'επιστροφή ' + f2(xs.ret * sl.stake) + ' €' : sl.pot && !xs.ko ? 'έως ' + f2(sl.pot) + ' €' : ''}</b></div>` : sl.sys ? `<div class="kv"><span>Σύστημα ${esc(sl.sys)} · ποσό ${f2(sl.stake)}€</span><b>${sl.pot ? 'έως ' + f2(sl.pot) + ' €' : ''}</b></div>` : `<div class="kv"><span><input class="num" data-sstake="${i}" type="number" min="0.5" step="0.5" value="${sl.stake}"> € × ${f2(T)}</span><b>${f2(sl.stake*T)} €</b></div>`}${sl.co ? `<div class="lg">${esc(sl.co)} · από φωτογραφία</div>` : ''}<button class="btn g" data-del="${i}" style="margin-top:6px">Διαγραφή</button></div>`);
   }
   H.push(pushBox());
   H.push(aiBox());
@@ -1153,7 +1162,7 @@ const PUSH = {ok: 'serviceWorker' in navigator && 'PushManager' in window && 'No
 async function swReg(){if (!('serviceWorker' in navigator)) return null; try{return await navigator.serviceWorker.register('sw.js')}catch(e){return null}}
 const b64 = s => {const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from([...r].map(c => c.charCodeAt(0)))};
 function watchList(){const W = [];
-  for (const sl of S.slips) for (const x of sl.sel) if (x.d >= ymd(-1)) W.push({d:x.d, c:x.c, k:x.k, slip:sl.name, ...(sl.sk ? {mn: sl.sk} : {})});
+  for (const sl of S.slips) for (const x of sl.sel) if (x.d >= ymd(-1)) W.push({d:x.d, c:x.c, k:x.k, slip:sl.name, ...(sysOf(sl).sk ? {mn: sysOf(sl).sk} : {})});
   return W}
 async function pushSync(){if (!PUSH.ok || !S.push) return; const reg = await swReg(); if (!reg) return; const sub = await reg.pushManager.getSubscription(); if (!sub) return;
   try{await fetch('in/sub', {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({sub: sub.toJSON(), prefs: S.pushP, favs: S.favs, watch: watchList(), follow: followList(), pins: Object.keys(pinsAll())})})}catch(e){}}

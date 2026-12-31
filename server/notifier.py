@@ -29,6 +29,12 @@ def settle(k, h, a):
          'GG': h > 0 and a > 0, 'NG': not (h > 0 and a > 0), 'Γκολ 0-1': t <= 1, 'Γκολ 2-3': 2 <= t <= 3, 'Γκολ 4-6': 4 <= t <= 6, 'Γκολ 7+': t >= 7}
     return M.get(k)
 
+def early(k, r):
+    """Over και Γκολ-Γκολ κερδίζουν μόλις πιαστούν, πριν τη λήξη (31/12). Μόνο μέχρι το 90΄: τα γκολ της παράτασης δεν μετράνε."""
+    if r.get('st') not in ('live', 'ht') or r.get('hg') is None: return False
+    m = re.match(r'\d+', str(r.get('min') or ''))
+    return (not m or int(m.group()) <= 90) and (k.startswith('Over ') or k in ('GG', 'Γκολ 7+')) and settle(k, r['hg'], r.get('ag') or 0) is True
+
 RESV = re.compile(r"( (β|b|ii|ιι|νεοι|u\d\d|υ\d\d)$)|(^(jong|γιονγκ) )")
 def isfavt(name, favs):
     """Ομάδα που ακολουθεί ο χρήστης: ίδιο όνομα, ή «Σπόρτινγκ» = «Σπόρτινγκ Λισαβόνας» (όχι όμως η Β' ομάδα)."""
@@ -130,7 +136,7 @@ def loop():
         d, c = key.split('|')
         m = next((x for x in (CP.get(d) or {}).get('matches') or [] if str(x['c']) == c), None)
         if m: team[mid] = (m['h'], m['a'], d, int(c))
-    dead = set(); sst = st.get('slip', {})
+    dead = set(); sst = st.get('slip', {}); ew0 = st.get('ew') or {}; EW = {}   # EW: πότε πρωτοφάνηκε κερδισμένο πριν τη λήξη
     for sid, sub in subs.items():
         pr = sub.get('prefs') or {}
         favs = {nrm(x) for x in sub.get('favs') or []}
@@ -183,11 +189,12 @@ def loop():
         slips = {}
         for w in watch: slips.setdefault(w.get('slip') or 'δελτίο', []).append(w)
         for name, W in slips.items():
-            stt = []
+            stt = []; erl = False
             for w in W:
                 r = rows.get(rid(w['d'], w['c']), (None, None))[1]
                 if not r or r.get('st') == 'sched': stt.append('wait'); continue
                 if r.get('st') in ('post', 'canc'): stt.append('won'); continue   # αναβολή/ακύρωση: η επιλογή μετράει με απόδοση 1.00
+                if early(w['k'], r): stt.append('won'); erl = True; continue
                 ok = settle(w['k'], r.get('hg') or 0, r.get('ag') or 0)
                 stt.append(('won' if ok else 'lost') if r.get('st') == 'fin' else ('ok' if ok else 'no'))
             mn = W[0].get('mn')   # σύστημα (π.χ. Χ 3-4-5-6): κερδίζει με mn σωστά
@@ -202,6 +209,9 @@ def loop():
             elif any(x in ('ok', 'no') for x in stt) and all(x in ('won', 'ok') for x in stt): s = 'winning'
             else: s = 'open'
             k = f'{sid}|{name}'; o = sst.get(k)
+            if s == 'won' and erl and o != 'won':   # περιμένει 2 λεπτά πριν στείλει, μήπως το γκολ ακυρωθεί από το VAR
+                EW[k] = ew0.get(k) or time.time()
+                if time.time() - EW[k] < 120: s = o if o in ('winning', 'open') else 'open'
             if not first and o is not None and s != o and pr.get('slips', True):
                 if s == 'winning': send(sub, '🎉 Το δελτίο κερδίζει τώρα', f'{name}: ' + (f'πιάνει τώρα το σύστημα' if mn else 'όλες οι επιλογές πιάνουν αυτή τη στιγμή'), f'w{k}', dead)
                 elif s == 'won': send(sub, '🏆 Δελτίο κερδισμένο', name, f'w{k}', dead)
@@ -310,7 +320,7 @@ def loop():
     except Exception as e: print('odds', e)
     for sid in dead: subs.pop(sid, None)
     if dead: save(SUBS, subs)
-    save(STATE, {'morning': morning, 'odds': OB, 'hist': {k: v for k, v in hist.items() if k in cur}, 'm': cur, 'slip': {k: v for k, v in sst.items() if k.split('|')[0] in subs}, 'cb': cbs, 'pc': pc, 'at': time.time()})
+    save(STATE, {'morning': morning, 'odds': OB, 'hist': {k: v for k, v in hist.items() if k in cur}, 'm': cur, 'slip': {k: v for k, v in sst.items() if k.split('|')[0] in subs}, 'cb': cbs, 'pc': pc, 'ew': EW, 'at': time.time()})
 
 if __name__ == '__main__':
     # τρέχει μόλις αλλάξει το live.json (ανανεώνεται κάθε ~15''), ώστε τα γκολ να φεύγουν αμέσως
