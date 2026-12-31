@@ -186,6 +186,15 @@ add(cpm < 60 ? 'ok' : 'bad', 'Κουπόνι ΟΠΑΠ (χωρίς υπολογι
     if (z.sk !== 4 || z.cols !== 6 || Math.abs(z.stake - 5) > .001 || z.unsure) ze.push('4/5+5/5 με συνολικό ποσό'); if (z2.sk !== 4 || z2.stake !== 5) ze.push('4/5+5/5 με ποσό ανά στήλη'); if (z3.sk) ze.push('απλό δελτίο έγινε σύστημα');
     for (const [k, h, a, m, w] of [['Over 2.5', 2, 1, "60'", 1], ['Over 2.5', 1, 1, "60'", 0], ['GG', 1, 1, "45'+1", 1], ['GG', 1, 1, "105'", 0], ['Under 2.5', 0, 0, "89'", 0], ['1', 2, 0, "89'", 0]]) if (ea(k, {st: 'live', hg: h, ag: a, min: m}) !== !!w) ze.push(`${k} ${h}-${a} ${m}`);
     chk(!ze.length, 'Δελτία: συστήματα από φωτογραφία, Over και Γκολ-Γκολ που πιάστηκαν πριν τη λήξη', ze.join('\n')) }
+  { // Πάτημα σε απόδοση στην κάρτα = μπαίνει / αλλάζει / βγαίνει από το δελτίο, χωρίς να ανοίγει η ανάλυση (31/12). Το δελτίο του χρήστη επανέρχεται
+    const ae = [], sv = {...S}, sl = W.localStorage.getItem('sb3-slip'); let n = 0, t = 0; S.tab = 'games'; S.q = ''; S.flt = 'all'; S.onlyCp = false; S.xo = false; S.vw = 'list';
+    for (const d of f('days')()){ S.day = d; S.slip = []; f('renderGames')(); const B = [...W.document.querySelectorAll('[data-ad]')];
+      for (const e of B){ const [a, c, k] = e.dataset.ad.split('|'), m = f('mFind')(a, +c), o = m && f('odds')(a, m)[k]; n++; if (!o || f('f2')(o) !== e.querySelector('b').textContent) ae.push(`${a} ${c} ${k}: άλλη απόδοση`); if (m && f('started')(a, m)) ae.push(`${a} ${c}: έχει αρχίσει`) }
+      const x = B.find(e => e.dataset.ad.endsWith('|1')), y = x && B.find(e => e.dataset.ad === x.dataset.ad.slice(0, -1) + 'Χ'); if (!x || !y) continue; t++;
+      const st = () => S.slip.map(q => q.k).join(), op = () => W.document.getElementById('sheet').classList.contains('on');
+      x.click(); if (st() !== '1' || !x.classList.contains('ins') || op()) ae.push(d + ': το 1 δεν μπήκε σωστά'); y.click(); if (st() !== 'Χ' || x.classList.contains('ins') || op()) ae.push(d + ': το Χ δεν αντικατέστησε το 1'); y.click(); if (st() !== '' || y.classList.contains('ins')) ae.push(d + ': το Χ δεν βγήκε') }
+    Object.assign(S, sv); S.xo = sv.xo; if (sl == null) W.localStorage.removeItem('sb3-slip'); else W.localStorage.setItem('sb3-slip', sl); f('badge')();
+    chk(!ae.length, `Πάτημα σε απόδοση: μπαίνει, αλλάζει και βγαίνει από το δελτίο χωρίς να ανοίγει η ανάλυση (${n} αποδόσεις, ${t} μέρες)`, ae.slice(0, 20).join('\n')) }
   { // Μετά τη σέντρα: οι 4 γραμμές μένουν όπως ήταν (αρχείο)
     const fe = []; let nfz = 0;
     for (const d of days) for (const m of D.cp[d].matches || []){ const e = ((D.arch || {})[d] || {})[m.c]; if (!e || !e.L || !f('started')(d, m)) continue; nfz++;
