@@ -914,7 +914,10 @@ function settle(k, h, a){const t = h + a, R = h > a ? '1' : h < a ? '2' : 'Χ';
     'Γκολ 0-1':t<=1,'Γκολ 2-3':t>=2&&t<=3,'Γκολ 4-6':t>=4&&t<=6,'Γκολ 7+':t>=7}; return k in M ? M[k] : null}
 // Κέρδισε πριν τη λήξη (31/12): Over και Γκολ-Γκολ δεν αλλάζουν πια μόλις πιαστούν. Μόνο μέχρι το 90΄: τα γκολ της παράτασης δεν μετράνε
 const early = (k, l) => !!l && (l.st === 'live' || l.st === 'ht') && l.hg != null && (parseInt(l.min) || 0) <= 90 && (/^Over /.test(k) || k === 'GG' || k === 'Γκολ 7+') && settle(k, l.hg, l.ag) === true;
-function selState(s){const m = mFind(s.d, s.c); const l = m && live(s.d, m); if (!l || l.st === 'sched') return {st:'wait'};
+// Παλιές μέρες (01/01): ζωντανό σκορ υπάρχει μόνο για σήμερα και χθες· μετά το τελικό έρχεται από το αρχείο αποτελεσμάτων
+function arcRes(d, c, m){const E = (D.arch || {})[d] || {}, e = E[m ? m.c : c] || E[c] || Object.values(E).find(x => String(x.kc || '') === String(c)); if (!e) return null;
+  return e.off ? {st: e.off} : e.s ? {st: 'fin', hg: e.s[0], ag: e.s[1]} : null}
+function selState(s){const m = mFind(s.d, s.c); let l = m && live(s.d, m); if (!l || l.st === 'sched') l = arcRes(s.d, s.c, m); if (!l) return {st:'wait'};
   if (l.st === 'post' || l.st === 'canc') return {st:'void', sc: OFF[l.st] + ' · 1.00'};   // κανόνας ΟΠΑΠ: μετράει με απόδοση 1.00
   if (l.st === 'abn') return {st:'wait', sc: OFF.abn};
   const ok = settle(s.k, l.hg, l.ag); if (l.st === 'fin') return {st: ok === null ? 'wait' : ok ? 'won' : 'lost', sc:`${l.hg}-${l.ag}`};
