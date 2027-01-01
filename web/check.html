@@ -176,11 +176,13 @@ add(cpm < 60 ? 'ok' : 'bad', 'Κουπόνι ΟΠΑΠ (χωρίς υπολογι
     chk(!le.length, `4 γραμμές: σωστές σε κάθε αγώνα και ίδιες σε φύλλο, λίστες και προτάσεις (${nL} αγώνες, ${nOk} ✅)`, le.slice(0, 25).join('\n'));
     chk(!te.length, `Λίστες Νίκες / Γκολ (μόνο ✅ της μέρας που πατάς, σειρά ώρας) και Προτάσεις: κάθε αγώνας μία φορά (${window.__nlist || 0} ✅ σε Νίκες/Γκολ, ${window.__nmay || 0} 🟡 Πιθανά Γκολ-Γκολ, ${window.__nw5 || 0} νίκες από 1.50)`, te.slice(0, 20).join('\n'));
     chk(!pe.length, 'Κύρια πρόταση (δελτίο ημέρας, ειδοποίηση) = η πρώτη ✅ του αγώνα', pe.slice(0, 20).join('\n')) }
-  { // Τα νούμερα Όλα / ΟΠΑΠ / Εκτός κουπονιού = όσους αγώνες δείχνει η λίστα, σε Κουπόνι και Τελικά (29/12)
-    const ce = [], sv = {...S}; let n = 0; S.tab = 'games'; S.q = '';
-    for (const d of f('days')()) for (const flt of ['all', 'fin']) for (const src of ['', 'cp', 'x']){ S.day = d; S.flt = flt; S.onlyCp = src === 'cp'; S.xo = src === 'x'; f('renderGames')();
-      const b = W.document.querySelector(`.segm [data-src="${src}"] small`), r = f('rowsFor')(d).R.length; n++; if (!b || +b.textContent !== r) ce.push(`${d} ${flt} ${src || 'όλα'}: γράφει ${b ? b.textContent : '—'}, η λίστα έχει ${r}`) }
-    S.xo = false; Object.assign(S, sv); chk(!ce.length, `Νούμερα Όλα / ΟΠΑΠ / Εκτός κουπονιού ίδια με τις λίστες, σε Κουπόνι και Τελικά (${n})`, ce.slice(0, 20).join('\n')) }
+  { // Τα νούμερα Όλα / ΟΠΑΠ / Εκτός κουπονιού = όσους αγώνες δείχνει η λίστα, σε κάθε καρτέλα (29/12, όλες οι καρτέλες 01/01)
+    const ce = [], sv = {...S}; let n = 0; S.tab = 'games'; S.q = ''; S.pV = ''; S.favView = 'day';
+    for (const d of f('days')()) for (const [flt, sub] of [['all'], ['fin'], ['play'], ['win'], ['goals', 'o'], ['goals', 'gg'], ['fav'], ['live']]){ const q = []; for (const src of ['', 'cp', 'x']){ S.day = d; S.flt = flt; S.gView = sub; S.onlyCp = src === 'cp'; S.xo = src === 'x'; f('renderGames')();
+      const b = W.document.querySelector(`.segm [data-src="${src}"] small`), r = f('rowsFor')(d).R, nm = `${d} ${flt}${sub ? ' ' + sub : ''} ${src || 'όλα'}`; n++; q.push(r.length); if (!b || +b.textContent !== r.length) ce.push(`${nm}: γράφει ${b ? b.textContent : '—'}, η λίστα έχει ${r.length}`);
+      if (['play', 'win', 'goals'].includes(flt)){ const h = [...W.document.querySelectorAll('main h2')].map(e => e.textContent).filter(t => !/δυνατές/.test(t)).reduce((a, t) => a + +((t.match(/\((\d+)\)/) || [0, 0])[1]), 0) + r.filter(x => x.sec === 'm').length; if (h !== r.length) ce.push(`${nm}: οι τίτλοι δείχνουν ${h}, η λίστα ${r.length}`) } }
+      if (q[0] !== q[1] + q[2]) ce.push(`${d} ${flt}: Όλα ${q[0]}, ΟΠΑΠ ${q[1]}, Εκτός ${q[2]}`) }
+    for (const k of Object.keys(S)) if (!(k in sv)) delete S[k]; Object.assign(S, sv); chk(!ce.length, `Νούμερα Όλα / ΟΠΑΠ / Εκτός κουπονιού ίδια με τις λίστες, σε όλες τις καρτέλες (${n})`, ce.slice(0, 20).join('\n')) }
   { // Δελτία: σύστημα από φωτογραφία κρίνεται σαν σύστημα· Over και Γκολ-Γκολ κερδίζουν πριν τη λήξη (31/12)
     const ze = [], sy = f('sysOf'), ea = f('early'), L = [1.88, 1.51, 1.47, 1.7, 2.77].map(o => ({o})), z = sy({sys: '4/5+5/5', stake: 30, pot: 375.68, sel: L}), z2 = sy({sys: '4/5+5/5', stake: 5, pot: 375.68, sel: L}), z3 = sy({sys: null, stake: 5, sel: L});
     if (z.sk !== 4 || z.cols !== 6 || Math.abs(z.stake - 5) > .001 || z.unsure) ze.push('4/5+5/5 με συνολικό ποσό'); if (z2.sk !== 4 || z2.stake !== 5) ze.push('4/5+5/5 με ποσό ανά στήλη'); if (z3.sk) ze.push('απλό δελτίο έγινε σύστημα');
