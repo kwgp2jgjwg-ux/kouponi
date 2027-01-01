@@ -78,6 +78,10 @@ def ask(S, path):
 def _b365(x):
     """Αποδόσεις bet365 ανά σημείο, με τα ίδια σύμβολα με το κουπόνι."""
     o = {}
+    try:   # προσωρινός έλεγχος (01/01): έχει η bet365 Γκολ-Γκολ & Over μαζί; Καμία νέα κλήση
+        PB = f'{WWW}/data/mkprobe.json'; X = load(PB, {}) or {}; B = [b for bk in (x or {}).get('bookmakers') or [] if bk.get('id') == 8 for b in bk.get('bets') or []]
+        if B and X.get('bet365', {}).get('k', 0) < 5: X['bet365'] = {'k': X.get('bet365', {}).get('k', 0) + 1, 'n': sorted({str(b.get('name')) for b in B} | set(X.get('bet365', {}).get('n', []))), 's': [[b.get('name'), b.get('values')] for b in B if 'both' in str(b.get('name')).lower()][:6]}; save(PB, X)
+    except Exception as e: print('probe', type(e).__name__, flush=True)
     for bk in (x or {}).get('bookmakers') or []:
         if bk.get('id') != 8: continue
         for b in bk.get('bets') or []:

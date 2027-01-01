@@ -165,7 +165,28 @@ def match(rows, cpl, FS, MAP):
             out[f"{d}|{m['c']}"] = best[1]
     return out, bad
 
+def probe():
+    """Προσωρινός έλεγχος (01/01): ποια στοιχήματα έχουν τα αρχεία που ήδη κατεβάζουμε, για Γκολ-Γκολ & Over μαζί. Καμία νέα κλήση· γράφει μόνο ονόματα και 3 δείγματα."""
+    P = f'{WWW}/data/mkprobe.json'; X = load(P, {}) or {}
+    for co in CO:
+        if co in X: continue
+        j = load(raw_p(co))
+        if not j: continue
+        N = {}; S = []
+        def go(v):
+            if isinstance(v, dict):
+                for m in v.get('markets') or [] if isinstance(v.get('markets'), list) else []:
+                    if not isinstance(m, dict): continue
+                    k = f"{m.get('type') or m.get('betTypeSysname')} | {m.get('name') or m.get('caption') or ''}"[:90]; N[k] = N.get(k, 0) + 1
+                    if N[k] == 1 and len(S) < 40: S.append([k, [[str(s.get('name') or s.get('caption') or s.get('code'))[:40], s.get('price')] for s in (m.get('selections') or m.get('betItems') or [])[:6] if isinstance(s, dict)]])
+                for w in v.values(): go(w)
+            elif isinstance(v, list):
+                for w in v: go(w)
+        go(j); X[co] = {'n': dict(sorted(N.items(), key=lambda q: -q[1])[:80]), 's': S}; save(P, X)
+
 def build():
+    try: probe()
+    except Exception as e: print('probe', type(e).__name__, flush=True)
     C = load(f'{WWW}/data/cpl.json', {}) or {}; now = datetime.now(ATH).strftime('%Y-%m-%d %H:%M'); cpl = {d: c for d, c in (C.get('coupons') or {}).items() if d >= now[:10]}
     FS = {r['id']: r for rows in ((load(f'{WWW}/live.json', {}) or {}).get('days') or {}).values() for r in rows}; MAP = load(f'{WWW}/fsd/map.json', {}) or {}
     if not cpl or not FS or not MAP: return
