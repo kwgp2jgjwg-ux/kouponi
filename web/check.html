@@ -53,12 +53,13 @@ async function run(){
   const cpm = mins(D.upd);
 add(cpm < 60 ? 'ok' : 'bad', 'Κουπόνι ΟΠΑΠ (χωρίς υπολογιστή): ' + (D.upd ? 'τελευταία ανανέωση πριν από ' + Math.round(cpm) + ' λεπτά' : 'άγνωστο'), cpm < 60 ? '' : 'Ο server δεν πήρε νέο κουπόνι.');
   { // 27/12: κάθε αγώνας που δεν άρχισε έχει 1-Χ-2, και κάθε μέρα του κουπονιού είναι φρέσκια
-    const no = [], late = []; let n = 0; for (const d of days) for (const m of D.cp[d].matches || []){ if (f('started')(d, m)) continue; n++; if (!(m.o || []).length) no.push(`${d} ${f('kOf')(m)} ${m.h}–${m.a}`) }
+    const no = [], late = [], nf = []; let n = 0; const OF = ((await J('data/opap.json?' + Date.now())) || {}).days || {};   /* 01/01: αγώνες εκτός κουπονιού που ο ίδιος ο ΟΠΑΠ δεν έχει βγάλει ακόμη καμία απόδοση μετράνε χωριστά */
+    for (const d of days) for (const m of D.cp[d].matches || []){ if (f('started')(d, m)) continue; const q = (m.o || []).length || !f('isX')(m) ? null : ((OF[d] || {}).matches || []).find(y => y.id === m.oid); if (q && !(q.o || []).length && !Object.keys(q.mk || {}).length){ nf.push(m.h + '–' + m.a); continue } n++; if (!(m.o || []).length) no.push(`${d} ${f('kOf')(m)} ${m.h}–${m.a}`) }
     for (const d of days) if (mins((D.cp[d] || {}).updated) > 260) late.push(d + ': ' + D.cp[d].updated);
     const ast = await J('data/agst.json?' + Date.now()), ag0 = (D.ag || {}).updated; chk(mins(ag0) < 200, 'Στατιστικά, τζίροι, tipsters από τον server: πριν από ' + Math.round(mins(ag0)) + ' λεπτά', JSON.stringify((ast || {}).err || '')); chk(ast && !(ast.err || []).length, 'Ανάγνωση στατιστικών χωρίς λάθος', JSON.stringify((ast || {}).err || 'δεν έτρεξε'));
     { const x = await J('data/xgst.json?' + Date.now()); let nx = 0, na = 0; const bx = []; for (const d of days) for (const [c, a] of Object.entries((D.sb || {})[d] || {})){ if (!a || !a.L) continue; na++; if (a.xg){ nx++; if (a.xg[2] < 6 || a.xg[0] < .6 || a.xg[0] > 1.6 || a.xg[1] < .6 || a.xg[1] > 1.6) bx.push(d + ' ' + c + ' ' + a.xg.join('/')) } }
       chk(x && x.on && mins(x.at) < 120 && x.err === '' && !bx.length, `xG: ${nx} από ${na} αγώνες το μετράνε στα γκολ (αγώνες ομάδων με xG ${(x || {}).x}, απομένουν ${(x || {}).left})`, bx.join('\n') || (x || {}).err || '') }
-    chk(no.length <= Math.max(6, n * .05), `1-Χ-2 του ΟΠΑΠ: ${n - no.length} από ${n} αγώνες που δεν άρχισαν`, no.slice(0, 20).join('\n')); chk(!late.length, 'Κάθε μέρα του κουπονιού ανανεώθηκε τις τελευταίες 4 ώρες', late.join('\n')) }
+    chk(no.length <= Math.max(6, n * .05), `1-Χ-2 του ΟΠΑΠ: ${n - no.length} από ${n} αγώνες που δεν άρχισαν${nf.length ? ` · άλλοι ${nf.length} εκτός κουπονιού χωρίς καμία απόδοση ακόμη από τον ΟΠΑΠ` : ''}`, no.slice(0, 20).join('\n')); chk(!late.length, 'Κάθε μέρα του κουπονιού ανανεώθηκε τις τελευταίες 4 ώρες', late.join('\n')) }
 
   /* 2. Ανάλυση για κάθε αγώνα */
   let miss = [], pend = [];
