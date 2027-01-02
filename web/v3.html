@@ -956,7 +956,7 @@ function renderSlip(){
     const xs = sl.sk ? xSysState(sl.sel, (s, j) => ({won: 'hit', void: 'void', lost: 'miss'})[st[j].st] || 'wait', sl.ks) : null;
     const status = xs ? (xs.ko > sl.sel.length - sl.sk ? '<span class="lost">Χαμένο</span>' : xs.done ? '<span class="won">Κερδισμένο</span>' : st.some(x => x.st === 'live') ? '<span class="live">Live</span>' : 'Σε αναμονή') + ` · ${xs.ok}/${sl.sel.length} σωστά` : sl.sys ? `Σύστημα · ${won}/${sl.sel.length} σωστά` : lost ? '<span class="lost">Χαμένο</span>' : won === sl.sel.length ? '<span class="won">Κερδισμένο</span>' : st.some(x => x.st === 'live') ? (st.every(x => x.st === 'won' || x.st === 'void' || (x.st === 'live' && x.ok)) ? '<span class="live">Live · κερδίζει τώρα</span>' : '<span class="live">Live</span>') : 'Σε αναμονή';
     H.push(`<div class="sec" style="margin:8px 0"><div class="kv"><b>${esc(sl.name)}</b><span>${status}</span></div>${sl.sel.map((s,j) => {const x = st[j]; return `<div class="sl" style="grid-template-columns:1fr auto auto"><div>${s.c ? `<b class="kd">${cTxt(s.d, s.c)}</b> ` : ''}${esc(s.h)} – ${esc(s.a)}<div class="lg">${esc(PK[s.k]||s.k)} · ${f2(s.o)}</div></div><span class="${x.st==='won'?'won':x.st==='lost'?'lost':x.st==='live'?'live':x.st==='void'?'off':''}">${x.sc||esc(s.t)}</span><span>${x.st==='won'?'✓':x.st==='lost'?'✗':x.st==='live'?(x.ok?'✓?':'…'):''}</span></div>`}).join('')}
-      ${xs ? `<div class="kv"><span>Σύστημα ${esc(sl.sys)} · ${sl.cols} στήλες × ${f2(sl.stake)}€ = ${f2(sl.cols * sl.stake)}€</span><b>${sl.unsure ? '' : xs.ok >= sl.sk ? 'επιστροφή ' + f2(xs.ret * sl.stake) + ' €' : sl.pot && !xs.ko ? 'έως ' + f2(sl.pot) + ' €' : ''}</b></div>` : sl.sys ? `<div class="kv"><span>Σύστημα ${esc(sl.sys)} · ποσό ${f2(sl.stake)}€</span><b>${sl.pot ? 'έως ' + f2(sl.pot) + ' €' : ''}</b></div>` : `<div class="kv"><span><input class="num" data-sstake="${i}" type="number" min="0.5" step="0.5" value="${sl.stake}"> € × ${f2(T)}</span><b>${f2(sl.stake*T)} €</b></div>`}${sl.co ? `<div class="lg">${esc(sl.co)} · από φωτογραφία</div>` : ''}<button class="btn g" data-del="${i}" style="margin-top:6px">Διαγραφή</button></div>`);
+      ${xs ? `<div class="kv"><span>Σύστημα ${sl.co && sl.ks && sl.ks.length > 1 ? sl.ks.slice().reverse().join('-') : esc(sl.sys)} · ${sl.cols} στήλες${sl.co ? '' : ` × ${f2(sl.stake)}€ = ${f2(sl.cols * sl.stake)}€`}</span><b style="white-space:nowrap">${sl.unsure ? '' : xs.ok >= sl.sk ? 'επιστροφή ' + f2(xs.ret * sl.stake) + ' €' : (sl.pot || sl.co) && !xs.ko ? 'έως ' + f2(sl.pot || symSum(sl.sel.map(x => x.o), sl.ks || [sl.sk]) * sl.stake) + ' €' : ''}</b></div>${sl.co ? `<div class="kv"><span><input class="num" data-sstake="${i}" type="number" min="0.05" step="0.05" value="${+sl.stake.toFixed(4)}"> € η στήλη</span><b>${f2(sl.cols * sl.stake)} €</b></div>` : ''}` : sl.sys ? `<div class="kv"><span>Σύστημα ${esc(sl.sys)} · ποσό ${f2(sl.stake)}€</span><b>${sl.pot ? 'έως ' + f2(sl.pot) + ' €' : ''}</b></div>` : `<div class="kv"><span><input class="num" data-sstake="${i}" type="number" min="0.5" step="0.5" value="${sl.stake}"> € × ${f2(T)}</span><b>${f2(sl.stake*T)} €</b></div>`}${sl.co ? `<div class="lg">${esc(sl.co)} · από φωτογραφία</div>` : ''}<button class="btn g" data-del="${i}" style="margin-top:6px">Διαγραφή</button></div>`);
   }
   H.push(pushBox());
   H.push(aiBox());
@@ -1262,12 +1262,14 @@ async function scanFile(file){S.scan = {busy:1}; renderSlip();
     if (!r.ok) S.scan = {err: j.err || 'Δεν διαβάστηκε.'}; else if (!j.ok) S.scan = {err: j.why || 'Η εικόνα δεν μοιάζει με δελτίο.'}; else S.scan = {slip: j.slip, rows: scanRows(j.slip)}}
   catch(e){S.scan = {err: 'Δεν στάλθηκε η φωτογραφία. Έλεγξε τη σύνδεση και δοκίμασε ξανά.'}}
   if (S.tab === 'slip') renderSlip()}
+// Το ποσό συχνά δεν χωράει στη φωτογραφία (02/01): σύστημα ΟΠΑΠ = 0,25 € ανά στήλη × πολλαπλασιαστή· διορθώνεται στο δελτίο
+const sysStake = (sl, sel) => {const y = sysOf({sys: sl.system, sel, stake: 1}); return y.sk && /οπαπ|pame|allwyn/i.test(nrm(sl.company || '') + (sl.company || '')) ? y.cols * .25 * (sl.mult || 1) : 0};
 function scanSave(){const sc = S.scan; if (!sc || !sc.rows) return; const sl = sc.slip;
   const sel = sc.rows.map(r => {const x = r.x, f = r.f, k = r.k || x.pick || 'άλλο';
     if (f){const o = x.odds || odds(f.d, f.m)[k] || 1; return {d:f.d, c:f.m.c, k, o, h:f.m.h, a:f.m.a, t:f.m.t, x:isX(f.m) ? 1 : 0}}
     return {d:null, c:null, k: x.pick ? x.pick : k, o: x.odds || 1, h: x.home || '?', a: x.away || '?', t: x.time || ''}});
   S.slips.unshift({name: (sl.company ? sl.company + ' ' : 'Δελτίο ') + new Date().toLocaleString('el-GR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}), at: Date.now(),
-    stake: sl.stake || S.stake, sel, sys: sl.system || null, pot: sl.potential || null, co: sl.company || 'φωτογραφία'});
+    stake: sl.stake || sysStake(sl, sel) || S.stake, sel, sys: sl.system || null, pot: sl.potential || null, co: sl.company || 'φωτογραφία'});
   ls.set('slips', S.slips); S.scan = null; pushSync(); toast('Το δελτίο αποθηκεύτηκε'); render()}
 
 /* ===== Κλειδί για ανάγνωση δελτίων από φωτογραφία (μένει μόνο στον server) ===== */
@@ -1364,7 +1366,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {if (e.target.id === 'scanf' && e.target.files && e.target.files[0]) return scanFile(e.target.files[0]);
   if (e.target.dataset && e.target.dataset.scode !== undefined && S.scan && S.scan.rows){const r = S.scan.rows[+e.target.dataset.scode]; const f = findMatch({...r.x, code: e.target.value.trim(), home: null, home_gr: null, away: null, away_gr: null});
     if (f){r.f = f; renderSlip()} else toast('Δεν βρέθηκε αυτός ο κωδικός'); return}
-  if (e.target.dataset && e.target.dataset.sstake !== undefined){const sl = S.slips[+e.target.dataset.sstake]; if (sl){sl.stake = Math.max(0.5, +e.target.value || 0.5); ls.set('slips', S.slips); pushSync(); renderSlip()} return}
+  if (e.target.dataset && e.target.dataset.sstake !== undefined){const sl = S.slips[+e.target.dataset.sstake]; if (sl){const y = sysOf(sl); if (y.sk){sl.stake = Math.max(.05, +e.target.value || .05) * (sl.sk ? 1 : y.cols); sl.pot = null} else sl.stake = Math.max(0.5, +e.target.value || 0.5); ls.set('slips', S.slips); pushSync(); renderSlip()} return}
   if (e.target.dataset && e.target.dataset.dst){const v = Math.max(0.5, +e.target.value || 0.5); ls.set('dStake', v); return renderGames()}
   if (e.target.id === 'onlyCp'){S.onlyCp = e.target.checked; ls.set('onlyCp', S.onlyCp); render()}
   if (e.target.dataset.pp){S.pushP[e.target.dataset.pp] = e.target.checked; ls.set('pushP', S.pushP); pushSync()}});

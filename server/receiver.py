@@ -265,14 +265,25 @@ def save_aikey(b):
 SCAN_PROMPT = """Αυτή είναι φωτογραφία ή στιγμιότυπο οθόνης από δελτίο στοιχήματος ποδοσφαίρου (οποιασδήποτε εταιρείας: ΟΠΑΠ/Pamestoixima, Stoiximan, Novibet, bet365 κ.λπ.).
 Διάβασε προσεκτικά ΜΟΝΟ ό,τι γράφει το δελτίο και απάντησε ΜΟΝΟ με JSON, χωρίς άλλο κείμενο, σε αυτή τη μορφή:
 {"ok": true, "company": "εταιρεία ή null", "stake": ποσό σε € ή null, "total_odds": συνολική απόδοση ή null, "potential": πιθανό κέρδος ή null,
- "system": "π.χ. 3/5 αν είναι σύστημα, αλλιώς null",
+ "system": "αν είναι σύστημα: κάθε σύστημα που παίζεται, ως σωστά/επιλογές, με + ανάμεσα, π.χ. 3/5 ή 4/5+5/5, αλλιώς null", "columns": σύνολο στηλών ή null, "mult": πολλαπλασιαστής ανά στήλη ή null,
  "sel": [{"home": "γηπεδούχος όπως γράφεται", "away": "φιλοξενούμενη όπως γράφεται", "home_gr": "γηπεδούχος στα ελληνικά όπως θα τη έγραφε το κουπόνι του ΟΠΑΠ", "away_gr": "φιλοξενούμενη στα ελληνικά",
           "code": "κωδικός αγώνα ΟΠΑΠ αν φαίνεται, αλλιώς null", "date": "YYYY-MM-DD αν φαίνεται, αλλιώς null", "time": "HH:MM αν φαίνεται, αλλιώς null",
           "pick": "η επιλογή όπως γράφεται", "k": "κανονικό σημείο", "odds": απόδοση ή null}]}
 Για το "k" χρησιμοποίησε ακριβώς ένα από: "1","Χ","2","1Χ","Χ2","12","Over 1.5","Under 1.5","Over 2.5","Under 2.5","Over 3.5","Under 3.5","GG","NG","Γκολ 0-1","Γκολ 2-3","Γκολ 4-6","Γκολ 7+".
 Το Χ είναι το ελληνικό κεφαλαίο Χ. «Goal/Goal», «Γκολ-Γκολ», «Both teams to score: Yes» = "GG"· «No Goal»/«Όχι» = "NG"· «Άσσος»/«Home» = "1"· «Ισοπαλία»/«Draw» = "Χ"· «Διπλό»/«Away» = "2"· «Διπλή ευκαιρία 1Χ» = "1Χ".
 Αν η επιλογή δεν είναι κανένα από αυτά (π.χ. σκόρερ, κόρνερ, ημίχρονο, χάντικαπ), βάλε "k": "άλλο".
+Δελτίο ΟΠΑΠ με «Πολλαπλά Συστήματα» και πίνακα «ΣΥΣΤΗΜΑ / ΣΤΗΛΕΣ / ΠΟΛ/ΗΣ ΣΤΗΛΩΝ / ΣΥΝ. ΣΤΗΛΩΝ»: κάθε γραμμή του πίνακα είναι ένα σύστημα. Με 6 αγώνες και γραμμές 3, 4, 5, 6 γράψε "system": "3/6+4/6+5/6+6/6", "columns" το «ΣΥΝΟΛΟ ΣΤΗΛΩΝ» (42) και "mult" τον πολλαπλασιαστή στήλης επί τον πολλαπλασιαστή δελτίου (1), ή null αν οι γραμμές έχουν διαφορετικό πολλαπλασιαστή. Ο αριθμός στηλών δεν είναι ποσό σε €.
 Τα μέρη που δεν διαβάζονται καθαρά άφησέ τα null, μην τα μαντεύεις. Αν η εικόνα δεν είναι δελτίο στοιχήματος, απάντησε {"ok": false, "why": "σύντομη εξήγηση στα ελληνικά"}."""
+
+def sys_norm(t, n, cols):
+    """Σύστημα δελτίου πάντα στη μορφή «3/6+4/6+5/6+6/6» (02/01). Δέχεται και «3-4-5-6»· αν λείπει, το βρίσκει από τις στήλες μόνο όταν βγαίνει ένα συνεχόμενο σύστημα ως το n."""
+    import math
+    t = str(t or ''); K = {int(a) for a, b in re.findall(r'(\d+)\s*/\s*(\d+)', t) if int(b) == n}
+    if not K and '/' not in t: K = {int(a) for a in re.findall(r'\d+', t)}
+    if not K or min(K) < 1 or max(K) > n: K = set()
+    if not K and not t and cols and n > 2:
+        K = next((set(range(k, n + 1)) for k in range(1, n) if sum(math.comb(n, j) for j in range(k, n + 1)) == cols), set())
+    return '+'.join(f'{k}/{n}' for k in sorted(K)) or t[:60] or None
 
 def scan_slip(b):
     key = aikey()
@@ -323,7 +334,7 @@ def scan_slip(b):
     num = lambda v: (float(str(v).replace(',', '.')) if v not in (None, '') and re.fullmatch(r'[\d.,]+', str(v)) else None)
     return 200, {'ok': True, 'slip': {'company': (str(out.get('company'))[:40] if out.get('company') else None), 'stake': num(out.get('stake')),
                                       'total_odds': num(out.get('total_odds')), 'potential': num(out.get('potential')),
-                                      'system': (str(out.get('system'))[:20] if out.get('system') else None), 'sel': sel}}
+                                      'system': sys_norm(out.get('system'), len(sel), int(num(out.get('columns')) or 0)), 'mult': num(out.get('mult')), 'sel': sel}}
 
 AI_OUT = '/var/www/smartbet/data/ai.json'
 AI_KEYS = ['1', 'Χ', '2', '1Χ', 'Χ2', 'Over 1.5', 'Under 1.5', 'Over 2.5', 'Under 2.5', 'Over 3.5', 'Under 3.5', 'GG', 'NG']
