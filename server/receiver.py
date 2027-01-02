@@ -263,7 +263,7 @@ def save_aikey(b):
     return 200, {'set': True, 'last4': new[-4:]}
 
 SCAN_PROMPT = """Αυτή είναι φωτογραφία ή στιγμιότυπο οθόνης από δελτίο στοιχήματος ποδοσφαίρου (οποιασδήποτε εταιρείας: ΟΠΑΠ/Pamestoixima, Stoiximan, Novibet, bet365 κ.λπ.).
-Διάβασε προσεκτικά ΜΟΝΟ ό,τι γράφει το δελτίο και απάντησε ΜΟΝΟ με JSON, χωρίς άλλο κείμενο, σε αυτή τη μορφή:
+Διάβασε προσεκτικά ΜΟΝΟ ό,τι γράφει το δελτίο και απάντησε ΜΟΝΟ με JSON σε μία γραμμή, χωρίς άλλο κείμενο, σε αυτή τη μορφή:
 {"ok": true, "company": "εταιρεία ή null", "stake": ποσό σε € ή null, "total_odds": συνολική απόδοση ή null, "potential": πιθανό κέρδος ή null,
  "system": "αν είναι σύστημα: κάθε σύστημα που παίζεται, ως σωστά/επιλογές, με + ανάμεσα, π.χ. 3/5 ή 4/5+5/5, αλλιώς null", "columns": σύνολο στηλών ή null, "mult": πολλαπλασιαστής ανά στήλη ή null,
  "sel": [{"home": "γηπεδούχος όπως γράφεται", "away": "φιλοξενούμενη όπως γράφεται", "home_gr": "γηπεδούχος στα ελληνικά όπως θα τη έγραφε το κουπόνι του ΟΠΑΠ", "away_gr": "φιλοξενούμενη στα ελληνικά",
@@ -299,13 +299,14 @@ def scan_slip(b):
     if cost_today() >= DAY_LIMIT: return 429, {'err': LIMIT_ERR}
     cnt['n'] += 1; json.dump(cnt, open(cp, 'w', encoding='utf-8'))
     import urllib.request, urllib.error
-    payload = {'model': 'claude-sonnet-5-5', 'max_tokens': 2000,
+    payload = {'model': 'claude-sonnet-5-5', 'max_tokens': 12000,   # 02/01: με 2000 κοβόταν η απάντηση σε δελτία με περίπου 8 αγώνες και πάνω
+              
                'messages': [{'role': 'user', 'content': [{'type': 'image', 'source': {'type': 'base64', 'media_type': mt, 'data': img}},
                                                          {'type': 'text', 'text': SCAN_PROMPT + f"\nΣημερινή ημερομηνία: {today}."}]}]}
     req = urllib.request.Request('https://api.anthropic.com/v1/messages', method='POST', data=json.dumps(payload).encode(),
                                  headers={'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json'})
     try:
-        r = json.loads(urllib.request.urlopen(req, timeout=90).read().decode())
+        r = json.loads(urllib.request.urlopen(req, timeout=170).read().decode())
         try:
             c = usd_of(r.get('usage')); cost_add(c); u = r.get('usage') or {}
             open('/var/lib/smartbet/ai_usage.log', 'a').write(json.dumps({'at': ath_now().strftime('%Y-%m-%dT%H:%M'), 'tool': 'deltio', 'in': u.get('input_tokens'), 'out': u.get('output_tokens'), 'search': 0, 'usd': round(c, 4)}) + '\n')

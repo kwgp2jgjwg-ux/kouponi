@@ -1241,9 +1241,11 @@ function findMatch(x){
   }
   return best && (best.sc - second >= 1 || (x.code && String(best.m.c) === String(+x.code) && best.sc > second)) ? best : null}
 function scanRows(slip){return (slip.sel || []).map(x => {const f = findMatch(x); return {x, f, k: x.k && x.k !== 'άλλο' ? x.k : null}})}
+// Το πεδίο της φωτογραφίας ζει έξω από τη σελίδα (02/01): η ανανέωση των σκορ ξαναζωγραφίζει τα Δελτία και, αν γινόταν όσο διάλεγες φωτογραφία, η φωτογραφία χανόταν
+const scanInp = () => {let f = $('scanf'); if (!f){f = document.createElement('input'); f.id = 'scanf'; f.type = 'file'; f.accept = 'image/*'; f.style.display = 'none'; document.body.appendChild(f)} return f};
 function scanBox(){const sc = S.scan;
   if (!S.ai || !S.ai.set) return '';
-  let H = `<h2>Δελτίο από φωτογραφία</h2><div class="sec" style="margin:0"><input id="scanf" type="file" accept="image/*" style="display:none">`;
+  let H = `<h2>Δελτίο από φωτογραφία</h2><div class="sec" style="margin:0">`;
   if (!sc) H += `<div class="why" style="margin-top:0">Φωτογράφισε ένα δελτίο ή διάλεξε στιγμιότυπο από τη βιβλιοθήκη, από οποιαδήποτε εταιρεία. Το διαβάζω και το βάζω στα δελτία σου για παρακολούθηση.</div><button class="btn" id="scango">📷 Ανέβασμα δελτίου</button>`;
   else if (sc.busy) H += `<div class="why" style="margin-top:0">⏳ Διαβάζω το δελτίο… (10–20 δευτερόλεπτα)</div>`;
   else if (sc.err) H += `<div class="why" style="margin-top:0">⚠️ ${esc(sc.err)}</div><button class="btn" id="scango">📷 Ξανά</button> <button class="btn g" id="scanx">Άκυρο</button>`;
@@ -1333,7 +1335,7 @@ document.addEventListener('click', e => {
   if (b.dataset.xdone){S.xDone = !S.xDone; return renderGames()}
   if (b.dataset.xop){S.xOp = {...(S.xOp || {}), [b.dataset.xop]: !(S.xOp || {})[b.dataset.xop]}; return renderGames()}
   if (b.dataset.xsys){const Sy = (D.xs || {})[b.dataset.xsys]; return Sy ? xSlip(Sy.legs, '🎯 Σύστημα Χ 3-4-5-6' + (b.dataset.xsys === 'sysc' ? ' (κουπόνι)' : '')) : undefined}
-  if (b.id === 'scango'){const f = $('scanf'); f.value = ''; return f.click()}
+  if (b.id === 'scango'){const f = scanInp(); f.value = ''; return f.click()}
   if (b.id === 'scanx'){S.scan = null; return renderSlip()}
   if (b.id === 'scansave') return scanSave();
   if (b.dataset.gv){S.gView = b.dataset.gv; S.pDone = false; return renderGames()}
